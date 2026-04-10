@@ -49,7 +49,26 @@ export default function App() {
       setGraph((prev) => moveNode(prev, id, { x, y }));
     });
 
+    // Shift+drag → box selection. Toggle Cytoscape's built-in box select on
+    // Shift down and restore normal panning on Shift up.
+    const enableBoxSelect = (e: KeyboardEvent) => {
+      if (e.key === "Shift") {
+        cy.boxSelectionEnabled(true);
+        cy.userPanningEnabled(false);
+      }
+    };
+    const disableBoxSelect = (e: KeyboardEvent) => {
+      if (e.key === "Shift") {
+        cy.boxSelectionEnabled(false);
+        cy.userPanningEnabled(true);
+      }
+    };
+    window.addEventListener("keydown", enableBoxSelect);
+    window.addEventListener("keyup", disableBoxSelect);
+
     return () => {
+      window.removeEventListener("keydown", enableBoxSelect);
+      window.removeEventListener("keyup", disableBoxSelect);
       cy.destroy();
       cyRef.current = null;
     };
