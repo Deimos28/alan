@@ -1,4 +1,5 @@
 import type { BudaNode } from "./graph";
+import "./SidePanel.css";
 
 interface Props {
   selectedIds: Set<string>;
@@ -44,14 +45,7 @@ export default function SidePanel({ selectedIds, nodes, onConnect }: Props) {
           selectedNodes.map((node) => (
             <div
               key={node.id}
-              style={{
-                padding: "6px 16px",
-                fontSize: 13,
-                color: "#111827",
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-              }}
+              className="side-panel-node"
             >
               <span style={{
                 width: 10,
