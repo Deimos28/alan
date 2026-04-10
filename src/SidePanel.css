@@ -1,15 +1,40 @@
 .side-panel-node {
-  padding: 6px 16px;
+  padding: 5px 8px;
   font-size: 13px;
   color: #111827;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   border-radius: 4px;
   margin: 0 4px;
   cursor: default;
+  user-select: none;
 }
 
 .side-panel-node:hover {
   background: #f3f4f6;
+}
+
+.side-panel-node--selected {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.side-panel-node--selected:hover {
+  background: #dbeafe;
+}
+
+.side-panel-node__chevron {
+  font-size: 10px;
+  width: 14px;
+  flex-shrink: 0;
+  color: #9ca3af;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.side-panel-node__chevron:hover {
+  color: #374151;
 }

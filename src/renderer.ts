@@ -34,6 +34,13 @@ const STYLESHEET: StylesheetCSS[] = [
     },
   },
   {
+    selector: "node:hover",
+    css: {
+      "border-color": "#d1d5db",
+      "border-width": 3,
+    },
+  },
+  {
     selector: "node:selected",
     css: {
       "border-color": "#3b82f6",
