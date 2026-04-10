@@ -1,0 +1,140 @@
+// ---------------------------------------------------------------------------
+// Cytoscape Renderer — pure render function.
+//
+// Invariant: Cytoscape is never mutated directly by the rest of the app.
+// This module is the ONLY place that touches the cy instance.
+// Call renderGraph(cy, graph, appState) whenever state changes; it performs
+// a minimal diff and updates the Cytoscape layer accordingly.
+// ---------------------------------------------------------------------------
+
+import cytoscape from "cytoscape";
+import type { Core, StylesheetCSS } from "cytoscape";
+import type { Graph, AppState } from "./graph";
+
+// ---------------------------------------------------------------------------
+// Stylesheet
+// ---------------------------------------------------------------------------
+
+const STYLESHEET: StylesheetCSS[] = [
+  {
+    selector: "node",
+    css: {
+      shape: "roundrectangle",
+      "background-color": "data(color)",
+      label: "data(label)",
+      "text-valign": "center",
+      "text-halign": "center",
+      "font-size": "13px",
+      "font-family": "Inter, system-ui, sans-serif",
+      color: "#1f2937",
+      "border-width": 2,
+      "border-color": "#6b7280",
+      width: 120,
+      height: 48,
+    },
+  },
+  {
+    selector: "node:selected",
+    css: {
+      "border-color": "#3b82f6",
+      "border-width": 3,
+    },
+  },
+  {
+    selector: "edge",
+    css: {
+      width: 2,
+      "line-color": "#6b7280",
+      "curve-style": "bezier",
+    },
+  },
+  {
+    selector: "edge:selected",
+    css: {
+      "line-color": "#3b82f6",
+    },
+  },
+];
+
+// ---------------------------------------------------------------------------
+// initCytoscape — call once to create the cy instance bound to a DOM element.
+// ---------------------------------------------------------------------------
+
+export function initCytoscape(container: HTMLElement): Core {
+  return cytoscape({
+    container,
+    elements: [],
+    style: STYLESHEET,
+    // Layout is manual — positions come from the canonical graph.
+    layout: { name: "preset" },
+    userZoomingEnabled: true,
+    userPanningEnabled: true,
+    boxSelectionEnabled: false,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// renderGraph — reconcile Cytoscape state with the canonical graph.
+//
+// Strategy: add/remove elements to match the canonical graph exactly.
+// We do NOT batch-destroy and recreate because that would lose viewport state.
+// ---------------------------------------------------------------------------
+
+export function renderGraph(cy: Core, graph: Graph, _appState: AppState): void {
+  const currentNodeIds = new Set(
+    cy.nodes().map((n) => n.id())
+  );
+  const currentEdgeIds = new Set(
+    cy.edges().map((e) => e.id())
+  );
+
+  const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
+  const targetEdgeIds = new Set(graph.edges.map((e) => e.id));
+
+  // Remove nodes that are no longer in the graph.
+  cy.nodes().forEach((cyNode) => {
+    if (!targetNodeIds.has(cyNode.id())) {
+      cyNode.remove();
+    }
+  });
+
+  // Remove edges that are no longer in the graph.
+  cy.edges().forEach((cyEdge) => {
+    if (!targetEdgeIds.has(cyEdge.id())) {
+      cyEdge.remove();
+    }
+  });
+
+  // Add or update nodes.
+  for (const node of graph.nodes) {
+    if (currentNodeIds.has(node.id)) {
+      // Update mutable properties.
+      const cyNode = cy.getElementById(node.id);
+      cyNode.data("label", node.label);
+      cyNode.data("color", node.color);
+      cyNode.position(node.position);
+    } else {
+      // Add new node.
+      cy.add({
+        group: "nodes",
+        data: {
+          id: node.id,
+          label: node.label,
+          color: node.color,
+          parent: node.parent ?? undefined,
+        },
+        position: { ...node.position },
+      });
+    }
+  }
+
+  // Add new edges.
+  for (const edge of graph.edges) {
+    if (!currentEdgeIds.has(edge.id)) {
+      cy.add({
+        group: "edges",
+        data: { id: edge.id, source: edge.source, target: edge.target },
+      });
+    }
+  }
+}
