@@ -15,6 +15,7 @@ import {
   type Clipboard,
 } from "./graph";
 import SidePanel from "./SidePanel";
+import ContextMenu from "./ContextMenu";
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -22,6 +23,7 @@ export default function App() {
 
   const [graph, setGraph] = useState<Graph>(emptyGraph);
   const [appState, setAppState] = useState<AppState>(defaultAppState);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; modelX: number; modelY: number } | null>(null);
 
   // Refs for reading current values inside event handlers without stale closures.
   // Using refs avoids the need to nest setState calls inside other setState updaters,
@@ -138,6 +140,20 @@ export default function App() {
     renderGraph(cyRef.current, graph, appState);
   }, [graph, appState]);
 
+  const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (!cyRef.current) return;
+    const rect = containerRef.current!.getBoundingClientRect();
+    const pan = cyRef.current.pan();
+    const zoom = cyRef.current.zoom();
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      modelX: (e.clientX - rect.left - pan.x) / zoom,
+      modelY: (e.clientY - rect.top - pan.y) / zoom,
+    });
+  }, []);
+
   // Cmd/Ctrl+Click on the canvas → add a node at cursor position.
   const handleCanvasClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -159,6 +175,7 @@ export default function App() {
   );
 
   return (
+    <>
     <div style={{ width: "100vw", height: "100vh", display: "flex" }}>
       <SidePanel
         selectedIds={appState.selected}
@@ -179,6 +196,7 @@ export default function App() {
           ref={containerRef}
           style={{ width: "100%", height: "100%" }}
           onClick={handleCanvasClick}
+          onContextMenu={handleContextMenu}
         />
         <div
           style={{
@@ -200,5 +218,23 @@ export default function App() {
         </div>
       </div>
     </div>
+
+    {contextMenu !== null && (
+      <ContextMenu
+        x={contextMenu.x}
+        y={contextMenu.y}
+        onClose={() => setContextMenu(null)}
+        items={[
+          {
+            label: "Add node",
+            action: () => setGraph((prev) => {
+              const { graph: next } = addNode(prev, { x: contextMenu.modelX, y: contextMenu.modelY });
+              return next;
+            }),
+          },
+        ]}
+      />
+    )}
+    </>
   );
 }
