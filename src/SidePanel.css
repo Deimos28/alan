@@ -43,6 +43,22 @@
   color: #374151;
 }
 
+.side-panel-node__add-child {
+  margin-left: auto;
+  padding: 0 4px;
+  font-size: 15px;
+  line-height: 1;
+  color: #9ca3af;
+  cursor: pointer;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.side-panel-node__add-child:hover {
+  color: #374151;
+  background: #e5e7eb;
+}
+
 .add-node-btn:hover {
   border-color: #9ca3af;
   color: #374151;

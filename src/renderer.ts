@@ -34,6 +34,17 @@ const STYLESHEET: StylesheetCSS[] = [
     },
   },
   {
+    // Compound nodes (nodes with children) must not have fixed dimensions —
+    // Cytoscape auto-sizes them to fit their children.
+    selector: "node:parent",
+    css: {
+      "background-color": "data(color)",
+      "border-color": "#6b7280",
+      "border-width": 2,
+      padding: 20,
+    },
+  },
+  {
     selector: "node:hover",
     css: {
       "border-color": "#d1d5db",

@@ -9,6 +9,7 @@ interface Props {
   onUnhoverNode: () => void;
   nodes: BudaNode[];
   onAddNode: () => void;
+  onAddChild: (parentId: string) => void;
   onConnect: (sourceId: string, targetId: string) => void;
 }
 
@@ -27,7 +28,7 @@ function SectionHeader({ label }: { label: string }) {
   );
 }
 
-export default function SidePanel({ selectedIds, hoveredId, onHoverNode, onUnhoverNode, nodes, onAddNode, onConnect }: Props) {
+export default function SidePanel({ selectedIds, hoveredId, onHoverNode, onUnhoverNode, nodes, onAddNode, onAddChild, onConnect }: Props) {
   const selectedNodes = nodes.filter((n) => selectedIds.has(n.id));
 
   return (
@@ -42,7 +43,7 @@ export default function SidePanel({ selectedIds, hoveredId, onHoverNode, onUnhov
     }}>
       <SectionHeader label="Nodes" />
       <div style={{ flex: 1, overflowY: "auto" }}>
-        <NodeTree nodes={nodes} selectedIds={selectedIds} hoveredId={hoveredId} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} />
+        <NodeTree nodes={nodes} selectedIds={selectedIds} hoveredId={hoveredId} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onAddChild={onAddChild} />
         <div style={{ padding: "4px 8px 8px" }}>
           <button
             onClick={onAddNode}

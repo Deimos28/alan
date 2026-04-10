@@ -7,6 +7,7 @@ interface Props {
   hoveredId: string | null;
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
+  onAddChild: (parentId: string) => void;
 }
 
 interface TreeNode {
@@ -40,6 +41,7 @@ function TreeRow({
   onToggle,
   onHoverNode,
   onUnhoverNode,
+  onAddChild,
 }: {
   treeNode: TreeNode;
   depth: number;
@@ -49,6 +51,7 @@ function TreeRow({
   onToggle: (id: string) => void;
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
+  onAddChild: (parentId: string) => void;
 }) {
   const { node, children } = treeNode;
   const hasChildren = children.length > 0;
@@ -82,7 +85,16 @@ function TreeRow({
           background: node.color,
           flexShrink: 0,
         }} />
-        {node.label}
+        <span style={{ flex: 1 }}>{node.label}</span>
+        {isHovered && (
+          <span
+            className="side-panel-node__add-child"
+            title="Add child node"
+            onClick={(e) => { e.stopPropagation(); onAddChild(node.id); }}
+          >
+            +
+          </span>
+        )}
       </div>
 
       {isExpanded && children.map((child) => (
@@ -96,14 +108,20 @@ function TreeRow({
           onToggle={onToggle}
           onHoverNode={onHoverNode}
           onUnhoverNode={onUnhoverNode}
+          onAddChild={onAddChild}
         />
       ))}
     </>
   );
 }
 
-export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode }: Props) {
+export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode, onAddChild }: Props) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  const handleAddChild = (parentId: string) => {
+    setExpandedIds((prev) => new Set([...prev, parentId]));
+    onAddChild(parentId);
+  };
 
   const toggle = (id: string) => {
     setExpandedIds((prev) => {
@@ -136,6 +154,7 @@ export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, o
           onToggle={toggle}
           onHoverNode={onHoverNode}
           onUnhoverNode={onUnhoverNode}
+          onAddChild={handleAddChild}
         />
       ))}
     </div>

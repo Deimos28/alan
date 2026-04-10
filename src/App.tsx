@@ -194,6 +194,16 @@ export default function App() {
             return next;
           });
         }}
+        onAddChild={(parentId) => {
+          setGraph((prev) => {
+            const parent = prev.nodes.find((n) => n.id === parentId);
+            const pos = parent
+              ? { x: parent.position.x + 40, y: parent.position.y + 60 }
+              : { x: 0, y: 0 };
+            const { graph: next } = addNode(prev, pos, parentId);
+            return next;
+          });
+        }}
         onConnect={(sourceId, targetId) => {
           setGraph((prev) => {
             const { graph: next } = addEdge(prev, sourceId, targetId);
