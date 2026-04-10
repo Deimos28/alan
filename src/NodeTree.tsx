@@ -4,6 +4,9 @@ import type { BudaNode } from "./graph";
 interface Props {
   nodes: BudaNode[];
   selectedIds: Set<string>;
+  hoveredId: string | null;
+  onHoverNode: (id: string) => void;
+  onUnhoverNode: () => void;
 }
 
 interface TreeNode {
@@ -32,25 +35,38 @@ function TreeRow({
   treeNode,
   depth,
   selectedIds,
+  hoveredId,
   expandedIds,
   onToggle,
+  onHoverNode,
+  onUnhoverNode,
 }: {
   treeNode: TreeNode;
   depth: number;
   selectedIds: Set<string>;
+  hoveredId: string | null;
   expandedIds: Set<string>;
   onToggle: (id: string) => void;
+  onHoverNode: (id: string) => void;
+  onUnhoverNode: () => void;
 }) {
   const { node, children } = treeNode;
   const hasChildren = children.length > 0;
   const isExpanded = expandedIds.has(node.id);
   const isSelected = selectedIds.has(node.id);
+  const isHovered = hoveredId === node.id;
 
   return (
     <>
       <div
-        className={"side-panel-node" + (isSelected ? " side-panel-node--selected" : "")}
+        className={
+          "side-panel-node" +
+          (isSelected ? " side-panel-node--selected" : "") +
+          (isHovered && !isSelected ? " side-panel-node--hovered" : "")
+        }
         style={{ paddingLeft: 8 + depth * 16 }}
+        onMouseEnter={() => onHoverNode(node.id)}
+        onMouseLeave={() => onUnhoverNode()}
       >
         <span
           className="side-panel-node__chevron"
@@ -75,15 +91,18 @@ function TreeRow({
           treeNode={child}
           depth={depth + 1}
           selectedIds={selectedIds}
+          hoveredId={hoveredId}
           expandedIds={expandedIds}
           onToggle={onToggle}
+          onHoverNode={onHoverNode}
+          onUnhoverNode={onUnhoverNode}
         />
       ))}
     </>
   );
 }
 
-export default function NodeTree({ nodes, selectedIds }: Props) {
+export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode }: Props) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
   const toggle = (id: string) => {
@@ -112,8 +131,11 @@ export default function NodeTree({ nodes, selectedIds }: Props) {
           treeNode={treeNode}
           depth={0}
           selectedIds={selectedIds}
+          hoveredId={hoveredId}
           expandedIds={expandedIds}
           onToggle={toggle}
+          onHoverNode={onHoverNode}
+          onUnhoverNode={onUnhoverNode}
         />
       ))}
     </div>

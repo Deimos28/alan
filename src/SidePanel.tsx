@@ -4,6 +4,9 @@ import "./SidePanel.css";
 
 interface Props {
   selectedIds: Set<string>;
+  hoveredId: string | null;
+  onHoverNode: (id: string) => void;
+  onUnhoverNode: () => void;
   nodes: BudaNode[];
   onConnect: (sourceId: string, targetId: string) => void;
 }
@@ -23,7 +26,7 @@ function SectionHeader({ label }: { label: string }) {
   );
 }
 
-export default function SidePanel({ selectedIds, nodes, onConnect }: Props) {
+export default function SidePanel({ selectedIds, hoveredId, onHoverNode, onUnhoverNode, nodes, onConnect }: Props) {
   const selectedNodes = nodes.filter((n) => selectedIds.has(n.id));
 
   return (
@@ -40,7 +43,7 @@ export default function SidePanel({ selectedIds, nodes, onConnect }: Props) {
       {/* ── Nodes tree ── */}
       <div style={{ flex: 1, overflowY: "auto", borderBottom: "1px solid #e5e7eb" }}>
         <SectionHeader label="Nodes" />
-        <NodeTree nodes={nodes} selectedIds={selectedIds} />
+        <NodeTree nodes={nodes} selectedIds={selectedIds} hoveredId={hoveredId} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} />
       </div>
 
       {/* ── Selection ── */}

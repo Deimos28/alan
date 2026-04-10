@@ -41,6 +41,13 @@ const STYLESHEET: StylesheetCSS[] = [
     },
   },
   {
+    selector: "node.tree-hovered",
+    css: {
+      "border-color": "#93c5fd",
+      "border-width": 3,
+    },
+  },
+  {
     selector: "node:selected",
     css: {
       "border-color": "#3b82f6",
@@ -87,7 +94,7 @@ export function initCytoscape(container: HTMLElement): Core {
 // We do NOT batch-destroy and recreate because that would lose viewport state.
 // ---------------------------------------------------------------------------
 
-export function renderGraph(cy: Core, graph: Graph, _appState: AppState): void {
+export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
   const currentNodeIds = new Set(
     cy.nodes().map((n) => n.id())
   );
@@ -143,5 +150,11 @@ export function renderGraph(cy: Core, graph: Graph, _appState: AppState): void {
         data: { id: edge.id, source: edge.source, target: edge.target },
       });
     }
+  }
+
+  // Sync tree-hover highlight.
+  cy.nodes().removeClass("tree-hovered");
+  if (appState.hoveredId) {
+    cy.getElementById(appState.hoveredId).addClass("tree-hovered");
   }
 }

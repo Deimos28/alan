@@ -29,7 +29,8 @@ export interface Graph {
 
 export interface AppState {
   collapsed: Set<string>; // node ids that are currently collapsed
-  selected: Set<string>; // node ids / edge ids that are selected
+  selected: Set<string>;  // node ids / edge ids that are selected
+  hoveredId: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -41,7 +42,7 @@ export function emptyGraph(): Graph {
 }
 
 export function defaultAppState(): AppState {
-  return { collapsed: new Set(), selected: new Set() };
+  return { collapsed: new Set(), selected: new Set(), hoveredId: null };
 }
 
 // ---------------------------------------------------------------------------

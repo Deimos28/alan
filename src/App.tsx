@@ -62,6 +62,15 @@ export default function App() {
       setGraph((prev) => moveNode(prev, id, { x, y }));
     });
 
+    cy.on("mouseover", "node", (e) => {
+      const id: string = e.target.id();
+      setAppState((prev) => ({ ...prev, hoveredId: id }));
+    });
+
+    cy.on("mouseout", "node", () => {
+      setAppState((prev) => ({ ...prev, hoveredId: null }));
+    });
+
     // Shift+drag → box selection.
     const enableBoxSelect = (e: KeyboardEvent) => {
       if (e.key === "Shift") {
@@ -153,6 +162,9 @@ export default function App() {
     <div style={{ width: "100vw", height: "100vh", display: "flex" }}>
       <SidePanel
         selectedIds={appState.selected}
+        hoveredId={appState.hoveredId}
+        onHoverNode={(id) => setAppState((prev) => ({ ...prev, hoveredId: id }))}
+        onUnhoverNode={() => setAppState((prev) => ({ ...prev, hoveredId: null }))}
         nodes={graph.nodes}
         onConnect={(sourceId, targetId) => {
           setGraph((prev) => {
