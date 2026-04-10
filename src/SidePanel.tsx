@@ -39,58 +39,31 @@ export default function SidePanel({ selectedIds, hoveredId, onHoverNode, onUnhov
       flexDirection: "column",
       overflow: "hidden",
     }}>
-
-      {/* ── Nodes tree ── */}
-      <div style={{ flex: 1, overflowY: "auto", borderBottom: "1px solid #e5e7eb" }}>
-        <SectionHeader label="Nodes" />
+      <SectionHeader label="Nodes" />
+      <div style={{ flex: 1, overflowY: "auto" }}>
         <NodeTree nodes={nodes} selectedIds={selectedIds} hoveredId={hoveredId} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} />
       </div>
 
-      {/* ── Selection ── */}
-      <div style={{ flexShrink: 0 }}>
-        <SectionHeader label="Selection" />
-        <div style={{ padding: "0 0 8px" }}>
-          {selectedNodes.length === 0 ? (
-            <div style={{ padding: "0 16px 8px", fontSize: 13, color: "#9ca3af" }}>
-              No nodes selected
-            </div>
-          ) : (
-            selectedNodes.map((node) => (
-              <div key={node.id} className="side-panel-node">
-                <span style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 2,
-                  background: node.color,
-                  flexShrink: 0,
-                }} />
-                {node.label}
-              </div>
-            ))
-          )}
+      {selectedNodes.length === 2 && (
+        <div style={{ padding: "10px 16px", borderTop: "1px solid #e5e7eb" }}>
+          <button
+            onClick={() => onConnect(selectedNodes[0].id, selectedNodes[1].id)}
+            style={{
+              width: "100%",
+              padding: "6px 0",
+              fontSize: 13,
+              fontWeight: 500,
+              color: "#fff",
+              background: "#3b82f6",
+              border: "none",
+              borderRadius: 6,
+              cursor: "pointer",
+            }}
+          >
+            Connect nodes
+          </button>
         </div>
-
-        {selectedNodes.length === 2 && (
-          <div style={{ padding: "0 16px 12px" }}>
-            <button
-              onClick={() => onConnect(selectedNodes[0].id, selectedNodes[1].id)}
-              style={{
-                width: "100%",
-                padding: "6px 0",
-                fontSize: 13,
-                fontWeight: 500,
-                color: "#fff",
-                background: "#3b82f6",
-                border: "none",
-                borderRadius: 6,
-                cursor: "pointer",
-              }}
-            >
-              Connect nodes
-            </button>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }
