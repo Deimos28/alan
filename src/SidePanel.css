@@ -42,3 +42,8 @@
 .side-panel-node__chevron:hover {
   color: #374151;
 }
+
+.add-node-btn:hover {
+  border-color: #9ca3af;
+  color: #374151;
+}

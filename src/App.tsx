@@ -183,6 +183,17 @@ export default function App() {
         onHoverNode={(id) => setAppState((prev) => ({ ...prev, hoveredId: id }))}
         onUnhoverNode={() => setAppState((prev) => ({ ...prev, hoveredId: null }))}
         nodes={graph.nodes}
+        onAddNode={() => {
+          const cy = cyRef.current;
+          if (!cy) return;
+          const ext = cy.extent();
+          const modelX = (ext.x1 + ext.x2) / 2;
+          const modelY = (ext.y1 + ext.y2) / 2;
+          setGraph((prev) => {
+            const { graph: next } = addNode(prev, { x: modelX, y: modelY });
+            return next;
+          });
+        }}
         onConnect={(sourceId, targetId) => {
           setGraph((prev) => {
             const { graph: next } = addEdge(prev, sourceId, targetId);
