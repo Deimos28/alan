@@ -8,8 +8,11 @@ import {
   addEdge,
   deleteElements,
   moveNode,
+  copyElements,
+  pasteElements,
   type Graph,
   type AppState,
+  type Clipboard,
 } from "./graph";
 import SidePanel from "./SidePanel";
 
@@ -19,6 +22,16 @@ export default function App() {
 
   const [graph, setGraph] = useState<Graph>(emptyGraph);
   const [appState, setAppState] = useState<AppState>(defaultAppState);
+
+  // Refs for reading current values inside event handlers without stale closures.
+  // Using refs avoids the need to nest setState calls inside other setState updaters,
+  // which causes double-firing under React StrictMode.
+  const graphRef = useRef<Graph>(graph);
+  const appStateRef = useRef<AppState>(appState);
+  const clipboardRef = useRef<Clipboard | null>(null);
+
+  useEffect(() => { graphRef.current = graph; }, [graph]);
+  useEffect(() => { appStateRef.current = appState; }, [appState]);
 
   // Initialise Cytoscape once and wire selection events.
   useEffect(() => {
@@ -49,8 +62,7 @@ export default function App() {
       setGraph((prev) => moveNode(prev, id, { x, y }));
     });
 
-    // Shift+drag → box selection. Toggle Cytoscape's built-in box select on
-    // Shift down and restore normal panning on Shift up.
+    // Shift+drag → box selection.
     const enableBoxSelect = (e: KeyboardEvent) => {
       if (e.key === "Shift") {
         cy.boxSelectionEnabled(true);
@@ -74,15 +86,38 @@ export default function App() {
     };
   }, []);
 
-  // Delete key → remove selected nodes and edges.
+  // Keyboard shortcuts: Delete, Cmd+C, Cmd+X, Cmd+V.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Delete" && e.key !== "Backspace") return;
-      setAppState((prevAppState) => {
-        if (prevAppState.selected.size === 0) return prevAppState;
-        setGraph((prevGraph) => deleteElements(prevGraph, prevAppState.selected));
-        return { ...prevAppState, selected: new Set() };
-      });
+      const mod = e.metaKey || e.ctrlKey;
+
+      if ((e.key === "Delete" || e.key === "Backspace") && !mod) {
+        const { selected } = appStateRef.current;
+        if (selected.size === 0) return;
+        setGraph((prev) => deleteElements(prev, selected));
+        setAppState((prev) => ({ ...prev, selected: new Set() }));
+        return;
+      }
+
+      if (mod && e.key === "c") {
+        clipboardRef.current = copyElements(graphRef.current, appStateRef.current.selected);
+        return;
+      }
+
+      if (mod && e.key === "x") {
+        const { selected } = appStateRef.current;
+        if (selected.size === 0) return;
+        clipboardRef.current = copyElements(graphRef.current, selected);
+        setGraph((prev) => deleteElements(prev, selected));
+        setAppState((prev) => ({ ...prev, selected: new Set() }));
+        return;
+      }
+
+      if (mod && e.key === "v") {
+        const cb = clipboardRef.current;
+        if (cb) setGraph((prev) => pasteElements(prev, cb));
+        return;
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);

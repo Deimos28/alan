@@ -118,6 +118,61 @@ export function moveNode(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Clipboard — ephemeral, never persisted.
+// ---------------------------------------------------------------------------
+
+export interface Clipboard {
+  nodes: BudaNode[];
+  edges: BudaEdge[]; // only edges with both endpoints inside the clipboard
+}
+
+const PASTE_OFFSET = 20; // px
+
+/**
+ * Capture the selected nodes and any edges between them.
+ * Edges that cross outside the selection are not included.
+ */
+export function copyElements(graph: Graph, selectedIds: Set<string>): Clipboard {
+  const nodes = graph.nodes.filter((n) => selectedIds.has(n.id));
+  const nodeIdSet = new Set(nodes.map((n) => n.id));
+  const edges = graph.edges.filter(
+    (e) => nodeIdSet.has(e.source) && nodeIdSet.has(e.target)
+  );
+  return { nodes, edges };
+}
+
+/**
+ * Paste clipboard contents into the graph.
+ * Each node and edge receives a fresh ID. Parent references that point to
+ * another node in the clipboard are remapped; those pointing outside become null.
+ * All positions are offset by PASTE_OFFSET.
+ */
+export function pasteElements(graph: Graph, clipboard: Clipboard): Graph {
+  const idMap = new Map<string, string>();
+  for (const node of clipboard.nodes) {
+    idMap.set(node.id, newId());
+  }
+
+  const newNodes: BudaNode[] = clipboard.nodes.map((n) => ({
+    ...n,
+    id: idMap.get(n.id)!,
+    parent: n.parent !== null && idMap.has(n.parent) ? idMap.get(n.parent)! : null,
+    position: { x: n.position.x + PASTE_OFFSET, y: n.position.y + PASTE_OFFSET },
+  }));
+
+  const newEdges: BudaEdge[] = clipboard.edges.map((e) => ({
+    id: newId(),
+    source: idMap.get(e.source)!,
+    target: idMap.get(e.target)!,
+  }));
+
+  return {
+    nodes: [...graph.nodes, ...newNodes],
+    edges: [...graph.edges, ...newEdges],
+  };
+}
+
 export function addNode(
   graph: Graph,
   position: { x: number; y: number },

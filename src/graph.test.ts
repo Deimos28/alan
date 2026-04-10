@@ -6,6 +6,8 @@ import {
   addEdge,
   deleteElements,
   moveNode,
+  copyElements,
+  pasteElements,
   _resetIdCounter,
 } from "./graph";
 
@@ -248,5 +250,107 @@ describe("moveNode", () => {
     const { graph: g1, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 });
     moveNode(g1, nodeId, { x: 99, y: 99 });
     expect(g1.nodes[0].position).toEqual({ x: 0, y: 0 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// copyElements
+// ---------------------------------------------------------------------------
+
+describe("copyElements", () => {
+  it("captures the selected nodes", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2 } = addNode(g1, { x: 1, y: 1 });
+    const cb = copyElements(g2, new Set([a]));
+    expect(cb.nodes).toHaveLength(1);
+    expect(cb.nodes[0].id).toBe(a);
+  });
+
+  it("includes edges with both endpoints in the selection", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 });
+    const { graph: g3 } = addEdge(g2, a, b);
+    const cb = copyElements(g3, new Set([a, b]));
+    expect(cb.edges).toHaveLength(1);
+  });
+
+  it("excludes edges that cross outside the selection", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 });
+    const { graph: g3 } = addEdge(g2, a, b);
+    const cb = copyElements(g3, new Set([a]));
+    expect(cb.edges).toHaveLength(0);
+  });
+
+  it("does not mutate the graph", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    copyElements(g1, new Set([a]));
+    expect(g1.nodes).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// pasteElements
+// ---------------------------------------------------------------------------
+
+describe("pasteElements", () => {
+  it("adds pasted nodes to the graph", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const cb = copyElements(g1, new Set([a]));
+    const g2 = pasteElements(g1, cb);
+    expect(g2.nodes).toHaveLength(2);
+  });
+
+  it("assigns fresh ids to pasted nodes", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const cb = copyElements(g1, new Set([a]));
+    const g2 = pasteElements(g1, cb);
+    expect(g2.nodes[1].id).not.toBe(a);
+  });
+
+  it("offsets pasted node positions by 20px", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 10, y: 30 });
+    const cb = copyElements(g1, new Set([a]));
+    const g2 = pasteElements(g1, cb);
+    expect(g2.nodes[1].position).toEqual({ x: 30, y: 50 });
+  });
+
+  it("remaps edge endpoints to the new node ids", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 });
+    const { graph: g3 } = addEdge(g2, a, b);
+    const cb = copyElements(g3, new Set([a, b]));
+    const g4 = pasteElements(g3, cb);
+    const pastedEdge = g4.edges[1];
+    const pastedIds = new Set(g4.nodes.slice(2).map((n) => n.id));
+    expect(pastedIds.has(pastedEdge.source)).toBe(true);
+    expect(pastedIds.has(pastedEdge.target)).toBe(true);
+  });
+
+  it("remaps parent references within the clipboard", () => {
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 1, y: 1 }, parent);
+    const cb = copyElements(g2, new Set([parent, child]));
+    const g3 = pasteElements(g2, cb);
+    const pastedChild = g3.nodes[3];
+    const pastedParent = g3.nodes[2];
+    expect(pastedChild.parent).toBe(pastedParent.id);
+  });
+
+  it("sets parent to null when the parent is outside the clipboard", () => {
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 1, y: 1 }, parent);
+    // Only copy the child, not its parent.
+    const cb = copyElements(g2, new Set([child]));
+    const g3 = pasteElements(g2, cb);
+    const pastedChild = g3.nodes[2];
+    expect(pastedChild.parent).toBeNull();
+  });
+
+  it("does not mutate the input graph", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const cb = copyElements(g1, new Set([a]));
+    pasteElements(g1, cb);
+    expect(g1.nodes).toHaveLength(1);
   });
 });
