@@ -11,6 +11,7 @@ interface Props {
   onAddNode: () => void;
   onAddChild: (parentId: string) => void;
   onReparent: (nodeId: string, newParentId: string | null) => void;
+  onSelectNode: (id: string, additive: boolean) => void;
   onConnect: (sourceId: string, targetId: string) => void;
 }
 
@@ -29,7 +30,7 @@ function SectionHeader({ label }: { label: string }) {
   );
 }
 
-export default function SidePanel({ selectedIds, hoveredId, onHoverNode, onUnhoverNode, nodes, onAddNode, onAddChild, onReparent, onConnect }: Props) {
+export default function SidePanel({ selectedIds, hoveredId, onHoverNode, onUnhoverNode, nodes, onAddNode, onAddChild, onReparent, onSelectNode, onConnect }: Props) {
   const selectedNodes = nodes.filter((n) => selectedIds.has(n.id));
 
   return (
@@ -44,7 +45,7 @@ export default function SidePanel({ selectedIds, hoveredId, onHoverNode, onUnhov
     }}>
       <SectionHeader label="Nodes" />
       <div style={{ flex: 1, overflowY: "auto" }}>
-        <NodeTree nodes={nodes} selectedIds={selectedIds} hoveredId={hoveredId} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onAddChild={onAddChild} onReparent={onReparent} />
+        <NodeTree nodes={nodes} selectedIds={selectedIds} hoveredId={hoveredId} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onAddChild={onAddChild} onReparent={onReparent} onSelectNode={onSelectNode} />
         <div style={{ padding: "4px 8px 8px" }}>
           <button
             onClick={onAddNode}

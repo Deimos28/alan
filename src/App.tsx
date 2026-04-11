@@ -210,6 +210,12 @@ export default function App() {
         onReparent={(nodeId, newParentId) => {
           setGraph((prev) => reparentNode(prev, nodeId, newParentId));
         }}
+        onSelectNode={(id, additive) => {
+          const cy = cyRef.current;
+          if (!cy) return;
+          if (!additive) cy.elements().unselect();
+          cy.getElementById(id).select();
+        }}
         onConnect={(sourceId, targetId) => {
           setGraph((prev) => {
             const { graph: next } = addEdge(prev, sourceId, targetId);

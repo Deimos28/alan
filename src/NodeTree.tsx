@@ -9,6 +9,7 @@ interface Props {
   onUnhoverNode: () => void;
   onAddChild: (parentId: string) => void;
   onReparent: (nodeId: string, newParentId: string | null) => void;
+  onSelectNode: (id: string, additive: boolean) => void;
 }
 
 interface TreeNode {
@@ -68,6 +69,7 @@ function TreeRow({
   onHoverNode,
   onUnhoverNode,
   onAddChild,
+  onSelectNode,
   onDragStart,
   onDragOver,
   onDrop,
@@ -83,6 +85,7 @@ function TreeRow({
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
   onAddChild: (parentId: string) => void;
+  onSelectNode: (id: string, additive: boolean) => void;
   onDragStart: (id: string) => void;
   onDragOver: (e: React.DragEvent<HTMLDivElement>, id: string) => void;
   onDrop: (e: React.DragEvent<HTMLDivElement>, id: string) => void;
@@ -119,6 +122,7 @@ function TreeRow({
         onDragEnd={(e) => { e.stopPropagation(); onDragEnd(); }}
         onMouseEnter={() => onHoverNode(node.id)}
         onMouseLeave={() => onUnhoverNode()}
+        onClick={(e) => onSelectNode(node.id, e.shiftKey)}
       >
         <span
           className="side-panel-node__chevron"
@@ -159,6 +163,7 @@ function TreeRow({
           onHoverNode={onHoverNode}
           onUnhoverNode={onUnhoverNode}
           onAddChild={onAddChild}
+          onSelectNode={onSelectNode}
           onDragStart={onDragStart}
           onDragOver={onDragOver}
           onDrop={onDrop}
@@ -169,7 +174,7 @@ function TreeRow({
   );
 }
 
-export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode, onAddChild, onReparent }: Props) {
+export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode, onAddChild, onReparent, onSelectNode }: Props) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
@@ -251,6 +256,7 @@ export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, o
           onHoverNode={onHoverNode}
           onUnhoverNode={onUnhoverNode}
           onAddChild={handleAddChild}
+          onSelectNode={onSelectNode}
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
           onDrop={handleDrop}
