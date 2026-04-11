@@ -17,6 +17,7 @@ import {
   type Clipboard,
 } from "./graph";
 import SidePanel from "./SidePanel";
+import "./App.css";
 import ContextMenu from "./ContextMenu";
 import { saveGraph, loadGraph } from "./loadSave";
 
@@ -314,7 +315,40 @@ export default function App() {
 
   return (
     <>
-    <div style={{ width: "100vw", height: "100vh", display: "flex" }}>
+    <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
+      <div style={{
+        height: 40,
+        flexShrink: 0,
+        borderBottom: "1px solid #e5e7eb",
+        background: "#fff",
+        display: "flex",
+        alignItems: "center",
+        paddingLeft: 16,
+      }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "#374151", letterSpacing: "0.01em", flex: 1 }}>
+          Alan's Layered Architecture Navigator
+        </span>
+        <div style={{ display: "flex", gap: 6, paddingRight: 12 }}>
+          <button
+            onClick={() => {
+              const cy = cyRef.current;
+              if (!cy) return;
+              const pan = cy.pan();
+              saveGraph(graphRef.current, appStateRef.current, { x: pan.x, y: pan.y, zoom: cy.zoom() });
+            }}
+            className="toolbar-btn"
+          >
+            Save
+          </button>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="toolbar-btn"
+          >
+            Open…
+          </button>
+        </div>
+      </div>
+    <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
       <SidePanel
         selectedIds={appState.selected}
         hoveredId={appState.hoveredId}
@@ -401,43 +435,6 @@ export default function App() {
         >
           ⌘ / Ctrl + click to add a node · ⌘S to save
         </div>
-        <div style={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 6 }}>
-          <button
-            onClick={() => {
-              const cy = cyRef.current;
-              if (!cy) return;
-              const pan = cy.pan();
-              saveGraph(graphRef.current, appStateRef.current, { x: pan.x, y: pan.y, zoom: cy.zoom() });
-            }}
-            style={{
-              padding: "5px 12px",
-              fontSize: 12,
-              color: "#6b7280",
-              background: "rgba(255,255,255,0.85)",
-              backdropFilter: "blur(4px)",
-              border: "1px solid #d1d5db",
-              borderRadius: 6,
-              cursor: "pointer",
-            }}
-          >
-            Save
-          </button>
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            style={{
-              padding: "5px 12px",
-              fontSize: 12,
-              color: "#6b7280",
-              background: "rgba(255,255,255,0.85)",
-              backdropFilter: "blur(4px)",
-              border: "1px solid #d1d5db",
-              borderRadius: 6,
-              cursor: "pointer",
-            }}
-          >
-            Open…
-          </button>
-        </div>
       </div>
     </div>
 
@@ -457,6 +454,7 @@ export default function App() {
         ]}
       />
     )}
+    </div>
     </>
   );
 }

@@ -14,12 +14,15 @@
   "dependencies": {
     "@types/cytoscape": "^3.21.9",
     "cytoscape": "^3.33.2",
+    "jszip": "^3.10.1",
+    "papaparse": "^5.5.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
     "@types/node": "^24.12.2",
+    "@types/papaparse": "^5.5.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
