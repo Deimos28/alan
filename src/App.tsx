@@ -18,9 +18,11 @@ import {
 } from "./graph";
 import SidePanel from "./SidePanel";
 import ContextMenu from "./ContextMenu";
+import { saveGraph, loadGraph } from "./loadSave";
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const cyRef = useRef<Core | null>(null);
 
   const [graph, setGraph] = useState<Graph>(emptyGraph);
@@ -255,6 +257,19 @@ export default function App() {
         if (cb) setGraph((prev) => pasteElements(prev, cb));
         return;
       }
+
+      if (mod && e.key === "s") {
+        e.preventDefault();
+        const cy = cyRef.current;
+        if (!cy) return;
+        const pan = cy.pan();
+        saveGraph(graphRef.current, appStateRef.current, {
+          x: pan.x,
+          y: pan.y,
+          zoom: cy.zoom(),
+        });
+        return;
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -265,6 +280,23 @@ export default function App() {
     if (!cyRef.current) return;
     renderGraph(cyRef.current, graph, appState);
   }, [graph, appState]);
+
+  const handleLoad = useCallback(async (file: File) => {
+    try {
+      const { graph, appState, viewport } = await loadGraph(file);
+      setGraph(graph);
+      setAppState(appState);
+      cyRef.current?.viewport({ zoom: viewport.zoom, pan: { x: viewport.x, y: viewport.y } });
+    } catch (err) {
+      console.error("Failed to load BuDa file:", err);
+    }
+  }, []);
+
+  const handleCanvasDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) handleLoad(file);
+  }, [handleLoad]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -337,10 +369,19 @@ export default function App() {
       />
 
       <div style={{ flex: 1, position: "relative" }}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".zip"
+          style={{ display: "none" }}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleLoad(f); e.target.value = ""; }}
+        />
         <div
           ref={containerRef}
           style={{ width: "100%", height: "100%" }}
           onContextMenu={handleContextMenu}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={handleCanvasDrop}
         />
         <div
           style={{
@@ -358,7 +399,44 @@ export default function App() {
             userSelect: "none",
           }}
         >
-          ⌘ / Ctrl + click to add a node
+          ⌘ / Ctrl + click to add a node · ⌘S to save
+        </div>
+        <div style={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 6 }}>
+          <button
+            onClick={() => {
+              const cy = cyRef.current;
+              if (!cy) return;
+              const pan = cy.pan();
+              saveGraph(graphRef.current, appStateRef.current, { x: pan.x, y: pan.y, zoom: cy.zoom() });
+            }}
+            style={{
+              padding: "5px 12px",
+              fontSize: 12,
+              color: "#6b7280",
+              background: "rgba(255,255,255,0.85)",
+              backdropFilter: "blur(4px)",
+              border: "1px solid #d1d5db",
+              borderRadius: 6,
+              cursor: "pointer",
+            }}
+          >
+            Save
+          </button>
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            style={{
+              padding: "5px 12px",
+              fontSize: 12,
+              color: "#6b7280",
+              background: "rgba(255,255,255,0.85)",
+              backdropFilter: "blur(4px)",
+              border: "1px solid #d1d5db",
+              borderRadius: 6,
+              cursor: "pointer",
+            }}
+          >
+            Open…
+          </button>
         </div>
       </div>
     </div>
