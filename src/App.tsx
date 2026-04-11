@@ -133,7 +133,7 @@ export default function App() {
           blinkOn = !blinkOn;
           const node = cy.getElementById(dropTargetId);
           blinkOn ? node.addClass("cy-drop-target") : node.removeClass("cy-drop-target");
-        }, 250);
+        }, 120);
       } else {
         // Delay clearing so dragfree (which fires just after) can still read the target.
         if (dropTargetId && clearDropTimer === null) {
