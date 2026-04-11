@@ -21,6 +21,9 @@ import "./App.css";
 import ContextMenu from "./ContextMenu";
 import { saveGraph, loadGraph } from "./loadSave";
 import TableView from "./TableView";
+import ProjectionPanel from "./ProjectionPanel";
+import { buildGraphFromProjection, buildPathMapFromNodes, graphToRawData, PATH_SEP } from "./projection";
+import type { RawData } from "./projection";
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -30,6 +33,9 @@ export default function App() {
   const [connectBtnPos, setConnectBtnPos] = useState<{ x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [view, setView] = useState<"graph" | "table">("graph");
+  const [rawData, setRawData] = useState<RawData | null>(null);
+  const [projection, setProjection] = useState<string[]>([]);
+  const [projectionOpen, setProjectionOpen] = useState(false);
 
   const [graph, setGraph] = useState<Graph>(emptyGraph);
   const [appState, setAppState] = useState<AppState>(defaultAppState);
@@ -307,14 +313,46 @@ export default function App() {
 
   const handleLoad = useCallback(async (file: File) => {
     try {
-      const { graph, appState, viewport } = await loadGraph(file);
+      const { graph, appState, viewport, rawData: rd, projection: proj } = await loadGraph(file);
       setGraph(graph);
       setAppState(appState);
+      setRawData(rd);
+      setProjection(proj);
       cyRef.current?.viewport({ zoom: viewport.zoom, pan: { x: viewport.x, y: viewport.y } });
     } catch (err) {
       console.error("Failed to load BuDa file:", err);
     }
   }, []);
+
+  const handleApplyProjection = useCallback((newProjection: string[]) => {
+    const currentGraph = graphRef.current;
+    const currentAppState = appStateRef.current;
+    const effectiveRawData = rawData ?? graphToRawData(currentGraph);
+    // Freeze raw data so future projection changes can still restore excluded columns.
+    if (!rawData) setRawData(effectiveRawData);
+
+    // Preserve collapsed state for nodes whose path key survives the projection change.
+    const oldPathMap = buildPathMapFromNodes(currentGraph.nodes);
+    const collapsedPaths = new Set(
+      [...currentAppState.collapsed]
+        .map((id) => oldPathMap.get(id)?.join(PATH_SEP))
+        .filter(Boolean) as string[],
+    );
+
+    const newGraph = buildGraphFromProjection(effectiveRawData, newProjection, currentGraph);
+
+    const newPathMap = buildPathMapFromNodes(newGraph.nodes);
+    const newCollapsed = new Set(
+      newGraph.nodes
+        .filter((n) => collapsedPaths.has(newPathMap.get(n.id)!.join(PATH_SEP)))
+        .map((n) => n.id),
+    );
+
+    setGraph(newGraph);
+    setProjection(newProjection);
+    setAppState((prev) => ({ ...prev, collapsed: newCollapsed, selected: new Set() }));
+    cyRef.current?.elements().unselect();
+  }, [rawData]);
 
   const handleCanvasDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -348,9 +386,27 @@ export default function App() {
         alignItems: "center",
         paddingLeft: 16,
       }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: "#374151", letterSpacing: "0.01em", flex: 1 }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "#374151", letterSpacing: "0.01em" }}>
           ALAN is a Layered Architecture Navigator
         </span>
+        <button
+          onClick={() => setProjectionOpen(true)}
+          style={{
+            marginLeft: 14,
+            flex: 1,
+            textAlign: "left",
+            background: "none",
+            border: "none",
+            cursor: "pointer",
+            fontSize: 11,
+            color: "#6b7280",
+            padding: "2px 6px",
+            borderRadius: 4,
+          }}
+          title="Configure projection"
+        >
+          {projection.length > 0 ? projection.join(" › ") : "No projection"}
+        </button>
         <div style={{ display: "flex", gap: 2, background: "#f3f4f6", borderRadius: 6, padding: 2, marginRight: 12 }}>
           {(["graph", "table"] as const).map((v) => (
             <button key={v} onClick={() => setView(v)} style={{
@@ -385,7 +441,7 @@ export default function App() {
         </div>
       </div>
     <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
-      {view === "table" && <TableView graph={graph} />}
+      {view === "table" && <TableView graph={graph} rawData={rawData ?? graphToRawData(graph)} />}
       <div style={{ display: view === "graph" ? "contents" : "none" }}>
       <SidePanel
         selectedIds={appState.selected}
@@ -508,6 +564,19 @@ export default function App() {
         >
           Connect nodes
         </button>
+      );
+    })()}
+
+    {projectionOpen && (() => {
+      const effectiveRawData = rawData ?? graphToRawData(graph);
+      const effectiveProjection = projection.length > 0 ? projection : effectiveRawData.allColumns;
+      return (
+        <ProjectionPanel
+          rawData={effectiveRawData}
+          projection={effectiveProjection}
+          onApply={handleApplyProjection}
+          onClose={() => setProjectionOpen(false)}
+        />
       );
     })()}
 

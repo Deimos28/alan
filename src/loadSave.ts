@@ -12,8 +12,8 @@
 import JSZip from "jszip";
 import Papa from "papaparse";
 import type { Graph, AppState, BudaNode, BudaEdge } from "./graph";
-
-const PATH_SEP = " › ";
+import { PATH_SEP } from "./projection";
+import type { RawData } from "./projection";
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -143,6 +143,8 @@ export interface LoadResult {
   graph: Graph;
   appState: AppState;
   viewport: { x: number; y: number; zoom: number };
+  rawData: RawData;
+  projection: string[];
 }
 
 export async function loadGraph(file: File): Promise<LoadResult> {
@@ -242,5 +244,21 @@ export async function loadGraph(file: File): Promise<LoadResult> {
     hoveredId: null,
   };
 
-  return { graph, appState, viewport: budaJson.viewport };
+  // Determine all data columns (all columns in the CSV except the connected column).
+  const allColumns = Object.keys(rows[0] ?? {}).filter((c) => c !== edge_rule.col);
+
+  const rawData: RawData = {
+    rows,
+    allColumns,
+    connectedCol: edge_rule.col,
+    separator: edge_rule.separator,
+  };
+
+  return {
+    graph,
+    appState,
+    viewport: budaJson.viewport,
+    rawData,
+    projection: hierarchyCols,
+  };
 }

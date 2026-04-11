@@ -1,8 +1,10 @@
 import type { Graph, BudaNode } from "./graph";
+import type { RawData } from "./projection";
 import "./TableView.css";
 
 interface Props {
   graph: Graph;
+  rawData?: RawData | null;
 }
 
 function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
@@ -19,7 +21,51 @@ function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
   return cache;
 }
 
-export default function TableView({ graph }: Props) {
+export default function TableView({ graph, rawData }: Props) {
+  // Prefer raw CSV rows when available — they show the original data directly.
+  if (rawData) return <RawTable rawData={rawData} />;
+  return <DerivedTable graph={graph} />;
+}
+
+// ---------------------------------------------------------------------------
+// Raw CSV table — used when a file has been loaded.
+// ---------------------------------------------------------------------------
+
+function RawTable({ rawData }: { rawData: RawData }) {
+  const cols = [...rawData.allColumns, rawData.connectedCol];
+  const rows = rawData.rows;
+
+  if (rows.length === 0) {
+    return <div className="table-view table-view--empty">No data.</div>;
+  }
+
+  return (
+    <div className="table-view">
+      <table className="table-view__table">
+        <thead>
+          <tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {cols.map((c) => (
+                <td key={c} className={row[c] ? "" : "table-view__cell--empty"}>
+                  {row[c] || "—"}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Derived table — used when nodes were created manually (no raw data).
+// ---------------------------------------------------------------------------
+
+function DerivedTable({ graph }: { graph: Graph }) {
   if (graph.nodes.length === 0) {
     return (
       <div className="table-view table-view--empty">
@@ -31,14 +77,10 @@ export default function TableView({ graph }: Props) {
   const pathMap = buildPathMap(graph.nodes);
   const parentIds = new Set(graph.nodes.map((n) => n.parent).filter(Boolean) as string[]);
   const leafNodes = graph.nodes.filter((n) => !parentIds.has(n.id));
-
   const maxDepth = Math.max(...graph.nodes.map((n) => pathMap.get(n.id)!.length));
   const levelCols = Array.from({ length: maxDepth }, (_, i) => `Level ${i + 1}`);
 
-  // Build label map for edge target display
   const idToLabel = new Map(graph.nodes.map((n) => [n.id, n.label]));
-
-  // source node id → list of target labels
   const srcToTargets = new Map<string, string[]>();
   for (const edge of graph.edges) {
     const list = srcToTargets.get(edge.source) ?? [];
@@ -46,22 +88,17 @@ export default function TableView({ graph }: Props) {
     srcToTargets.set(edge.source, list);
   }
 
-  const rows = leafNodes.map((node) => {
-    const path = pathMap.get(node.id)!;
-    return {
-      levels: Array.from({ length: maxDepth }, (_, i) => path[i] ?? ""),
-      connected: srcToTargets.get(node.id) ?? [],
-    };
-  });
+  const rows = leafNodes.map((node) => ({
+    levels: Array.from({ length: maxDepth }, (_, i) => pathMap.get(node.id)![i] ?? ""),
+    connected: srcToTargets.get(node.id) ?? [],
+  }));
 
   return (
     <div className="table-view">
       <table className="table-view__table">
         <thead>
           <tr>
-            {levelCols.map((col) => (
-              <th key={col}>{col}</th>
-            ))}
+            {levelCols.map((col) => <th key={col}>{col}</th>)}
             <th>Connected</th>
           </tr>
         </thead>
@@ -69,9 +106,7 @@ export default function TableView({ graph }: Props) {
           {rows.map((row, i) => (
             <tr key={i}>
               {row.levels.map((val, j) => (
-                <td key={j} className={val ? "" : "table-view__cell--empty"}>
-                  {val || "—"}
-                </td>
+                <td key={j} className={val ? "" : "table-view__cell--empty"}>{val || "—"}</td>
               ))}
               <td className={row.connected.length === 0 ? "table-view__cell--empty" : ""}>
                 {row.connected.length > 0 ? row.connected.join(", ") : "—"}
