@@ -21,6 +21,7 @@ export interface BudaEdge {
 export interface Graph {
   nodes: BudaNode[];
   edges: BudaEdge[];
+  nextId: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -38,7 +39,7 @@ export interface AppState {
 // ---------------------------------------------------------------------------
 
 export function emptyGraph(): Graph {
-  return { nodes: [], edges: [] };
+  return { nodes: [], edges: [], nextId: 1 };
 }
 
 export function defaultAppState(): AppState {
@@ -49,25 +50,18 @@ export function defaultAppState(): AppState {
 // Graph operations — pure functions that return a new Graph.
 // ---------------------------------------------------------------------------
 
-let _nextId = 1;
-function newId(): string {
-  return `n${_nextId++}`;
-}
-
-/** Reset the ID counter. Exposed for test isolation only. */
-export function _resetIdCounter(value = 1): void {
-  _nextId = value;
-}
+/** No-op kept for test compatibility — nextId now lives in Graph state. */
+export function _resetIdCounter(_value = 1): void {}
 
 export function addEdge(
   graph: Graph,
   source: string,
   target: string,
 ): { graph: Graph; edgeId: string } {
-  const id = newId();
+  const id = `n${graph.nextId}`;
   const edge: BudaEdge = { id, source, target };
   return {
-    graph: { ...graph, edges: [...graph.edges, edge] },
+    graph: { ...graph, nextId: graph.nextId + 1, edges: [...graph.edges, edge] },
     edgeId: id,
   };
 }
@@ -103,7 +97,7 @@ export function deleteElements(graph: Graph, selectedIds: Set<string>): Graph {
       !removedNodeIds.has(e.target)
   );
 
-  return { nodes, edges };
+  return { ...graph, nodes, edges };
 }
 
 /**
@@ -210,9 +204,10 @@ export function copyElements(graph: Graph, selectedIds: Set<string>): Clipboard 
  * All positions are offset by PASTE_OFFSET.
  */
 export function pasteElements(graph: Graph, clipboard: Clipboard): Graph {
+  let nextId = graph.nextId;
   const idMap = new Map<string, string>();
   for (const node of clipboard.nodes) {
-    idMap.set(node.id, newId());
+    idMap.set(node.id, `n${nextId++}`);
   }
 
   const newNodes: BudaNode[] = clipboard.nodes.map((n) => ({
@@ -223,12 +218,14 @@ export function pasteElements(graph: Graph, clipboard: Clipboard): Graph {
   }));
 
   const newEdges: BudaEdge[] = clipboard.edges.map((e) => ({
-    id: newId(),
+    id: `n${nextId++}`,
     source: idMap.get(e.source)!,
     target: idMap.get(e.target)!,
   }));
 
   return {
+    ...graph,
+    nextId,
     nodes: [...graph.nodes, ...newNodes],
     edges: [...graph.edges, ...newEdges],
   };
@@ -240,7 +237,7 @@ export function addNode(
   parent: string | null = null,
   label?: string
 ): { graph: Graph; nodeId: string } {
-  const id = newId();
+  const id = `n${graph.nextId}`;
   const node: BudaNode = {
     id,
     label: label ?? `Node ${id}`,
@@ -250,7 +247,7 @@ export function addNode(
     annotation: true,
   };
   return {
-    graph: { ...graph, nodes: [...graph.nodes, node] },
+    graph: { ...graph, nextId: graph.nextId + 1, nodes: [...graph.nodes, node] },
     nodeId: id,
   };
 }
