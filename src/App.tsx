@@ -96,8 +96,14 @@ export default function App() {
           }
         });
       }
-      // Exclude the current parent last — dropping onto own parent is a no-op.
-      if (draggingNode?.parent) excluded.add(draggingNode.parent);
+      // Exclude all ancestors — dropping onto any ancestor is a no-op or
+      // confusing, and ancestors' bounding boxes always contain the dragged node.
+      let ancestorId: string | null = draggingNode?.parent ?? null;
+      while (ancestorId !== null) {
+        const id = ancestorId; // const-narrow so the find callback types correctly
+        excluded.add(id);
+        ancestorId = graphRef.current.nodes.find((n) => n.id === id)?.parent ?? null;
+      }
 
       // Among all nodes whose bounding box contains the dragged node's center,
       // pick the smallest (innermost) one so children take priority over parents.
