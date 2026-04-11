@@ -168,4 +168,26 @@ export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
   if (appState.hoveredId) {
     cy.getElementById(appState.hoveredId).addClass("tree-hovered");
   }
+
+  // Collapse: hide nodes that have a collapsed ancestor.
+  // Build a set of all node ids that should be hidden.
+  const hiddenIds = new Set<string>();
+  // Iterate until stable (handles multi-level collapse).
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const node of graph.nodes) {
+      if (hiddenIds.has(node.id)) continue;
+      if (node.parent !== null && (appState.collapsed.has(node.parent) || hiddenIds.has(node.parent))) {
+        hiddenIds.add(node.id);
+        changed = true;
+      }
+    }
+  }
+
+  for (const node of graph.nodes) {
+    const cyNode = cy.getElementById(node.id);
+    if (!cyNode) continue;
+    cyNode.style("display", hiddenIds.has(node.id) ? "none" : "element");
+  }
 }

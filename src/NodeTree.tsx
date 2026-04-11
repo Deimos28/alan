@@ -4,9 +4,11 @@ import type { BudaNode } from "./graph";
 interface Props {
   nodes: BudaNode[];
   selectedIds: Set<string>;
+  collapsedIds: Set<string>;
   hoveredId: string | null;
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
+  onToggleCollapse: (id: string) => void;
   onAddChild: (parentId: string) => void;
   onReparent: (nodeId: string, newParentId: string | null) => void;
   onSelectNode: (id: string, additive: boolean) => void;
@@ -62,8 +64,8 @@ function zoneFromEvent(e: React.DragEvent<HTMLDivElement>): DropZone {
 function TreeRow({
   treeNode,
   selectedIds,
+  collapsedIds,
   hoveredId,
-  expandedIds,
   draggingId,
   dropTarget,
   onToggle,
@@ -81,8 +83,8 @@ function TreeRow({
 }: {
   treeNode: TreeNode;
   selectedIds: Set<string>;
+  collapsedIds: Set<string>;
   hoveredId: string | null;
-  expandedIds: Set<string>;
   draggingId: string | null;
   dropTarget: DropTarget | null;
   onToggle: (id: string) => void;
@@ -100,7 +102,7 @@ function TreeRow({
 }) {
   const { node, children } = treeNode;
   const hasChildren = children.length > 0;
-  const isExpanded = expandedIds.has(node.id);
+  const isExpanded = !collapsedIds.has(node.id);
   const isSelected = selectedIds.has(node.id);
   const isHovered = hoveredId === node.id && draggingId === null;
   const isDragging = draggingId === node.id;
@@ -190,8 +192,8 @@ function TreeRow({
           key={child.node.id}
           treeNode={child}
           selectedIds={selectedIds}
+          collapsedIds={collapsedIds}
           hoveredId={hoveredId}
-          expandedIds={expandedIds}
           draggingId={draggingId}
           dropTarget={dropTarget}
           onToggle={onToggle}
@@ -212,8 +214,7 @@ function TreeRow({
   );
 }
 
-export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode, onAddChild, onReparent, onSelectNode, onRename }: Props) {
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+export default function NodeTree({ nodes, selectedIds, collapsedIds, hoveredId, onHoverNode, onUnhoverNode, onToggleCollapse, onAddChild, onReparent, onSelectNode, onRename }: Props) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -225,16 +226,9 @@ export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, o
     setEditingId(null);
   };
 
-  const toggle = (id: string) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  };
-
   const handleAddChild = (parentId: string) => {
-    setExpandedIds((prev) => new Set([...prev, parentId]));
+    // Ensure parent is expanded when adding a child.
+    if (collapsedIds.has(parentId)) onToggleCollapse(parentId);
     onAddChild(parentId);
   };
 
@@ -263,10 +257,8 @@ export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, o
     const newParentId = zone === "on" ? targetId : targetNode.parent;
     onReparent(draggingId, newParentId);
 
-    // If dropping on a node, expand it so the child is visible.
-    if (zone === "on") {
-      setExpandedIds((prev) => new Set([...prev, targetId]));
-    }
+    // Expand the drop target so the moved child is visible.
+    if (zone === "on" && collapsedIds.has(targetId)) onToggleCollapse(targetId);
 
     setDraggingId(null);
     setDropTarget(null);
@@ -294,11 +286,11 @@ export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, o
           key={treeNode.node.id}
           treeNode={treeNode}
           selectedIds={selectedIds}
+          collapsedIds={collapsedIds}
           hoveredId={hoveredId}
-          expandedIds={expandedIds}
           draggingId={draggingId}
           dropTarget={dropTarget}
-          onToggle={toggle}
+          onToggle={onToggleCollapse}
           onHoverNode={onHoverNode}
           onUnhoverNode={onUnhoverNode}
           onAddChild={handleAddChild}

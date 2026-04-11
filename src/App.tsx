@@ -88,6 +88,15 @@ export default function App() {
       });
     });
 
+    cy.on("dbltap", "node", (e) => {
+      const id: string = e.target.id();
+      setAppState((prev) => {
+        const next = new Set(prev.collapsed);
+        next.has(id) ? next.delete(id) : next.add(id);
+        return { ...prev, collapsed: next };
+      });
+    });
+
     cy.on("mouseover", "node", (e) => {
       const id: string = e.target.id();
       setAppState((prev) => ({ ...prev, hoveredId: id }));
@@ -208,6 +217,12 @@ export default function App() {
             return next;
           });
         }}
+        collapsedIds={appState.collapsed}
+        onToggleCollapse={(id) => setAppState((prev) => {
+          const next = new Set(prev.collapsed);
+          next.has(id) ? next.delete(id) : next.add(id);
+          return { ...prev, collapsed: next };
+        })}
         onReparent={(nodeId, newParentId) => {
           setGraph((prev) => reparentNode(prev, nodeId, newParentId));
         }}
