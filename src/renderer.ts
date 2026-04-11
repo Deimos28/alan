@@ -41,7 +41,7 @@ const STYLESHEET: StylesheetCSS[] = [
       "background-color": "data(color)",
       "border-color": "#6b7280",
       "border-width": 2,
-      padding: 20,
+      padding: "20px",
     },
   },
   {

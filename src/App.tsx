@@ -64,6 +64,28 @@ export default function App() {
       setGraph((prev) => moveNode(prev, id, { x, y }));
     });
 
+    // Cmd/Ctrl+tap on a node → add a child node.
+    cy.on("tap", "node", (e) => {
+      if (!(e.originalEvent as MouseEvent).metaKey && !(e.originalEvent as MouseEvent).ctrlKey) return;
+      const parentId: string = e.target.id();
+      const { x, y } = e.target.position();
+      setGraph((prev) => {
+        const { graph: next } = addNode(prev, { x: x + 40, y: y + 60 }, parentId);
+        return next;
+      });
+    });
+
+    // Cmd/Ctrl+tap on the background → add a root node at cursor position.
+    cy.on("tap", (e) => {
+      if (e.target !== cy) return;
+      if (!(e.originalEvent as MouseEvent).metaKey && !(e.originalEvent as MouseEvent).ctrlKey) return;
+      const pos = e.position;
+      setGraph((prev) => {
+        const { graph: next } = addNode(prev, { x: pos.x, y: pos.y });
+        return next;
+      });
+    });
+
     cy.on("mouseover", "node", (e) => {
       const id: string = e.target.id();
       setAppState((prev) => ({ ...prev, hoveredId: id }));
@@ -154,26 +176,6 @@ export default function App() {
     });
   }, []);
 
-  // Cmd/Ctrl+Click on the canvas → add a node at cursor position.
-  const handleCanvasClick = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      if (!cyRef.current) return;
-
-      const rect = containerRef.current!.getBoundingClientRect();
-      const pan = cyRef.current.pan();
-      const zoom = cyRef.current.zoom();
-      const modelX = (e.clientX - rect.left - pan.x) / zoom;
-      const modelY = (e.clientY - rect.top - pan.y) / zoom;
-
-      setGraph((prev) => {
-        const { graph: next } = addNode(prev, { x: modelX, y: modelY });
-        return next;
-      });
-    },
-    []
-  );
-
   return (
     <>
     <div style={{ width: "100vw", height: "100vh", display: "flex" }}>
@@ -216,7 +218,6 @@ export default function App() {
         <div
           ref={containerRef}
           style={{ width: "100%", height: "100%" }}
-          onClick={handleCanvasClick}
           onContextMenu={handleContextMenu}
         />
         <div
