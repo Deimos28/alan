@@ -265,6 +265,12 @@ export default function App() {
         return;
       }
 
+      if (mod && e.key === "o") {
+        e.preventDefault();
+        fileInputRef.current?.click();
+        return;
+      }
+
       if (mod && e.key === "s") {
         e.preventDefault();
         const cy = cyRef.current;
