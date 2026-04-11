@@ -161,10 +161,9 @@ const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
       } else {
         cyNode.data("label", node.label);
         cyNode.data("color", node.color);
-        // Don't overwrite the position of compound children — Cytoscape manages
-        // their position relative to the parent. Setting it explicitly on every
-        // render causes flickering when the parent moves.
-        if (node.parent === null) {
+        // Only set position for leaf nodes. Compound parents are auto-sized by
+        // Cytoscape from their children — overriding their position causes snapping.
+        if (!cyNode.isParent()) {
           cyNode.position(node.position);
         }
       }

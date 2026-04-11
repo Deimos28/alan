@@ -80,11 +80,38 @@ export default function App() {
     cy.on("drag", "node", (e) => {
       const draggingNodeId: string = e.target.id();
       const pos = e.target.position();
-      const target = cy.nodes().filter((n) => {
-        if (n.id() === draggingNodeId) return false;
+
+      // Build excluded set: the dragged node, its descendants, and its current parent
+      // (dropping onto own parent is a no-op and shouldn't trigger a blink).
+      const draggingNode = graphRef.current.nodes.find((n) => n.id === draggingNodeId);
+      // Start with just the dragged node, then expand to its descendants only.
+      const excluded = new Set([draggingNodeId]);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        graphRef.current.nodes.forEach((n) => {
+          if (n.parent !== null && excluded.has(n.parent) && !excluded.has(n.id)) {
+            excluded.add(n.id);
+            changed = true;
+          }
+        });
+      }
+      // Exclude the current parent last — dropping onto own parent is a no-op.
+      if (draggingNode?.parent) excluded.add(draggingNode.parent);
+
+      // Among all nodes whose bounding box contains the dragged node's center,
+      // pick the smallest (innermost) one so children take priority over parents.
+      let targetId: string | null = null;
+      let smallestArea = Infinity;
+      cy.nodes().forEach((n) => {
+        if (excluded.has(n.id())) return;
         const bb = n.boundingBox();
-        return pos.x >= bb.x1 && pos.x <= bb.x2 && pos.y >= bb.y1 && pos.y <= bb.y2;
-      }).first();
+        if (pos.x >= bb.x1 && pos.x <= bb.x2 && pos.y >= bb.y1 && pos.y <= bb.y2) {
+          const area = (bb.x2 - bb.x1) * (bb.y2 - bb.y1);
+          if (area < smallestArea) { smallestArea = area; targetId = n.id(); }
+        }
+      });
+      const target = targetId !== null ? cy.getElementById(targetId) : cy.collection();
 
       const newTargetId = target.length ? target.id() : null;
 
