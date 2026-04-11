@@ -106,6 +106,39 @@ export function deleteElements(graph: Graph, selectedIds: Set<string>): Graph {
   return { nodes, edges };
 }
 
+/**
+ * Change a node's parent. Guards against cycles (dropping onto self or a descendant).
+ * Does not track sibling order — new parent is set, position in siblings is undefined.
+ */
+export function reparentNode(
+  graph: Graph,
+  nodeId: string,
+  newParentId: string | null,
+): Graph {
+  if (newParentId === nodeId) return graph;
+
+  // Collect all descendants of nodeId to prevent cycles.
+  const subtree = new Set([nodeId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const n of graph.nodes) {
+      if (n.parent !== null && subtree.has(n.parent) && !subtree.has(n.id)) {
+        subtree.add(n.id);
+        changed = true;
+      }
+    }
+  }
+  if (newParentId !== null && subtree.has(newParentId)) return graph;
+
+  return {
+    ...graph,
+    nodes: graph.nodes.map((n) =>
+      n.id === nodeId ? { ...n, parent: newParentId } : n
+    ),
+  };
+}
+
 export function moveNode(
   graph: Graph,
   nodeId: string,

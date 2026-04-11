@@ -59,6 +59,23 @@
   background: #e5e7eb;
 }
 
+.side-panel-node--drop-on {
+  background: #dbeafe !important;
+  outline: 1px solid #93c5fd;
+}
+
+.side-panel-node--drop-before {
+  border-top: 2px solid #3b82f6;
+}
+
+.side-panel-node--drop-after {
+  border-bottom: 2px solid #3b82f6;
+}
+
+.side-panel-node--dragging {
+  opacity: 0.4;
+}
+
 .add-node-btn:hover {
   border-color: #9ca3af;
   color: #374151;

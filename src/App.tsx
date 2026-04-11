@@ -8,6 +8,7 @@ import {
   addEdge,
   deleteElements,
   moveNode,
+  reparentNode,
   copyElements,
   pasteElements,
   type Graph,
@@ -205,6 +206,9 @@ export default function App() {
             const { graph: next } = addNode(prev, pos, parentId);
             return next;
           });
+        }}
+        onReparent={(nodeId, newParentId) => {
+          setGraph((prev) => reparentNode(prev, nodeId, newParentId));
         }}
         onConnect={(sourceId, targetId) => {
           setGraph((prev) => {

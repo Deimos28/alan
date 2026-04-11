@@ -6,6 +6,7 @@ import {
   addEdge,
   deleteElements,
   moveNode,
+  reparentNode,
   copyElements,
   pasteElements,
   _resetIdCounter,
@@ -250,6 +251,46 @@ describe("moveNode", () => {
     const { graph: g1, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 });
     moveNode(g1, nodeId, { x: 99, y: 99 });
     expect(g1.nodes[0].position).toEqual({ x: 0, y: 0 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// reparentNode
+// ---------------------------------------------------------------------------
+
+describe("reparentNode", () => {
+  it("sets a new parent", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 });
+    const g3 = reparentNode(g2, b, a);
+    expect(g3.nodes.find((n) => n.id === b)!.parent).toBe(a);
+  });
+
+  it("can reparent to null (make root)", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 }, a);
+    const g3 = reparentNode(g2, b, null);
+    expect(g3.nodes.find((n) => n.id === b)!.parent).toBeNull();
+  });
+
+  it("ignores reparent onto self", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const g2 = reparentNode(g1, a, a);
+    expect(g2.nodes[0].parent).toBeNull();
+  });
+
+  it("ignores reparent onto a descendant (cycle prevention)", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 }, a);
+    const g3 = reparentNode(g2, a, b);
+    expect(g3.nodes.find((n) => n.id === a)!.parent).toBeNull();
+  });
+
+  it("does not mutate the input graph", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 });
+    reparentNode(g2, b, a);
+    expect(g2.nodes.find((n) => n.id === b)!.parent).toBeNull();
   });
 });
 

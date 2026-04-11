@@ -8,17 +8,26 @@ interface Props {
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
   onAddChild: (parentId: string) => void;
+  onReparent: (nodeId: string, newParentId: string | null) => void;
 }
 
 interface TreeNode {
   node: BudaNode;
+  depth: number;
   children: TreeNode[];
+}
+
+type DropZone = "before" | "on" | "after";
+
+interface DropTarget {
+  id: string;
+  zone: DropZone;
 }
 
 function buildTree(nodes: BudaNode[]): TreeNode[] {
   const byId = new Map<string, TreeNode>();
   for (const node of nodes) {
-    byId.set(node.id, { node, children: [] });
+    byId.set(node.id, { node, depth: 0, children: [] });
   }
   const roots: TreeNode[] = [];
   for (const treeNode of byId.values()) {
@@ -29,45 +38,85 @@ function buildTree(nodes: BudaNode[]): TreeNode[] {
       byId.get(parentId)!.children.push(treeNode);
     }
   }
+
+  // Set depths.
+  const assignDepth = (tn: TreeNode, d: number) => {
+    tn.depth = d;
+    tn.children.forEach((c) => assignDepth(c, d + 1));
+  };
+  roots.forEach((r) => assignDepth(r, 0));
+
   return roots;
+}
+
+function zoneFromEvent(e: React.DragEvent<HTMLDivElement>): DropZone {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const relY = (e.clientY - rect.top) / rect.height;
+  if (relY < 0.25) return "before";
+  if (relY > 0.75) return "after";
+  return "on";
 }
 
 function TreeRow({
   treeNode,
-  depth,
   selectedIds,
   hoveredId,
   expandedIds,
+  draggingId,
+  dropTarget,
   onToggle,
   onHoverNode,
   onUnhoverNode,
   onAddChild,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
 }: {
   treeNode: TreeNode;
-  depth: number;
   selectedIds: Set<string>;
   hoveredId: string | null;
   expandedIds: Set<string>;
+  draggingId: string | null;
+  dropTarget: DropTarget | null;
   onToggle: (id: string) => void;
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
   onAddChild: (parentId: string) => void;
+  onDragStart: (id: string) => void;
+  onDragOver: (e: React.DragEvent<HTMLDivElement>, id: string) => void;
+  onDrop: (e: React.DragEvent<HTMLDivElement>, id: string) => void;
+  onDragEnd: () => void;
 }) {
   const { node, children } = treeNode;
   const hasChildren = children.length > 0;
   const isExpanded = expandedIds.has(node.id);
   const isSelected = selectedIds.has(node.id);
-  const isHovered = hoveredId === node.id;
+  const isHovered = hoveredId === node.id && draggingId === null;
+  const isDragging = draggingId === node.id;
+
+  const isDropOn = dropTarget?.id === node.id && dropTarget.zone === "on";
+  const isDropBefore = dropTarget?.id === node.id && dropTarget.zone === "before";
+  const isDropAfter = dropTarget?.id === node.id && dropTarget.zone === "after";
 
   return (
     <>
       <div
-        className={
-          "side-panel-node" +
-          (isSelected ? " side-panel-node--selected" : "") +
-          (isHovered && !isSelected ? " side-panel-node--hovered" : "")
-        }
-        style={{ paddingLeft: 8 + depth * 16 }}
+        className={[
+          "side-panel-node",
+          isSelected ? "side-panel-node--selected" : "",
+          isHovered && !isSelected ? "side-panel-node--hovered" : "",
+          isDropOn ? "side-panel-node--drop-on" : "",
+          isDropBefore ? "side-panel-node--drop-before" : "",
+          isDropAfter ? "side-panel-node--drop-after" : "",
+          isDragging ? "side-panel-node--dragging" : "",
+        ].filter(Boolean).join(" ")}
+        style={{ paddingLeft: 8 + treeNode.depth * 16 }}
+        draggable
+        onDragStart={(e) => { e.stopPropagation(); onDragStart(node.id); }}
+        onDragOver={(e) => { e.stopPropagation(); onDragOver(e, node.id); }}
+        onDrop={(e) => { e.stopPropagation(); onDrop(e, node.id); }}
+        onDragEnd={(e) => { e.stopPropagation(); onDragEnd(); }}
         onMouseEnter={() => onHoverNode(node.id)}
         onMouseLeave={() => onUnhoverNode()}
       >
@@ -101,27 +150,29 @@ function TreeRow({
         <TreeRow
           key={child.node.id}
           treeNode={child}
-          depth={depth + 1}
           selectedIds={selectedIds}
           hoveredId={hoveredId}
           expandedIds={expandedIds}
+          draggingId={draggingId}
+          dropTarget={dropTarget}
           onToggle={onToggle}
           onHoverNode={onHoverNode}
           onUnhoverNode={onUnhoverNode}
           onAddChild={onAddChild}
+          onDragStart={onDragStart}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+          onDragEnd={onDragEnd}
         />
       ))}
     </>
   );
 }
 
-export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode, onAddChild }: Props) {
+export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode, onAddChild, onReparent }: Props) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-
-  const handleAddChild = (parentId: string) => {
-    setExpandedIds((prev) => new Set([...prev, parentId]));
-    onAddChild(parentId);
-  };
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 
   const toggle = (id: string) => {
     setExpandedIds((prev) => {
@@ -129,6 +180,50 @@ export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, o
       next.has(id) ? next.delete(id) : next.add(id);
       return next;
     });
+  };
+
+  const handleAddChild = (parentId: string) => {
+    setExpandedIds((prev) => new Set([...prev, parentId]));
+    onAddChild(parentId);
+  };
+
+  const handleDragStart = (id: string) => {
+    setDraggingId(id);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>, id: string) => {
+    e.preventDefault();
+    if (draggingId === id) return;
+    setDropTarget({ id, zone: zoneFromEvent(e) });
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>, targetId: string) => {
+    e.preventDefault();
+    if (!draggingId || draggingId === targetId) {
+      setDraggingId(null);
+      setDropTarget(null);
+      return;
+    }
+
+    const zone = zoneFromEvent(e);
+    const targetNode = nodes.find((n) => n.id === targetId);
+    if (!targetNode) return;
+
+    const newParentId = zone === "on" ? targetId : targetNode.parent;
+    onReparent(draggingId, newParentId);
+
+    // If dropping on a node, expand it so the child is visible.
+    if (zone === "on") {
+      setExpandedIds((prev) => new Set([...prev, targetId]));
+    }
+
+    setDraggingId(null);
+    setDropTarget(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggingId(null);
+    setDropTarget(null);
   };
 
   const roots = buildTree(nodes);
@@ -147,14 +242,19 @@ export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, o
         <TreeRow
           key={treeNode.node.id}
           treeNode={treeNode}
-          depth={0}
           selectedIds={selectedIds}
           hoveredId={hoveredId}
           expandedIds={expandedIds}
+          draggingId={draggingId}
+          dropTarget={dropTarget}
           onToggle={toggle}
           onHoverNode={onHoverNode}
           onUnhoverNode={onUnhoverNode}
           onAddChild={handleAddChild}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
+          onDragEnd={handleDragEnd}
         />
       ))}
     </div>
