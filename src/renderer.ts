@@ -21,6 +21,7 @@ const STYLESHEET: StylesheetCSS[] = [
     css: {
       shape: "roundrectangle",
       "background-color": "data(color)",
+      "background-opacity": 0.5,
       label: "data(label)",
       "text-valign": "center",
       "text-halign": "center",
@@ -39,6 +40,7 @@ const STYLESHEET: StylesheetCSS[] = [
     selector: "node:parent",
     css: {
       "background-color": "data(color)",
+      "background-opacity": 0.5,
       "border-color": "#6b7280",
       "border-width": 2,
       padding: "20px",
