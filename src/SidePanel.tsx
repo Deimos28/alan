@@ -15,7 +15,6 @@ interface Props {
   onReparent: (nodeId: string, newParentId: string | null) => void;
   onSelectNode: (id: string, additive: boolean) => void;
   onRename: (id: string, label: string) => void;
-  onConnect: (sourceId: string, targetId: string) => void;
 }
 
 function SectionHeader({ label }: { label: string }) {
@@ -33,9 +32,7 @@ function SectionHeader({ label }: { label: string }) {
   );
 }
 
-export default function SidePanel({ selectedIds, collapsedIds, hoveredId, onHoverNode, onUnhoverNode, onToggleCollapse, nodes, onAddNode, onAddChild, onReparent, onSelectNode, onRename, onConnect }: Props) {
-  const selectedNodes = nodes.filter((n) => selectedIds.has(n.id));
-
+export default function SidePanel({ selectedIds, collapsedIds, hoveredId, onHoverNode, onUnhoverNode, onToggleCollapse, nodes, onAddNode, onAddChild, onReparent, onSelectNode, onRename }: Props) {
   return (
     <div style={{
       width: 220,
@@ -68,27 +65,6 @@ export default function SidePanel({ selectedIds, collapsedIds, hoveredId, onHove
           </button>
         </div>
       </div>
-
-      {selectedNodes.length === 2 && (
-        <div style={{ padding: "10px 16px", borderTop: "1px solid #e5e7eb" }}>
-          <button
-            onClick={() => onConnect(selectedNodes[0].id, selectedNodes[1].id)}
-            style={{
-              width: "100%",
-              padding: "6px 0",
-              fontSize: 13,
-              fontWeight: 500,
-              color: "#fff",
-              background: "#3b82f6",
-              border: "none",
-              borderRadius: 6,
-              cursor: "pointer",
-            }}
-          >
-            Connect nodes
-          </button>
-        </div>
-      )}
     </div>
   );
 }

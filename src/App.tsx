@@ -25,6 +25,8 @@ export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cyRef = useRef<Core | null>(null);
+  const mousePosRef = useRef({ x: 0, y: 0 });
+  const [connectBtnPos, setConnectBtnPos] = useState<{ x: number; y: number } | null>(null);
 
   const [graph, setGraph] = useState<Graph>(emptyGraph);
   const [appState, setAppState] = useState<AppState>(defaultAppState);
@@ -276,6 +278,15 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  // Show "Connect nodes" button near the mouse when exactly 2 nodes are selected.
+  useEffect(() => {
+    if (appState.selected.size === 2) {
+      setConnectBtnPos({ ...mousePosRef.current });
+    } else {
+      setConnectBtnPos(null);
+    }
+  }, [appState.selected]);
+
   // Render whenever graph or appState changes.
   useEffect(() => {
     if (!cyRef.current) return;
@@ -394,12 +405,6 @@ export default function App() {
           if (!additive) cy.elements().unselect();
           cy.getElementById(id).select();
         }}
-        onConnect={(sourceId, targetId) => {
-          setGraph((prev) => {
-            const { graph: next } = addEdge(prev, sourceId, targetId);
-            return next;
-          });
-        }}
       />
 
       <div style={{ flex: 1, position: "relative" }}>
@@ -414,6 +419,7 @@ export default function App() {
           ref={containerRef}
           style={{ width: "100%", height: "100%" }}
           onContextMenu={handleContextMenu}
+          onMouseMove={(e) => { mousePosRef.current = { x: e.clientX, y: e.clientY }; }}
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleCanvasDrop}
         />
@@ -437,6 +443,36 @@ export default function App() {
         </div>
       </div>
     </div>
+
+    {connectBtnPos !== null && appState.selected.size === 2 && (() => {
+      const [id1, id2] = [...appState.selected];
+      return (
+        <button
+          onClick={() => {
+            setGraph((prev) => { const { graph: next } = addEdge(prev, id1, id2); return next; });
+            setConnectBtnPos(null);
+          }}
+          style={{
+            position: "fixed",
+            left: connectBtnPos.x + 14,
+            top: connectBtnPos.y + 14,
+            zIndex: 1000,
+            padding: "6px 14px",
+            fontSize: 13,
+            fontWeight: 500,
+            color: "#fff",
+            background: "#3b82f6",
+            border: "none",
+            borderRadius: 6,
+            cursor: "pointer",
+            boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
+            pointerEvents: "auto",
+          }}
+        >
+          Connect nodes
+        </button>
+      );
+    })()}
 
     {contextMenu !== null && (
       <ContextMenu
