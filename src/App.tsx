@@ -27,6 +27,7 @@ export default function App() {
   const cyRef = useRef<Core | null>(null);
   const mousePosRef = useRef({ x: 0, y: 0 });
   const [connectBtnPos, setConnectBtnPos] = useState<{ x: number; y: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const [graph, setGraph] = useState<Graph>(emptyGraph);
   const [appState, setAppState] = useState<AppState>(defaultAppState);
@@ -81,6 +82,8 @@ export default function App() {
         dropTargetId = null;
       }
     };
+
+    cy.on("grabify", "node", () => setIsDragging(true));
 
     cy.on("drag", "node", (e) => {
       const draggingNodeId: string = e.target.id();
@@ -151,6 +154,7 @@ export default function App() {
     });
 
     cy.on("dragfree", "node", (e) => {
+      setIsDragging(false);
       const id: string = e.target.id();
       const { x, y } = e.target.position();
       const target = dropTargetId;
@@ -439,7 +443,15 @@ export default function App() {
             userSelect: "none",
           }}
         >
-          ⌘ / Ctrl + click to add a node · ⌘S to save
+          {isDragging
+            ? "Drop onto another node to reparent it"
+            : appState.selected.size === 0
+            ? "⌘/Ctrl+click to add a node · Shift+drag to box-select"
+            : appState.selected.size === 1
+            ? "Click on node in list to rename · ⌘/Ctrl+click to add a child · Delete to remove"
+            : appState.selected.size === 2
+            ? "Click \u201cConnect nodes\u201d to link them"
+            : "⌘C copy · ⌘X cut · Delete to remove"}
         </div>
       </div>
     </div>
