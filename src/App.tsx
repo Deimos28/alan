@@ -468,6 +468,7 @@ export default function App() {
         <button
           onClick={() => {
             setGraph((prev) => { const { graph: next } = addEdge(prev, id1, id2); return next; });
+            cyRef.current?.elements().unselect();
             setConnectBtnPos(null);
           }}
           style={{
