@@ -89,6 +89,14 @@ const STYLESHEET: StylesheetCSS[] = [
       "line-color": "#3b82f6",
     },
   },
+  {
+    selector: "edge.lifted",
+    css: {
+      "line-style": "dashed",
+      "line-color": "#9ca3af",
+      width: 1.5,
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -129,9 +137,10 @@ const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
     }
   });
 
-  // Remove edges that are no longer in the graph.
+  // Remove canonical edges that are no longer in the graph (skip lifted edges).
   cy.edges().forEach((cyEdge) => {
-    if (!targetEdgeIds.has(cyEdge.id())) {
+    const id = cyEdge.id();
+    if (!id.startsWith("lifted:") && !targetEdgeIds.has(id)) {
       cyEdge.remove();
     }
   });
@@ -182,8 +191,7 @@ const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
     }
   }
 
-  // Add missing edges — query cy directly because a reparent above may have
-  // removed edges that were in currentEdgeIds.
+  // Add missing canonical edges.
   for (const edge of graph.edges) {
     if (cy.getElementById(edge.id).length === 0) {
       cy.add({
@@ -199,10 +207,10 @@ const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
     cy.getElementById(appState.hoveredId).addClass("tree-hovered");
   }
 
-  // Collapse: hide nodes that have a collapsed ancestor.
-  // Build a set of all node ids that should be hidden.
+  // ---------------------------------------------------------------------------
+  // Collapse: hide nodes whose ancestor is collapsed.
+  // ---------------------------------------------------------------------------
   const hiddenIds = new Set<string>();
-  // Iterate until stable (handles multi-level collapse).
   let changed = true;
   while (changed) {
     changed = false;
@@ -220,4 +228,62 @@ const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
     if (!cyNode) continue;
     cyNode.style("display", hiddenIds.has(node.id) ? "none" : "element");
   }
+
+  // ---------------------------------------------------------------------------
+  // Lifted edges: when an edge touches a hidden node, route it to that node's
+  // visible collapsed ancestor and render it as a dashed edge.
+  // ---------------------------------------------------------------------------
+
+  // Returns the node itself if visible, or its lowest visible ancestor if hidden.
+  const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
+  const getProxy = (nodeId: string): string => {
+    let cur = nodeId;
+    while (hiddenIds.has(cur)) {
+      const parent = nodeMap.get(cur)?.parent;
+      if (!parent) return cur;
+      cur = parent;
+    }
+    return cur;
+  };
+
+  const activeLiftedIds = new Set<string>();
+
+  for (const edge of graph.edges) {
+    const proxySrc = getProxy(edge.source);
+    const proxyTgt = getProxy(edge.target);
+    const isLifted = proxySrc !== edge.source || proxyTgt !== edge.target;
+    const liftedId = `lifted:${edge.id}`;
+
+    // Hide canonical edge if either endpoint is hidden.
+    cy.getElementById(edge.id).style(
+      "display",
+      hiddenIds.has(edge.source) || hiddenIds.has(edge.target) ? "none" : "element"
+    );
+
+    if (isLifted && proxySrc !== proxyTgt) {
+      activeLiftedIds.add(liftedId);
+      const existing = cy.getElementById(liftedId);
+      if (
+        existing.length === 0 ||
+        existing.data("source") !== proxySrc ||
+        existing.data("target") !== proxyTgt
+      ) {
+        existing.remove();
+        cy.add({
+          group: "edges",
+          data: { id: liftedId, source: proxySrc, target: proxyTgt },
+          classes: "lifted",
+        });
+      }
+    } else {
+      cy.getElementById(liftedId).remove();
+    }
+  }
+
+  // Remove any lifted edges whose canonical edge no longer exists.
+  cy.edges().forEach((e) => {
+    if (e.id().startsWith("lifted:") && !activeLiftedIds.has(e.id())) {
+      e.remove();
+    }
+  });
 }
