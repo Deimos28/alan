@@ -20,6 +20,7 @@ import SidePanel from "./SidePanel";
 import "./App.css";
 import ContextMenu from "./ContextMenu";
 import { saveGraph, loadGraph } from "./loadSave";
+import TableView from "./TableView";
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -28,6 +29,7 @@ export default function App() {
   const mousePosRef = useRef({ x: 0, y: 0 });
   const [connectBtnPos, setConnectBtnPos] = useState<{ x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [view, setView] = useState<"graph" | "table">("graph");
 
   const [graph, setGraph] = useState<Graph>(emptyGraph);
   const [appState, setAppState] = useState<AppState>(defaultAppState);
@@ -349,6 +351,19 @@ export default function App() {
         <span style={{ fontSize: 13, fontWeight: 600, color: "#374151", letterSpacing: "0.01em", flex: 1 }}>
           Alan's Layered Architecture Navigator
         </span>
+        <div style={{ display: "flex", gap: 2, background: "#f3f4f6", borderRadius: 6, padding: 2, marginRight: 12 }}>
+          {(["graph", "table"] as const).map((v) => (
+            <button key={v} onClick={() => setView(v)} style={{
+              padding: "3px 12px", fontSize: 12, border: "none", borderRadius: 5, cursor: "pointer",
+              background: view === v ? "#fff" : "transparent",
+              color: view === v ? "#374151" : "#9ca3af",
+              fontWeight: view === v ? 600 : 400,
+              boxShadow: view === v ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
+            }}>
+              {v.charAt(0).toUpperCase() + v.slice(1)}
+            </button>
+          ))}
+        </div>
         <div style={{ display: "flex", gap: 6, paddingRight: 12 }}>
           <button
             onClick={() => {
@@ -370,6 +385,8 @@ export default function App() {
         </div>
       </div>
     <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
+      {view === "table" && <TableView graph={graph} />}
+      <div style={{ display: view === "graph" ? "contents" : "none" }}>
       <SidePanel
         selectedIds={appState.selected}
         hoveredId={appState.hoveredId}
@@ -460,6 +477,7 @@ export default function App() {
             : "⌘C copy · ⌘X cut · Delete to remove"}
         </div>
       </div>
+      </div>{/* end graph-only wrapper */}
     </div>
 
     {connectBtnPos !== null && appState.selected.size === 2 && (() => {
