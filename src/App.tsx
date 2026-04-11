@@ -9,6 +9,7 @@ import {
   deleteElements,
   moveNode,
   reparentNode,
+  renameNode,
   copyElements,
   pasteElements,
   type Graph,
@@ -209,6 +210,9 @@ export default function App() {
         }}
         onReparent={(nodeId, newParentId) => {
           setGraph((prev) => reparentNode(prev, nodeId, newParentId));
+        }}
+        onRename={(id, label) => {
+          setGraph((prev) => renameNode(prev, id, label));
         }}
         onSelectNode={(id, additive) => {
           const cy = cyRef.current;

@@ -110,6 +110,13 @@ export function deleteElements(graph: Graph, selectedIds: Set<string>): Graph {
  * Change a node's parent. Guards against cycles (dropping onto self or a descendant).
  * Does not track sibling order — new parent is set, position in siblings is undefined.
  */
+export function renameNode(graph: Graph, nodeId: string, label: string): Graph {
+  return {
+    ...graph,
+    nodes: graph.nodes.map((n) => n.id === nodeId ? { ...n, label } : n),
+  };
+}
+
 export function reparentNode(
   graph: Graph,
   nodeId: string,

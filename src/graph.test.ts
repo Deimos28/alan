@@ -7,6 +7,7 @@ import {
   deleteElements,
   moveNode,
   reparentNode,
+  renameNode,
   copyElements,
   pasteElements,
   _resetIdCounter,
@@ -251,6 +252,31 @@ describe("moveNode", () => {
     const { graph: g1, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 });
     moveNode(g1, nodeId, { x: 99, y: 99 });
     expect(g1.nodes[0].position).toEqual({ x: 0, y: 0 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// renameNode
+// ---------------------------------------------------------------------------
+
+describe("renameNode", () => {
+  it("updates the label of the target node", () => {
+    const { graph: g1, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const g2 = renameNode(g1, nodeId, "New name");
+    expect(g2.nodes[0].label).toBe("New name");
+  });
+
+  it("does not affect other nodes", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 });
+    const g3 = renameNode(g2, a, "Renamed");
+    expect(g3.nodes.find((n) => n.id === b)!.label).toMatch(/^Node /);
+  });
+
+  it("does not mutate the input graph", () => {
+    const { graph: g1, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Original");
+    renameNode(g1, nodeId, "Changed");
+    expect(g1.nodes[0].label).toBe("Original");
   });
 });
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import type { BudaNode } from "./graph";
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
   onAddChild: (parentId: string) => void;
   onReparent: (nodeId: string, newParentId: string | null) => void;
   onSelectNode: (id: string, additive: boolean) => void;
+  onRename: (id: string, label: string) => void;
 }
 
 interface TreeNode {
@@ -70,6 +71,9 @@ function TreeRow({
   onUnhoverNode,
   onAddChild,
   onSelectNode,
+  editingId,
+  onStartEdit,
+  onCommitEdit,
   onDragStart,
   onDragOver,
   onDrop,
@@ -86,6 +90,9 @@ function TreeRow({
   onUnhoverNode: () => void;
   onAddChild: (parentId: string) => void;
   onSelectNode: (id: string, additive: boolean) => void;
+  editingId: string | null;
+  onStartEdit: (id: string) => void;
+  onCommitEdit: (id: string, label: string) => void;
   onDragStart: (id: string) => void;
   onDragOver: (e: React.DragEvent<HTMLDivElement>, id: string) => void;
   onDrop: (e: React.DragEvent<HTMLDivElement>, id: string) => void;
@@ -101,6 +108,14 @@ function TreeRow({
   const isDropOn = dropTarget?.id === node.id && dropTarget.zone === "on";
   const isDropBefore = dropTarget?.id === node.id && dropTarget.zone === "before";
   const isDropAfter = dropTarget?.id === node.id && dropTarget.zone === "after";
+  const isEditing = editingId === node.id;
+
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.select();
+    }
+  }, [isEditing]);
 
   return (
     <>
@@ -115,19 +130,25 @@ function TreeRow({
           isDragging ? "side-panel-node--dragging" : "",
         ].filter(Boolean).join(" ")}
         style={{ paddingLeft: 8 + treeNode.depth * 16 }}
-        draggable
+        draggable={!isEditing}
         onDragStart={(e) => { e.stopPropagation(); onDragStart(node.id); }}
         onDragOver={(e) => { e.stopPropagation(); onDragOver(e, node.id); }}
         onDrop={(e) => { e.stopPropagation(); onDrop(e, node.id); }}
         onDragEnd={(e) => { e.stopPropagation(); onDragEnd(); }}
         onMouseEnter={() => onHoverNode(node.id)}
         onMouseLeave={() => onUnhoverNode()}
-        onClick={(e) => onSelectNode(node.id, e.shiftKey)}
+        onClick={(e) => {
+          if (isSelected && !e.shiftKey) {
+            onStartEdit(node.id);
+          } else {
+            onSelectNode(node.id, e.shiftKey);
+          }
+        }}
       >
         <span
           className="side-panel-node__chevron"
           style={{ visibility: hasChildren ? "visible" : "hidden" }}
-          onClick={() => onToggle(node.id)}
+          onClick={(e) => { e.stopPropagation(); onToggle(node.id); }}
         >
           {isExpanded ? "▾" : "▸"}
         </span>
@@ -138,8 +159,22 @@ function TreeRow({
           background: node.color,
           flexShrink: 0,
         }} />
-        <span style={{ flex: 1 }}>{node.label}</span>
-        {isHovered && (
+        {isEditing ? (
+          <input
+            ref={inputRef}
+            defaultValue={node.label}
+            className="side-panel-node__edit-input"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") onCommitEdit(node.id, e.currentTarget.value);
+              if (e.key === "Escape") onCommitEdit(node.id, node.label);
+            }}
+            onBlur={(e) => onCommitEdit(node.id, e.currentTarget.value)}
+          />
+        ) : (
+          <span style={{ flex: 1 }}>{node.label}</span>
+        )}
+        {isHovered && !isEditing && (
           <span
             className="side-panel-node__add-child"
             title="Add child node"
@@ -164,6 +199,9 @@ function TreeRow({
           onUnhoverNode={onUnhoverNode}
           onAddChild={onAddChild}
           onSelectNode={onSelectNode}
+          editingId={editingId}
+          onStartEdit={onStartEdit}
+          onCommitEdit={onCommitEdit}
           onDragStart={onDragStart}
           onDragOver={onDragOver}
           onDrop={onDrop}
@@ -174,10 +212,18 @@ function TreeRow({
   );
 }
 
-export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode, onAddChild, onReparent, onSelectNode }: Props) {
+export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, onUnhoverNode, onAddChild, onReparent, onSelectNode, onRename }: Props) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const handleStartEdit = (id: string) => setEditingId(id);
+  const handleCommitEdit = (id: string, label: string) => {
+    const trimmed = label.trim();
+    if (trimmed) onRename(id, trimmed);
+    setEditingId(null);
+  };
 
   const toggle = (id: string) => {
     setExpandedIds((prev) => {
@@ -257,6 +303,9 @@ export default function NodeTree({ nodes, selectedIds, hoveredId, onHoverNode, o
           onUnhoverNode={onUnhoverNode}
           onAddChild={handleAddChild}
           onSelectNode={onSelectNode}
+          editingId={editingId}
+          onStartEdit={handleStartEdit}
+          onCommitEdit={handleCommitEdit}
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
           onDrop={handleDrop}
