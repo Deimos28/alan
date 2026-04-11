@@ -59,6 +59,13 @@ const STYLESHEET: StylesheetCSS[] = [
     },
   },
   {
+    selector: "node.cy-drop-target",
+    css: {
+      "border-color": "#f59e0b",
+      "border-width": 4,
+    },
+  },
+  {
     selector: "node:selected",
     css: {
       "border-color": "#3b82f6",
@@ -109,11 +116,7 @@ export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
   const currentNodeIds = new Set(
     cy.nodes().map((n) => n.id())
   );
-  const currentEdgeIds = new Set(
-    cy.edges().map((e) => e.id())
-  );
-
-  const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
+const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
   const targetEdgeIds = new Set(graph.edges.map((e) => e.id));
 
   // Remove nodes that are no longer in the graph.
@@ -133,11 +136,35 @@ export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
   // Add or update nodes.
   for (const node of graph.nodes) {
     if (currentNodeIds.has(node.id)) {
-      // Update mutable properties.
       const cyNode = cy.getElementById(node.id);
-      cyNode.data("label", node.label);
-      cyNode.data("color", node.color);
-      cyNode.position(node.position);
+      const cyParent = (cyNode.data("parent") as string | undefined) ?? null;
+      const canonicalParent = node.parent ?? null;
+
+      if (cyParent !== canonicalParent) {
+        // Compound parent changed — must remove and re-add; Cytoscape doesn't
+        // support moving a node between compound parents in-place.
+        // Removing the node also removes its edges, so we'll re-add those below.
+        cyNode.remove();
+        cy.add({
+          group: "nodes",
+          data: {
+            id: node.id,
+            label: node.label,
+            color: node.color,
+            parent: node.parent ?? undefined,
+          },
+          position: { ...node.position },
+        });
+      } else {
+        cyNode.data("label", node.label);
+        cyNode.data("color", node.color);
+        // Don't overwrite the position of compound children — Cytoscape manages
+        // their position relative to the parent. Setting it explicitly on every
+        // render causes flickering when the parent moves.
+        if (node.parent === null) {
+          cyNode.position(node.position);
+        }
+      }
     } else {
       // Add new node.
       cy.add({
@@ -153,9 +180,10 @@ export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
     }
   }
 
-  // Add new edges.
+  // Add missing edges — query cy directly because a reparent above may have
+  // removed edges that were in currentEdgeIds.
   for (const edge of graph.edges) {
-    if (!currentEdgeIds.has(edge.id)) {
+    if (cy.getElementById(edge.id).length === 0) {
       cy.add({
         group: "edges",
         data: { id: edge.id, source: edge.source, target: edge.target },

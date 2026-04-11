@@ -151,10 +151,30 @@ export function moveNode(
   nodeId: string,
   position: { x: number; y: number },
 ): Graph {
+  const movedNode = graph.nodes.find((n) => n.id === nodeId);
+  if (!movedNode) return graph;
+  const dx = position.x - movedNode.position.x;
+  const dy = position.y - movedNode.position.y;
+
+  // Collect all descendants so they move with the parent.
+  const subtree = new Set([nodeId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const n of graph.nodes) {
+      if (n.parent !== null && subtree.has(n.parent) && !subtree.has(n.id)) {
+        subtree.add(n.id);
+        changed = true;
+      }
+    }
+  }
+
   return {
     ...graph,
     nodes: graph.nodes.map((n) =>
-      n.id === nodeId ? { ...n, position } : n
+      subtree.has(n.id)
+        ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } }
+        : n
     ),
   };
 }

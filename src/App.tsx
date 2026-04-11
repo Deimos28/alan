@@ -60,10 +60,68 @@ export default function App() {
       });
     });
 
+    let dropTargetId: string | null = null;
+    let blinkInterval: ReturnType<typeof setInterval> | null = null;
+    let clearDropTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cancelClearTimer = () => {
+      if (clearDropTimer !== null) { clearTimeout(clearDropTimer); clearDropTimer = null; }
+    };
+
+    const clearDropTarget = () => {
+      cancelClearTimer();
+      if (blinkInterval !== null) { clearInterval(blinkInterval); blinkInterval = null; }
+      if (dropTargetId) {
+        cy.getElementById(dropTargetId).removeClass("cy-drop-target");
+        dropTargetId = null;
+      }
+    };
+
+    cy.on("drag", "node", (e) => {
+      const draggingNodeId: string = e.target.id();
+      const pos = e.target.position();
+      const target = cy.nodes().filter((n) => {
+        if (n.id() === draggingNodeId) return false;
+        const bb = n.boundingBox();
+        return pos.x >= bb.x1 && pos.x <= bb.x2 && pos.y >= bb.y1 && pos.y <= bb.y2;
+      }).first();
+
+      const newTargetId = target.length ? target.id() : null;
+
+      if (newTargetId) {
+        cancelClearTimer();
+        if (newTargetId === dropTargetId) return;
+        clearDropTarget();
+        dropTargetId = newTargetId;
+        let blinkOn = true;
+        cy.getElementById(newTargetId).addClass("cy-drop-target");
+        blinkInterval = setInterval(() => {
+          if (!dropTargetId) return;
+          blinkOn = !blinkOn;
+          const node = cy.getElementById(dropTargetId);
+          blinkOn ? node.addClass("cy-drop-target") : node.removeClass("cy-drop-target");
+        }, 250);
+      } else {
+        // Delay clearing so dragfree (which fires just after) can still read the target.
+        if (dropTargetId && clearDropTimer === null) {
+          clearDropTimer = setTimeout(() => {
+            clearDropTarget();
+            clearDropTimer = null;
+          }, 200);
+        }
+      }
+    });
+
     cy.on("dragfree", "node", (e) => {
       const id: string = e.target.id();
       const { x, y } = e.target.position();
-      setGraph((prev) => moveNode(prev, id, { x, y }));
+      const target = dropTargetId;
+      clearDropTarget();
+      if (target && target !== id) {
+        setGraph((prev) => reparentNode(moveNode(prev, id, { x, y }), id, target));
+      } else {
+        setGraph((prev) => moveNode(prev, id, { x, y }));
+      }
     });
 
     // Cmd/Ctrl+tap on a node → add a child node.
@@ -123,6 +181,8 @@ export default function App() {
     window.addEventListener("keyup", disableBoxSelect);
 
     return () => {
+      cancelClearTimer();
+      clearDropTarget();
       window.removeEventListener("keydown", enableBoxSelect);
       window.removeEventListener("keyup", disableBoxSelect);
       cy.destroy();
