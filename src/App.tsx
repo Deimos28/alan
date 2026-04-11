@@ -349,7 +349,7 @@ export default function App() {
         paddingLeft: 16,
       }}>
         <span style={{ fontSize: 13, fontWeight: 600, color: "#374151", letterSpacing: "0.01em", flex: 1 }}>
-          Alan's Layered Architecture Navigator
+          ALAN is a Layered Architecture Navigator
         </span>
         <div style={{ display: "flex", gap: 2, background: "#f3f4f6", borderRadius: 6, padding: 2, marginRight: 12 }}>
           {(["graph", "table"] as const).map((v) => (
