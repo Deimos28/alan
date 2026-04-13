@@ -30,7 +30,7 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cyRef = useRef<Core | null>(null);
   const mousePosRef = useRef({ x: 0, y: 0 });
-  const [connectBtnPos, setConnectBtnPos] = useState<{ x: number; y: number } | null>(null);
+  const connectAnchorRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [view, setView] = useState<"graph" | "table">("graph");
   const [rawData, setRawData] = useState<RawData | null>(null);
@@ -47,6 +47,9 @@ export default function App() {
   const graphRef = useRef<Graph>(graph);
   const appStateRef = useRef<AppState>(appState);
   const clipboardRef = useRef<Clipboard | null>(null);
+  // Saved on drag start so dragfree can still process the full selection
+  // even after we clear it to hide the connect button immediately.
+  const dragSelectionRef = useRef<Set<string>>(new Set());
 
   useEffect(() => { graphRef.current = graph; }, [graph]);
   useEffect(() => { appStateRef.current = appState; }, [appState]);
@@ -93,9 +96,19 @@ export default function App() {
 
     cy.on("grabify", "node", () => setIsDragging(true));
 
+    let dragStarted = false;
+
     cy.on("drag", "node", (e) => {
+      setIsDragging(true); // grabify is unreliable for multi-selections; drag is not
+      if (!dragStarted) {
+        dragStarted = true;
+        // Snapshot the selection before clearing it. Clearing drives appState.selected
+        // to empty synchronously, which hides the connect button immediately without
+        // relying on the async isDragging state update.
+        dragSelectionRef.current = new Set(appStateRef.current.selected);
+        cy.elements().unselect();
+      }
       const draggingNodeId: string = e.target.id();
-      setConnectBtnPos(null);
 
       // Seed excluded with all currently selected nodes plus the dragged node so
       // that dropping a multi-selection onto one of its own members is a no-op.
@@ -174,14 +187,14 @@ export default function App() {
 
     cy.on("dragfree", "node", (e) => {
       setIsDragging(false);
+      dragStarted = false;
       const id: string = e.target.id();
       const target = dropTargetId;
       clearDropTarget();
 
-      // When nodes are multi-selected, Cytoscape moves them all together but only
-      // fires dragfree for the grabbed node. We process every selected node here
-      // (falling back to just the dragged node if it wasn't part of the selection).
-      const selected = appStateRef.current.selected;
+      // Use the snapshot taken at drag start — appState.selected was cleared
+      // at that point to hide the connect button immediately.
+      const selected = dragSelectionRef.current;
       const nodesToProcess = selected.has(id) ? [...selected] : [id];
       const cy = cyRef.current;
 
@@ -196,6 +209,9 @@ export default function App() {
         }
         return g;
       });
+      // Cytoscape re-selects dragged nodes after dragfree; clear to prevent
+      // the connect button reappearing.
+      cy?.elements().unselect();
     });
 
     // Cmd/Ctrl+tap on a node → add a child node.
@@ -320,12 +336,10 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Show "Connect nodes" button near the mouse when exactly 2 nodes are selected.
+  // Capture mouse position when selection becomes exactly 2, for the connect button anchor.
   useEffect(() => {
     if (appState.selected.size === 2) {
-      setConnectBtnPos({ ...mousePosRef.current });
-    } else {
-      setConnectBtnPos(null);
+      connectAnchorRef.current = { ...mousePosRef.current };
     }
   }, [appState.selected]);
 
@@ -560,19 +574,18 @@ export default function App() {
       </div>{/* end graph-only wrapper */}
     </div>
 
-    {connectBtnPos !== null && appState.selected.size === 2 && (() => {
+    {!isDragging && appState.selected.size === 2 && (() => {
       const [id1, id2] = [...appState.selected];
       return (
         <button
           onClick={() => {
             setGraph((prev) => { const { graph: next } = addEdge(prev, id1, id2); return next; });
             cyRef.current?.elements().unselect();
-            setConnectBtnPos(null);
           }}
           style={{
             position: "fixed",
-            left: connectBtnPos.x + 14,
-            top: connectBtnPos.y + 14,
+            left: connectAnchorRef.current.x + 14,
+            top: connectAnchorRef.current.y + 14,
             zIndex: 1000,
             padding: "6px 14px",
             fontSize: 13,
