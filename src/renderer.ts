@@ -202,6 +202,14 @@ const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
     }
   }
 
+  // Sync selection. The renderer is the only place that calls .select()/.unselect()
+  // on Cytoscape — appState.selected is the single source of truth.
+  cy.elements().forEach((el) => {
+    const shouldBeSelected = appState.selected.has(el.id());
+    if (shouldBeSelected && !el.selected()) el.select();
+    else if (!shouldBeSelected && el.selected()) el.unselect();
+  });
+
   // Sync tree-hover highlight.
   cy.nodes().removeClass("tree-hovered");
   if (appState.hoveredId) {

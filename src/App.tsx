@@ -60,23 +60,6 @@ export default function App() {
     const cy = initCytoscape(containerRef.current);
     cyRef.current = cy;
 
-    cy.on("select", "node, edge", (e) => {
-      const id: string = e.target.id();
-      setAppState((prev) => ({
-        ...prev,
-        selected: new Set([...prev.selected, id]),
-      }));
-    });
-
-    cy.on("unselect", "node, edge", (e) => {
-      const id: string = e.target.id();
-      setAppState((prev) => {
-        const next = new Set(prev.selected);
-        next.delete(id);
-        return { ...prev, selected: next };
-      });
-    });
-
     let dropTargetId: string | null = null;
     let blinkInterval: ReturnType<typeof setInterval> | null = null;
     let clearDropTimer: ReturnType<typeof setTimeout> | null = null;
@@ -106,7 +89,7 @@ export default function App() {
         // to empty synchronously, which hides the connect button immediately without
         // relying on the async isDragging state update.
         dragSelectionRef.current = new Set(appStateRef.current.selected);
-        cy.elements().unselect();
+        setAppState((prev) => ({ ...prev, selected: new Set() }));
       }
       const draggingNodeId: string = e.target.id();
 
@@ -209,31 +192,44 @@ export default function App() {
         }
         return g;
       });
-      // Cytoscape re-selects dragged nodes after dragfree; clear to prevent
-      // the connect button reappearing.
-      cy?.elements().unselect();
+      // Keep selection clear after drag — Cytoscape would re-select dragged
+      // nodes on dragfree, but the renderer owns selection and will not restore it.
+      setAppState((prev) => ({ ...prev, selected: new Set() }));
     });
 
-    // Cmd/Ctrl+tap on a node → add a child node.
+    // Tap on a node: Cmd/Ctrl → add child; Shift → additive select; plain → set selection.
     cy.on("tap", "node", (e) => {
-      if (!(e.originalEvent as MouseEvent).metaKey && !(e.originalEvent as MouseEvent).ctrlKey) return;
-      const parentId: string = e.target.id();
-      const { x, y } = e.target.position();
-      setGraph((prev) => {
-        const { graph: next } = addNode(prev, { x: x + 40, y: y + 60 }, parentId);
-        return next;
-      });
+      const me = e.originalEvent as MouseEvent;
+      if (me.metaKey || me.ctrlKey) {
+        const parentId: string = e.target.id();
+        const { x, y } = e.target.position();
+        setGraph((prev) => {
+          const { graph: next } = addNode(prev, { x: x + 40, y: y + 60 }, parentId);
+          return next;
+        });
+        return;
+      }
+      const id: string = e.target.id();
+      if (me.shiftKey) {
+        setAppState((prev) => ({ ...prev, selected: new Set([...prev.selected, id]) }));
+      } else {
+        setAppState((prev) => ({ ...prev, selected: new Set([id]) }));
+      }
     });
 
-    // Cmd/Ctrl+tap on the background → add a root node at cursor position.
+    // Tap on the background: Cmd/Ctrl → add root node; plain → clear selection.
     cy.on("tap", (e) => {
       if (e.target !== cy) return;
-      if (!(e.originalEvent as MouseEvent).metaKey && !(e.originalEvent as MouseEvent).ctrlKey) return;
-      const pos = e.position;
-      setGraph((prev) => {
-        const { graph: next } = addNode(prev, { x: pos.x, y: pos.y });
-        return next;
-      });
+      const me = e.originalEvent as MouseEvent;
+      if (me.metaKey || me.ctrlKey) {
+        const pos = e.position;
+        setGraph((prev) => {
+          const { graph: next } = addNode(prev, { x: pos.x, y: pos.y });
+          return next;
+        });
+        return;
+      }
+      setAppState((prev) => ({ ...prev, selected: new Set() }));
     });
 
     cy.on("dbltap", "node", (e) => {
@@ -265,6 +261,10 @@ export default function App() {
       if (e.key === "Shift") {
         cy.boxSelectionEnabled(false);
         cy.userPanningEnabled(true);
+        // Batch-read the full selection in one call rather than one setAppState
+        // per element from individual select events.
+        const ids = new Set(cy.$(':selected').map((el) => el.id()));
+        if (ids.size > 0) setAppState((prev) => ({ ...prev, selected: ids }));
       }
     };
     window.addEventListener("keydown", enableBoxSelect);
@@ -389,7 +389,6 @@ export default function App() {
     setGraph(newGraph);
     setProjection(newProjection);
     setAppState((prev) => ({ ...prev, collapsed: newCollapsed, selected: new Set() }));
-    cyRef.current?.elements().unselect();
   }, [rawData]);
 
   const handleCanvasDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
@@ -521,10 +520,10 @@ export default function App() {
           setGraph((prev) => renameNode(prev, id, label));
         }}
         onSelectNode={(id, additive) => {
-          const cy = cyRef.current;
-          if (!cy) return;
-          if (!additive) cy.elements().unselect();
-          cy.getElementById(id).select();
+          setAppState((prev) => ({
+            ...prev,
+            selected: additive ? new Set([...prev.selected, id]) : new Set([id]),
+          }));
         }}
       />
 
@@ -574,13 +573,13 @@ export default function App() {
       </div>{/* end graph-only wrapper */}
     </div>
 
-    {!isDragging && appState.selected.size === 2 && (() => {
+    {appState.selected.size === 2 && (() => {
       const [id1, id2] = [...appState.selected];
       return (
         <button
           onClick={() => {
             setGraph((prev) => { const { graph: next } = addEdge(prev, id1, id2); return next; });
-            cyRef.current?.elements().unselect();
+            setAppState((prev) => ({ ...prev, selected: new Set() }));
           }}
           style={{
             position: "fixed",

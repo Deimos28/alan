@@ -73,6 +73,45 @@ describe("renderGraph — edges", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Selection sync — appState.selected is the source of truth
+// ---------------------------------------------------------------------------
+
+describe("renderGraph — selection", () => {
+  let cy: Core;
+  beforeEach(() => { cy = headless(); });
+
+  it("selects nodes that are in appState.selected", () => {
+    const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const appState: AppState = { ...defaultAppState(), selected: new Set([nodeId]) };
+    renderGraph(cy, graph, appState);
+    expect(cy.getElementById(nodeId).selected()).toBe(true);
+  });
+
+  it("deselects nodes that are not in appState.selected", () => {
+    const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    renderGraph(cy, graph, defaultAppState());
+    expect(cy.getElementById(nodeId).selected()).toBe(false);
+  });
+
+  it("clears a previously selected node when removed from appState.selected", () => {
+    const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const selected: AppState = { ...defaultAppState(), selected: new Set([nodeId]) };
+    renderGraph(cy, graph, selected);
+    renderGraph(cy, graph, defaultAppState());
+    expect(cy.getElementById(nodeId).selected()).toBe(false);
+  });
+
+  it("selects multiple nodes when all are in appState.selected", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 0 }, null, "B");
+    const appState: AppState = { ...defaultAppState(), selected: new Set([a, b]) };
+    renderGraph(cy, g2, appState);
+    expect(cy.getElementById(a).selected()).toBe(true);
+    expect(cy.getElementById(b).selected()).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Collapse: hidden nodes and lifted edges
 // ---------------------------------------------------------------------------
 
