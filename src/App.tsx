@@ -95,7 +95,6 @@ export default function App() {
 
     cy.on("drag", "node", (e) => {
       const draggingNodeId: string = e.target.id();
-      const pos = e.target.position();
       setConnectBtnPos(null);
 
       // Seed excluded with all currently selected nodes plus the dragged node so
@@ -127,14 +126,20 @@ export default function App() {
         }
       }
 
-      // Among all nodes whose bounding box contains the dragged node's center,
-      // pick the smallest (innermost) one so children take priority over parents.
+      // Among all nodes whose bounding box intersects the dragged node's bounding
+      // box, pick the smallest (innermost) so children take priority over parents.
+      // Intersection gives a larger hot-zone than a centre-point check, which is
+      // essential when the target (e.g. a nested child) is smaller than the dragged node.
+      const dragBb = e.target.boundingBox();
       let targetId: string | null = null;
       let smallestArea = Infinity;
       cy.nodes().forEach((n) => {
         if (excluded.has(n.id())) return;
         const bb = n.boundingBox();
-        if (pos.x >= bb.x1 && pos.x <= bb.x2 && pos.y >= bb.y1 && pos.y <= bb.y2) {
+        const overlaps =
+          dragBb.x1 < bb.x2 && dragBb.x2 > bb.x1 &&
+          dragBb.y1 < bb.y2 && dragBb.y2 > bb.y1;
+        if (overlaps) {
           const area = (bb.x2 - bb.x1) * (bb.y2 - bb.y1);
           if (area < smallestArea) { smallestArea = area; targetId = n.id(); }
         }
