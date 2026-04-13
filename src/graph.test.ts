@@ -320,6 +320,18 @@ describe("reparentNode", () => {
   });
 });
 
+  it("reparents multiple nodes to the same target in sequence", () => {
+    // Simulates the multi-selection drag-to-reparent: loop over selected nodes
+    // and call reparentNode for each one.
+    const { graph: g1, nodeId: target } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: a } = addNode(g1, { x: 10, y: 0 });
+    const { graph: g3, nodeId: b } = addNode(g2, { x: 20, y: 0 });
+    const selected = [a, b];
+    const result = selected.reduce((g, id) => reparentNode(g, id, target), g3);
+    expect(result.nodes.find((n) => n.id === a)!.parent).toBe(target);
+    expect(result.nodes.find((n) => n.id === b)!.parent).toBe(target);
+  });
+
 // ---------------------------------------------------------------------------
 // copyElements
 // ---------------------------------------------------------------------------

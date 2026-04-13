@@ -97,11 +97,12 @@ export default function App() {
       const draggingNodeId: string = e.target.id();
       const pos = e.target.position();
 
-      // Build excluded set: the dragged node, its descendants, and its current parent
-      // (dropping onto own parent is a no-op and shouldn't trigger a blink).
-      const draggingNode = graphRef.current.nodes.find((n) => n.id === draggingNodeId);
-      // Start with just the dragged node, then expand to its descendants only.
-      const excluded = new Set([draggingNodeId]);
+      // Seed excluded with all currently selected nodes plus the dragged node so
+      // that dropping a multi-selection onto one of its own members is a no-op.
+      const selected = appStateRef.current.selected;
+      const excluded = new Set([...selected, draggingNodeId]);
+
+      // Expand to descendants of any excluded node.
       let changed = true;
       while (changed) {
         changed = false;
@@ -112,13 +113,17 @@ export default function App() {
           }
         });
       }
-      // Exclude all ancestors — dropping onto any ancestor is a no-op or
-      // confusing, and ancestors' bounding boxes always contain the dragged node.
-      let ancestorId: string | null = draggingNode?.parent ?? null;
-      while (ancestorId !== null) {
-        const id = ancestorId; // const-narrow so the find callback types correctly
-        excluded.add(id);
-        ancestorId = graphRef.current.nodes.find((n) => n.id === id)?.parent ?? null;
+
+      // Exclude all ancestors of every node in the selection — their bounding boxes
+      // always contain the selected nodes, so they would otherwise always win.
+      for (const nodeId of [...selected, draggingNodeId]) {
+        const node = graphRef.current.nodes.find((n) => n.id === nodeId);
+        let ancestorId: string | null = node?.parent ?? null;
+        while (ancestorId !== null) {
+          const id = ancestorId;
+          excluded.add(id);
+          ancestorId = graphRef.current.nodes.find((n) => n.id === id)?.parent ?? null;
+        }
       }
 
       // Among all nodes whose bounding box contains the dragged node's center,
@@ -164,14 +169,27 @@ export default function App() {
     cy.on("dragfree", "node", (e) => {
       setIsDragging(false);
       const id: string = e.target.id();
-      const { x, y } = e.target.position();
       const target = dropTargetId;
       clearDropTarget();
-      if (target && target !== id) {
-        setGraph((prev) => reparentNode(moveNode(prev, id, { x, y }), id, target));
-      } else {
-        setGraph((prev) => moveNode(prev, id, { x, y }));
-      }
+
+      // When nodes are multi-selected, Cytoscape moves them all together but only
+      // fires dragfree for the grabbed node. We process every selected node here
+      // (falling back to just the dragged node if it wasn't part of the selection).
+      const selected = appStateRef.current.selected;
+      const nodesToProcess = selected.has(id) ? [...selected] : [id];
+      const cy = cyRef.current;
+
+      setGraph((prev) => {
+        let g = prev;
+        for (const nodeId of nodesToProcess) {
+          const pos = cy?.getElementById(nodeId).position() ?? prev.nodes.find(n => n.id === nodeId)!.position;
+          g = moveNode(g, nodeId, pos);
+          if (target && target !== nodeId) {
+            g = reparentNode(g, nodeId, target);
+          }
+        }
+        return g;
+      });
     });
 
     // Cmd/Ctrl+tap on a node → add a child node.
