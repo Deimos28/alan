@@ -96,6 +96,7 @@ export default function App() {
     cy.on("drag", "node", (e) => {
       const draggingNodeId: string = e.target.id();
       const pos = e.target.position();
+      setConnectBtnPos(null);
 
       // Seed excluded with all currently selected nodes plus the dragged node so
       // that dropping a multi-selection onto one of its own members is a no-op.
