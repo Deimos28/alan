@@ -1,0 +1,10 @@
+__rowId,location,system,component,connected_to
+water-tank,Aft Compartment,Passenger Comfort,Coffee Machine Water Tank,rows:valve-housing
+galley-heater,Forward Galley,Passenger Comfort,Galley Heater,rows:water-tank
+cabin-lights,Passenger Cabin,Passenger Comfort,Overhead Lighting,
+air-con,Passenger Cabin,Passenger Comfort,Air Conditioning Unit,
+valve-housing,Aft Compartment,Aircraft Safety,Pressure Valve Housing,rows:pressure-ctrl
+door-seal,Aft Door Frame,Aircraft Safety,Door Seal,rows:valve-housing
+door-lock,Aft Door Frame,Aircraft Safety,Door Locking Mechanism,
+pressure-ctrl,Avionics Bay,Aircraft Safety,Pressurisation Controller,
+pressure-sensor,Passenger Cabin,Aircraft Safety,Cabin Pressure Sensor,rows:pressure-ctrl
