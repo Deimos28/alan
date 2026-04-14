@@ -4,7 +4,9 @@
       "Bash(npm run:*)",
       "Bash(npx tsc:*)",
       "Bash(node -e \"require\\('child_process'\\).execSync\\('npx tsc --noEmit', {cwd: '/Users/charly/Code/buda', stdio: 'inherit'}\\)\")",
-      "Bash(ls /Users/charly/Code/buda/src/*.ts)"
+      "Bash(ls /Users/charly/Code/buda/src/*.ts)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
     ]
   }
 }
