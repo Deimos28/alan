@@ -6,7 +6,7 @@
 // real browser and without the async race conditions of Playwright.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act, cleanup } from "@testing-library/react";
+import { render, screen, act, cleanup, fireEvent } from "@testing-library/react";
 import App from "./App";
 import { MockCy, MockElement, type MockEvent } from "./test-utils/mockCy";
 
@@ -31,6 +31,11 @@ afterEach(() => { cleanup(); });
 /** A tap event targeting a node element with the given id. */
 function nodeTap(id: string, mods: Partial<MouseEvent> = {}): MockEvent {
   return { target: new MockElement(id), originalEvent: mods };
+}
+
+/** A tap event targeting an edge element with the given id. */
+function edgeTap(id: string, mods: Partial<MouseEvent> = {}): MockEvent {
+  return { target: new MockElement(id, {}, "edge"), originalEvent: mods };
 }
 
 /** A tap event targeting the canvas background (cy itself). */
@@ -127,5 +132,22 @@ describe("App — connect button visibility", () => {
       mockCy.trigger("dragfree", nodeDrag("n1"));
     });
     expect(screen.queryByText("Connect nodes")).toBeNull();
+  });
+});
+
+describe("App — delete a link", () => {
+  it("selects an edge and deletes it with Delete", async () => {
+    render(<App />);
+    await act(async () => {
+      mockCy.trigger("tap", edgeTap("e1"));
+    });
+
+    expect(screen.getByText(/Delete to remove/)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "Delete" });
+    });
+
+    expect(screen.queryByText(/Delete to remove/)).toBeNull();
   });
 });

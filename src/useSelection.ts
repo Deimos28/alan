@@ -13,6 +13,13 @@ export function useSelection({ cy, setGraph, setAppState }: UseSelectionOptions)
   useEffect(() => {
     if (!cy) return;
 
+    const selectElement = (id: string, additive: boolean | undefined) => {
+      setAppState((prev) => ({
+        ...prev,
+        selected: additive ? new Set([...prev.selected, id]) : new Set([id]),
+      }));
+    };
+
     const handleNodeTap = (e: {
       target: { id(): string; position(): { x: number; y: number } };
       originalEvent?: Partial<MouseEvent>;
@@ -26,11 +33,15 @@ export function useSelection({ cy, setGraph, setAppState }: UseSelectionOptions)
       }
 
       const id = e.target.id();
-      if (me?.shiftKey) {
-        setAppState((prev) => ({ ...prev, selected: new Set([...prev.selected, id]) }));
-      } else {
-        setAppState((prev) => ({ ...prev, selected: new Set([id]) }));
-      }
+      selectElement(id, me?.shiftKey);
+    };
+
+    const handleEdgeTap = (e: {
+      target: { id(): string };
+      originalEvent?: Partial<MouseEvent>;
+    }) => {
+      const me = e.originalEvent as MouseEvent | undefined;
+      selectElement(e.target.id(), me?.shiftKey);
     };
 
     const handleCanvasTap = (e: {
@@ -85,6 +96,7 @@ export function useSelection({ cy, setGraph, setAppState }: UseSelectionOptions)
     };
 
     cy.on("tap", "node", handleNodeTap);
+    cy.on("tap", "edge", handleEdgeTap);
     cy.on("tap", handleCanvasTap);
     cy.on("dbltap", "node", handleDoubleTap);
     cy.on("mouseover", "node", handleMouseOver);
@@ -94,6 +106,7 @@ export function useSelection({ cy, setGraph, setAppState }: UseSelectionOptions)
 
     return () => {
       cy.off("tap", "node", handleNodeTap);
+      cy.off("tap", "edge", handleEdgeTap);
       cy.off("tap", handleCanvasTap);
       cy.off("dbltap", "node", handleDoubleTap);
       cy.off("mouseover", "node", handleMouseOver);

@@ -25,11 +25,13 @@ export class MockElement {
   private _position = { x: 0, y: 0 };
   private _selected = false;
   private _boundingBox: Box = { x1: -60, y1: -24, x2: 60, y2: 24 };
+  private _group: "node" | "edge";
   length = 1;
 
-  constructor(id: string, data: Record<string, unknown> = {}) {
+  constructor(id: string, data: Record<string, unknown> = {}, group: "node" | "edge" = "node") {
     this._id = id;
     this._data = { id, ...data };
+    this._group = group;
   }
 
   id() { return this._id; }
@@ -93,6 +95,10 @@ export class MockElement {
 
   boundingBox() {
     return { ...this._boundingBox };
+  }
+
+  group() {
+    return this._group;
   }
 
   isParent() { return false; }
@@ -198,8 +204,12 @@ export class MockCy {
       }
 
       if (!isElementTarget) continue;
+      const target = e.target as MockElement;
       if (selector === "node") {
-        fn(e);
+        if (target.group() === "node") fn(e);
+      }
+      if (selector === "edge") {
+        if (target.group() === "edge") fn(e);
       }
     }
   }
@@ -229,11 +239,11 @@ export class MockCy {
   }
 
   nodes() {
-    return new MockCollection([...this.elementMap.values()]);
+    return new MockCollection([...this.elementMap.values()].filter((element) => element.group() === "node"));
   }
 
   edges() {
-    return new MockCollection([]);
+    return new MockCollection([...this.elementMap.values()].filter((element) => element.group() === "edge"));
   }
 
   elementsCollection() {
