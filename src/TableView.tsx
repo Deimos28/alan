@@ -9,6 +9,9 @@ interface Props {
   onEditCell?: (rowId: string, col: string, value: string) => void;
   onAddRow?: () => void;
   onDeleteRow?: (rowId: string) => void;
+  onAddColumn?: () => void;
+  onRenameColumn?: (oldName: string, newName: string) => void;
+  onDeleteColumn?: (name: string) => void;
 }
 
 function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
@@ -25,9 +28,9 @@ function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
   return cache;
 }
 
-export default function TableView({ graph, rawData, onEditCell, onAddRow, onDeleteRow }: Props) {
+export default function TableView({ graph, rawData, onEditCell, onAddRow, onDeleteRow, onAddColumn, onRenameColumn, onDeleteColumn }: Props) {
   // Prefer raw CSV rows when available — they show the original data directly.
-  if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} onAddRow={onAddRow} onDeleteRow={onDeleteRow} />;
+  if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} onAddRow={onAddRow} onDeleteRow={onDeleteRow} onAddColumn={onAddColumn} onRenameColumn={onRenameColumn} onDeleteColumn={onDeleteColumn} />;
   return <DerivedTable graph={graph} />;
 }
 
@@ -40,18 +43,28 @@ function RawTable({
   onEditCell,
   onAddRow,
   onDeleteRow,
+  onAddColumn,
+  onRenameColumn,
+  onDeleteColumn,
 }: {
   rawData: RawData;
   onEditCell?: (rowId: string, col: string, value: string) => void;
   onAddRow?: () => void;
   onDeleteRow?: (rowId: string) => void;
+  onAddColumn?: () => void;
+  onRenameColumn?: (oldName: string, newName: string) => void;
+  onDeleteColumn?: (name: string) => void;
 }) {
-  const cols = [...rawData.allColumns, rawData.connectedCol];
+  // Omit empty connectedCol (e.g. when user chose "None" during CSV import)
+  const cols = rawData.connectedCol
+    ? [...rawData.allColumns, rawData.connectedCol]
+    : [...rawData.allColumns];
   const rows = rawData.rows;
 
   const [editCell, setEditCell] = useState<{ rowId: string; col: string; value: string } | null>(
     null,
   );
+  const [renamingCol, setRenamingCol] = useState<{ name: string; value: string } | null>(null);
 
   const commit = () => {
     if (!editCell) return;
@@ -60,6 +73,14 @@ function RawTable({
   };
 
   const cancel = () => setEditCell(null);
+
+  const commitRename = () => {
+    if (!renamingCol) return;
+    onRenameColumn?.(renamingCol.name, renamingCol.value);
+    setRenamingCol(null);
+  };
+
+  const cancelRename = () => setRenamingCol(null);
 
   if (rows.length === 0 && !onAddRow) {
     return <div className="table-view table-view--empty">No data.</div>;
@@ -71,7 +92,55 @@ function RawTable({
         <thead>
           <tr>
             {onDeleteRow && <th className="table-view__col--action" />}
-            {cols.map((c) => <th key={c}>{c}</th>)}
+            {cols.map((c) => (
+              <th key={c} className={onRenameColumn || onDeleteColumn ? "table-view__col--editable-header" : ""}>
+                {renamingCol?.name === c ? (
+                  <input
+                    className="table-view__cell-input"
+                    autoFocus
+                    value={renamingCol.value}
+                    onChange={(e) =>
+                      setRenamingCol((prev) => prev ? { ...prev, value: e.target.value } : null)
+                    }
+                    onBlur={commitRename}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") commitRename();
+                      if (e.key === "Escape") cancelRename();
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                ) : (
+                  <span
+                    onDoubleClick={() => {
+                      if (!onRenameColumn) return;
+                      setRenamingCol({ name: c, value: c });
+                    }}
+                  >
+                    {c}
+                  </span>
+                )}
+                {onDeleteColumn && (
+                  <button
+                    className="table-view__delete-btn table-view__delete-col-btn"
+                    aria-label={`Delete column ${c}`}
+                    onClick={() => onDeleteColumn(c)}
+                  >
+                    ×
+                  </button>
+                )}
+              </th>
+            ))}
+            {onAddColumn && (
+              <th className="table-view__col--action">
+                <button
+                  className="table-view__add-col-btn"
+                  aria-label="Add column"
+                  onClick={onAddColumn}
+                >
+                  +
+                </button>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>

@@ -156,3 +156,63 @@ describe("TableView — add / delete rows", () => {
     expect(onDeleteRow).toHaveBeenCalledWith(expect.stringContaining("row-"));
   });
 });
+
+describe("TableView — column operations", () => {
+  it("shows '+ Add column' button in the header when onAddColumn is provided", () => {
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onAddColumn={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Add column" })).toBeTruthy();
+  });
+
+  it("does not show add column button when onAddColumn is not provided", () => {
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} />);
+    expect(screen.queryByRole("button", { name: "Add column" })).toBeNull();
+  });
+
+  it("clicking add column calls onAddColumn", () => {
+    const onAddColumn = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onAddColumn={onAddColumn} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add column" }));
+    expect(onAddColumn).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a delete button for each column header when onDeleteColumn is provided", () => {
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onDeleteColumn={vi.fn()} />);
+    // makeRawData has allColumns: ["dept","name"] + connectedCol: "reports_to" = 3 columns
+    const deleteBtns = screen.getAllByRole("button", { name: /Delete column/ });
+    expect(deleteBtns).toHaveLength(3);
+  });
+
+  it("clicking a column delete button calls onDeleteColumn with that column's name", () => {
+    const onDeleteColumn = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onDeleteColumn={onDeleteColumn} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete column dept" }));
+    expect(onDeleteColumn).toHaveBeenCalledWith("dept");
+  });
+
+  it("double-clicking a column header opens a rename input", () => {
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onRenameColumn={vi.fn()} />);
+    fireEvent.dblClick(screen.getByText("dept"));
+    expect(screen.getByDisplayValue("dept")).toBeTruthy();
+  });
+
+  it("Enter after typing commits the rename", () => {
+    const onRenameColumn = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onRenameColumn={onRenameColumn} />);
+    fireEvent.dblClick(screen.getByText("dept"));
+    const input = screen.getByDisplayValue("dept");
+    fireEvent.change(input, { target: { value: "department" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onRenameColumn).toHaveBeenCalledWith("dept", "department");
+  });
+
+  it("Escape cancels the rename without calling onRenameColumn", () => {
+    const onRenameColumn = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onRenameColumn={onRenameColumn} />);
+    fireEvent.dblClick(screen.getByText("dept"));
+    const input = screen.getByDisplayValue("dept");
+    fireEvent.change(input, { target: { value: "department" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onRenameColumn).not.toHaveBeenCalled();
+    expect(screen.getByText("dept")).toBeTruthy();
+  });
+});

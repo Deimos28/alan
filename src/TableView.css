@@ -66,6 +66,41 @@
   padding: 0 4px !important;
 }
 
+.table-view__col--editable-header {
+  position: relative;
+}
+
+.table-view__col--editable-header span {
+  cursor: text;
+  display: inline-block;
+  padding-right: 14px; /* room for the × button */
+}
+
+.table-view__delete-col-btn {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+}
+
+.table-view__add-col-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  color: #9ca3af;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.table-view__table thead tr:hover .table-view__add-col-btn {
+  color: #6b7280;
+}
+
+.table-view__add-col-btn:hover {
+  color: #374151 !important;
+}
+
 .table-view__delete-btn {
   visibility: hidden;
   background: none;
@@ -77,7 +112,8 @@
   line-height: 1;
 }
 
-.table-view__table tbody tr:hover .table-view__delete-btn {
+.table-view__table tbody tr:hover .table-view__delete-btn,
+.table-view__table thead tr:hover .table-view__delete-btn {
   visibility: visible;
 }
 

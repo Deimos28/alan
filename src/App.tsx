@@ -452,13 +452,17 @@ export default function App() {
   // the updated RawData and delegate.
   // -----------------------------------------------------------------------
 
-  const applyRawDataUpdate = useCallback((newRawData: RawData) => {
+  const applyRawDataUpdate = useCallback((
+    newRawData: RawData,
+    updateProjection?: (p: string[]) => string[],
+  ) => {
     const activeVid = activeViewIdRef.current;
     const currentAppState = appStateRef.current;
     let newActiveCollapsed = currentAppState.collapsed;
 
     const newViews = viewsRef.current.map((view) => {
-      const newGraph = buildGraphFromProjection(newRawData, view.projection, view.graph);
+      const newProjection = updateProjection ? updateProjection(view.projection) : view.projection;
+      const newGraph = buildGraphFromProjection(newRawData, newProjection, view.graph);
       const isActive = view.id === activeVid;
       const oldCollapsed = isActive ? currentAppState.collapsed : view.savedCollapsed;
 
@@ -474,7 +478,7 @@ export default function App() {
       );
 
       if (isActive) newActiveCollapsed = newCollapsed;
-      return { ...view, graph: newGraph, savedCollapsed: isActive ? view.savedCollapsed : newCollapsed };
+      return { ...view, projection: newProjection, graph: newGraph, savedCollapsed: isActive ? view.savedCollapsed : newCollapsed };
     });
 
     setRawData(newRawData);
@@ -509,6 +513,55 @@ export default function App() {
     if (!currentRawData) return;
     const newRows = currentRawData.rows.filter((row: RawRow) => row[RAW_ROW_ID_COL] !== rowId);
     applyRawDataUpdate({ ...currentRawData, rows: newRows });
+  }, [applyRawDataUpdate]);
+
+  const handleAddColumn = useCallback(() => {
+    const rd = rawDataRef.current;
+    if (!rd) return;
+    const existing = new Set([...rd.allColumns, rd.connectedCol]);
+    let n = 1;
+    while (existing.has(`column_${n}`)) n++;
+    const newCol = `column_${n}`;
+    const newRows = rd.rows.map((row: RawRow) => ({ ...row, [newCol]: "" }));
+    // Empty column adds no nodes — skip graph rebuild, just append to allColumns.
+    setRawData({ ...rd, allColumns: [...rd.allColumns, newCol], rows: newRows });
+  }, []);
+
+  const handleRenameColumn = useCallback((oldName: string, newName: string) => {
+    const rd = rawDataRef.current;
+    if (!rd || !newName.trim() || newName === oldName) return;
+    // Prevent collisions with existing column names.
+    const existing = new Set([...rd.allColumns, rd.connectedCol]);
+    existing.delete(oldName);
+    if (existing.has(newName)) return;
+
+    const newAllColumns = rd.allColumns.map((c) => (c === oldName ? newName : c));
+    const newConnectedCol = rd.connectedCol === oldName ? newName : rd.connectedCol;
+    const newRows = rd.rows.map((row: RawRow) => {
+      const { [oldName]: val, ...rest } = row as Record<string, string>;
+      return { ...rest, [newName]: val ?? "" } as RawRow;
+    });
+
+    applyRawDataUpdate(
+      { ...rd, allColumns: newAllColumns, connectedCol: newConnectedCol, rows: newRows },
+      (proj) => proj.map((c) => (c === oldName ? newName : c)),
+    );
+  }, [applyRawDataUpdate]);
+
+  const handleDeleteColumn = useCallback((name: string) => {
+    const rd = rawDataRef.current;
+    if (!rd) return;
+    const newAllColumns = rd.allColumns.filter((c) => c !== name);
+    const newConnectedCol = rd.connectedCol === name ? "" : rd.connectedCol;
+    const newRows = rd.rows.map((row: RawRow) => {
+      const { [name]: _removed, ...rest } = row as Record<string, string>;
+      return rest as RawRow;
+    });
+
+    applyRawDataUpdate(
+      { ...rd, allColumns: newAllColumns, connectedCol: newConnectedCol, rows: newRows },
+      (proj) => proj.filter((c) => c !== name),
+    );
   }, [applyRawDataUpdate]);
 
   // -----------------------------------------------------------------------
@@ -707,6 +760,9 @@ export default function App() {
                 onEditCell={rawData !== null ? handleEditCell : undefined}
                 onAddRow={rawData !== null ? handleAddRow : undefined}
                 onDeleteRow={rawData !== null ? handleDeleteRow : undefined}
+                onAddColumn={rawData !== null ? handleAddColumn : undefined}
+                onRenameColumn={rawData !== null ? handleRenameColumn : undefined}
+                onDeleteColumn={rawData !== null ? handleDeleteColumn : undefined}
               />
             </>
           ) : (
