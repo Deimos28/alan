@@ -15,9 +15,10 @@ Generate the commit autonomously — do not ask the user for a message.
 3. Stage all relevant changed files (be specific — avoid `git add -A` unless
    you have confirmed there are no unintended files).
 4. Write the commit message:
-   - **Title** — terse, verb-first, derived from the work done. Not a restatement
-     of the user's prompt. Examples: `Fix connect button visibility during drag`,
-     `Add projection panel`, `Decompose App.tsx into focused hooks`.
+   - **Title** — terse, verb-first, prefixed with a gitmoji (https://gitmoji.dev/).
+     Derived from the work done, not a restatement of the user's prompt.
+     Examples: `✨ Add projection panel`, `🐛 Fix connect button visibility during drag`,
+     `♻️ Decompose App.tsx into focused hooks`.
    - **Body** — explains *why* things were implemented the way they were:
      alternatives that didn't work, constraints encountered, design decisions
      that aren't obvious from the diff. This is the most important part — future
