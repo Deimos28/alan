@@ -11,10 +11,14 @@ the instructions that need to be active in every conversation.
 Generate the commit autonomously — do not ask the user for a message.
 
 1. Run `npm test`. If any test fails, fix the failure before committing.
-2. Run `npm run lint`. Fix any lint errors before committing.
-3. Stage all relevant changed files (be specific — avoid `git add -A` unless
+2. Run `npm run test:coverage`. If coverage fails, either add the missing tests
+   or explain why the changed files should be excluded before committing.
+3. Run `npm run lint`. Fix any lint errors before committing.
+4. Run `npm run build`. Fix any build errors before committing.
+5. Stage all relevant changed files (be specific — avoid `git add -A` unless
    you have confirmed there are no unintended files).
-4. Write the commit message:
+   Do not commit generated `coverage/` output.
+6. Write the commit message:
    - **Title** — terse, verb-first, prefixed with a gitmoji (https://gitmoji.dev/).
      Derived from the work done, not a restatement of the user's prompt.
      Examples: `✨ Add projection panel`, `🐛 Fix connect button visibility during drag`,
@@ -35,6 +39,7 @@ Section 1 for the test stack. The short version:
 - Algorithms with edge cases → fast-check (property-based)
 - Renderer structure → Vitest + Cytoscape headless
 - React/Cytoscape event wiring → Vitest + jsdom + `src/test-utils/mockCy.ts`
+- Coverage gate → `npm run test:coverage` for the scoped logic layers in `vite.config.ts`
 
 ---
 
