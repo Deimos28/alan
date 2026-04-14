@@ -486,38 +486,41 @@ export default function App() {
     setAppState((s) => ({ ...s, collapsed: newActiveCollapsed }));
   }, []);
 
+  // Resolve the working rawData: use the explicit imported data when available,
+  // otherwise crystallise a derived snapshot from the current graph on first edit.
+  const effectiveRd = useCallback(
+    () => rawDataRef.current ?? graphToRawData(graphRef.current),
+    [],
+  );
+
   const handleEditCell = useCallback((rowId: string, col: string, value: string) => {
-    const currentRawData = rawDataRef.current;
-    if (!currentRawData) return;
-    const newRows = currentRawData.rows.map((row: RawRow) =>
+    const rd = effectiveRd();
+    const newRows = rd.rows.map((row: RawRow) =>
       row[RAW_ROW_ID_COL] === rowId ? { ...row, [col]: value } : row,
     );
-    applyRawDataUpdate({ ...currentRawData, rows: newRows });
-  }, [applyRawDataUpdate]);
+    applyRawDataUpdate({ ...rd, rows: newRows });
+  }, [effectiveRd, applyRawDataUpdate]);
 
   const handleAddRow = useCallback(() => {
-    const currentRawData = rawDataRef.current;
-    if (!currentRawData) return;
+    const rd = effectiveRd();
     const newRowId = crypto.randomUUID();
     const emptyRow = { [RAW_ROW_ID_COL]: newRowId } as RawRow;
-    for (const col of [...currentRawData.allColumns, currentRawData.connectedCol]) {
+    for (const col of [...rd.allColumns, ...(rd.connectedCol ? [rd.connectedCol] : [])]) {
       emptyRow[col] = "";
     }
     // Empty row produces no nodes — skip the full graph rebuild and just
     // append to rawData so the row is visible for immediate editing.
-    setRawData({ ...currentRawData, rows: [...currentRawData.rows, emptyRow] });
-  }, []);
+    setRawData({ ...rd, rows: [...rd.rows, emptyRow] });
+  }, [effectiveRd]);
 
   const handleDeleteRow = useCallback((rowId: string) => {
-    const currentRawData = rawDataRef.current;
-    if (!currentRawData) return;
-    const newRows = currentRawData.rows.filter((row: RawRow) => row[RAW_ROW_ID_COL] !== rowId);
-    applyRawDataUpdate({ ...currentRawData, rows: newRows });
-  }, [applyRawDataUpdate]);
+    const rd = effectiveRd();
+    const newRows = rd.rows.filter((row: RawRow) => row[RAW_ROW_ID_COL] !== rowId);
+    applyRawDataUpdate({ ...rd, rows: newRows });
+  }, [effectiveRd, applyRawDataUpdate]);
 
   const handleAddColumn = useCallback(() => {
-    const rd = rawDataRef.current;
-    if (!rd) return;
+    const rd = effectiveRd();
     const existing = new Set([...rd.allColumns, rd.connectedCol]);
     let n = 1;
     while (existing.has(`column_${n}`)) n++;
@@ -525,11 +528,11 @@ export default function App() {
     const newRows = rd.rows.map((row: RawRow) => ({ ...row, [newCol]: "" }));
     // Empty column adds no nodes — skip graph rebuild, just append to allColumns.
     setRawData({ ...rd, allColumns: [...rd.allColumns, newCol], rows: newRows });
-  }, []);
+  }, [effectiveRd]);
 
   const handleRenameColumn = useCallback((oldName: string, newName: string) => {
-    const rd = rawDataRef.current;
-    if (!rd || !newName.trim() || newName === oldName) return;
+    const rd = effectiveRd();
+    if (!newName.trim() || newName === oldName) return;
     // Prevent collisions with existing column names.
     const existing = new Set([...rd.allColumns, rd.connectedCol]);
     existing.delete(oldName);
@@ -546,11 +549,10 @@ export default function App() {
       { ...rd, allColumns: newAllColumns, connectedCol: newConnectedCol, rows: newRows },
       (proj) => proj.map((c) => (c === oldName ? newName : c)),
     );
-  }, [applyRawDataUpdate]);
+  }, [effectiveRd, applyRawDataUpdate]);
 
   const handleDeleteColumn = useCallback((name: string) => {
-    const rd = rawDataRef.current;
-    if (!rd) return;
+    const rd = effectiveRd();
     const newAllColumns = rd.allColumns.filter((c) => c !== name);
     const newConnectedCol = rd.connectedCol === name ? "" : rd.connectedCol;
     const newRows = rd.rows.map((row: RawRow) => {
@@ -562,7 +564,7 @@ export default function App() {
       { ...rd, allColumns: newAllColumns, connectedCol: newConnectedCol, rows: newRows },
       (proj) => proj.filter((c) => c !== name),
     );
-  }, [applyRawDataUpdate]);
+  }, [effectiveRd, applyRawDataUpdate]);
 
   // -----------------------------------------------------------------------
   // CSV import
@@ -757,12 +759,12 @@ export default function App() {
               <TableView
                 graph={graph}
                 rawData={effectiveRawData}
-                onEditCell={rawData !== null ? handleEditCell : undefined}
-                onAddRow={rawData !== null ? handleAddRow : undefined}
-                onDeleteRow={rawData !== null ? handleDeleteRow : undefined}
-                onAddColumn={rawData !== null ? handleAddColumn : undefined}
-                onRenameColumn={rawData !== null ? handleRenameColumn : undefined}
-                onDeleteColumn={rawData !== null ? handleDeleteColumn : undefined}
+                onEditCell={handleEditCell}
+                onAddRow={handleAddRow}
+                onDeleteRow={handleDeleteRow}
+                onAddColumn={handleAddColumn}
+                onRenameColumn={handleRenameColumn}
+                onDeleteColumn={handleDeleteColumn}
               />
             </>
           ) : (

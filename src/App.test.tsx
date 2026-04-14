@@ -222,7 +222,8 @@ describe("App — data source / views split", () => {
 
     expect(screen.getByText("Data source")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Import…" })).toBeTruthy();
-    expect(screen.getByText("No data.")).toBeTruthy();
+    // Empty graph — table is now always editable, so shows "+ Add row" instead of "No data."
+    expect(screen.getByRole("button", { name: /Add row/ })).toBeTruthy();
     expect(screen.queryByText("Projection")).toBeNull();
   });
 
