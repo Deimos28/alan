@@ -17,10 +17,13 @@ import {
 import SidePanel from "./SidePanel";
 import "./App.css";
 import ContextMenu from "./ContextMenu";
+import Papa from "papaparse";
 import { saveGraph, loadGraph } from "./loadSave";
 import TableView from "./TableView";
 import ProjectionPanel from "./ProjectionPanel";
-import { buildGraphFromProjection, buildStableNodeKeyMap, graphToRawData } from "./projection";
+import CsvImportDialog from "./CsvImportDialog";
+import type { CsvImportOptions } from "./CsvImportDialog";
+import { buildGraphFromProjection, buildStableNodeKeyMap, graphToRawData, withRowIds, RAW_ROW_ID_COL } from "./projection";
 import type { RawData } from "./projection";
 import { useSelection } from "./useSelection";
 import { useDragDrop } from "./useDragDrop";
@@ -169,6 +172,9 @@ export default function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<"data" | "views">("views");
   const [rawData, setRawData] = useState<RawData | null>(null);
+  const [pendingCsv, setPendingCsv] = useState<{ rows: Record<string, string>[]; columns: string[] } | null>(null);
+  const pendingCsvRef = useRef(pendingCsv);
+  useEffect(() => { pendingCsvRef.current = pendingCsv; }, [pendingCsv]);
 
   // -----------------------------------------------------------------------
   // Multi-view state
@@ -438,6 +444,40 @@ export default function App() {
   }, []);
 
   // -----------------------------------------------------------------------
+  // CSV import
+  // -----------------------------------------------------------------------
+
+  const handleCsvFile = useCallback((file: File) => {
+    void file.text().then((text) => {
+      const { data, meta } = Papa.parse<Record<string, string>>(text, {
+        header: true,
+        skipEmptyLines: true,
+      });
+      const allCols = (meta.fields ?? []).filter((f) => f !== RAW_ROW_ID_COL);
+      setPendingCsv({ rows: data, columns: allCols });
+    });
+  }, []);
+
+  const handleCsvImport = useCallback((opts: CsvImportOptions) => {
+    const csv = pendingCsvRef.current;
+    if (!csv) return;
+    const rows = withRowIds(csv.rows);
+    const rawDataNew: RawData = {
+      rows,
+      allColumns: csv.columns.filter((c) => c !== opts.edgeCol),
+      connectedCol: opts.edgeCol,
+      separator: opts.separator,
+    };
+    const newGraph = buildGraphFromProjection(rawDataNew, opts.hierarchy);
+    const newView = createView("Default", opts.hierarchy, newGraph);
+    setViews([newView]);
+    setActiveViewId(newView.id);
+    setRawData(rawDataNew);
+    setAppState({ selected: new Set(), collapsed: new Set(), hoveredId: null });
+    setPendingCsv(null);
+  }, []);
+
+  // -----------------------------------------------------------------------
   // Misc handlers
   // -----------------------------------------------------------------------
 
@@ -445,9 +485,14 @@ export default function App() {
     (e: React.DragEvent<HTMLDivElement>) => {
       e.preventDefault();
       const file = e.dataTransfer.files[0];
-      if (file) void handleLoad(file);
+      if (!file) return;
+      if (file.name.endsWith(".csv")) {
+        handleCsvFile(file);
+      } else {
+        void handleLoad(file);
+      }
     },
-    [handleLoad],
+    [handleLoad, handleCsvFile],
   );
 
   const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
@@ -581,7 +626,7 @@ export default function App() {
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Data source</div>
                   <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2 }}>
-                    Import or re-import a `.buda.zip` file.
+                    Import a `.csv` or `.buda.zip` file.
                   </div>
                 </div>
                 <button onClick={handleOpenClick} className="toolbar-btn">
@@ -672,11 +717,17 @@ export default function App() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".zip"
+            accept=".zip,.csv"
             style={{ display: "none" }}
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) void handleLoad(f);
+              if (f) {
+                if (f.name.endsWith(".csv")) {
+                  handleCsvFile(f);
+                } else {
+                  void handleLoad(f);
+                }
+              }
               e.target.value = "";
             }}
           />
@@ -747,6 +798,14 @@ export default function App() {
           </button>
         );
       })()}
+
+      {pendingCsv !== null && (
+        <CsvImportDialog
+          columns={pendingCsv.columns}
+          onImport={handleCsvImport}
+          onCancel={() => setPendingCsv(null)}
+        />
+      )}
 
       {contextMenu !== null && (
         <ContextMenu

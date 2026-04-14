@@ -388,3 +388,102 @@ describe("App — multiple views", () => {
     expect(screen.queryByText(/Click on node in list to rename/)).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// CSV import
+// ---------------------------------------------------------------------------
+
+describe("App — CSV import", () => {
+  it("shows the import dialog when a CSV file is dropped on the canvas", async () => {
+    const { getByTestId } = render(<App />);
+
+    const csvContent = "dept,name,reports_to\nEng,Alice,\nEng,Bob,\n";
+    const csvFile = new File([csvContent], "org.csv", { type: "text/csv" });
+
+    await act(async () => {
+      fireEvent.drop(getByTestId("graph-canvas"), {
+        dataTransfer: { files: [csvFile] },
+      });
+    });
+
+    // Wait for file.text() promise to resolve
+    await act(async () => {});
+
+    expect(screen.getByRole("dialog", { name: "Import CSV" })).toBeTruthy();
+    // All CSV columns should appear as available
+    expect(screen.getByRole("button", { name: "Add dept to hierarchy" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add name to hierarchy" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add reports_to to hierarchy" })).toBeTruthy();
+  });
+
+  it("Cancel closes the dialog without changing the graph", async () => {
+    const { getByTestId } = render(<App />);
+
+    const csvFile = new File(["a,b\n1,2\n"], "x.csv", { type: "text/csv" });
+    await act(async () => {
+      fireEvent.drop(getByTestId("graph-canvas"), { dataTransfer: { files: [csvFile] } });
+    });
+    await act(async () => {});
+
+    expect(screen.getByRole("dialog", { name: "Import CSV" })).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    });
+
+    expect(screen.queryByRole("dialog", { name: "Import CSV" })).toBeNull();
+    // Graph should still be empty — "Root" is still the only entry in the tree
+    expect(screen.getByText("Root")).toBeTruthy();
+  });
+
+  it("Import button is disabled until at least one hierarchy column is selected", async () => {
+    const { getByTestId } = render(<App />);
+
+    const csvFile = new File(["col1,col2\na,b\n"], "data.csv", { type: "text/csv" });
+    await act(async () => {
+      fireEvent.drop(getByTestId("graph-canvas"), { dataTransfer: { files: [csvFile] } });
+    });
+    await act(async () => {});
+
+    const importBtn = screen.getByRole<HTMLButtonElement>("button", { name: "Import" });
+    expect(importBtn.disabled).toBe(true);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add col1 to hierarchy" }));
+    });
+
+    expect(importBtn.disabled).toBe(false);
+  });
+
+  it("builds a graph from the selected hierarchy columns and closes the dialog", async () => {
+    const { getByTestId } = render(<App />);
+
+    const csvContent = "dept,name,reports_to\nEng,Alice,\nEng,Bob,\n";
+    const csvFile = new File([csvContent], "org.csv", { type: "text/csv" });
+
+    await act(async () => {
+      fireEvent.drop(getByTestId("graph-canvas"), { dataTransfer: { files: [csvFile] } });
+    });
+    await act(async () => {});
+
+    // Select hierarchy: dept → name (order matters)
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add dept to hierarchy" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add name to hierarchy" }));
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    });
+
+    // Dialog closed
+    expect(screen.queryByRole("dialog", { name: "Import CSV" })).toBeNull();
+
+    // Sidebar (Views tab = default) should show the imported nodes
+    expect(screen.getByText("Eng")).toBeTruthy();
+    expect(screen.getByText("Alice")).toBeTruthy();
+    expect(screen.getByText("Bob")).toBeTruthy();
+  });
+});
