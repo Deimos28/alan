@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Graph, BudaNode } from "./graph";
 import type { RawData } from "./projection";
 import "./TableView.css";
@@ -5,6 +6,7 @@ import "./TableView.css";
 interface Props {
   graph: Graph;
   rawData?: RawData | null;
+  onEditCell?: (rowId: string, col: string, value: string) => void;
 }
 
 function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
@@ -21,9 +23,9 @@ function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
   return cache;
 }
 
-export default function TableView({ graph, rawData }: Props) {
+export default function TableView({ graph, rawData, onEditCell }: Props) {
   // Prefer raw CSV rows when available — they show the original data directly.
-  if (rawData) return <RawTable rawData={rawData} />;
+  if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} />;
   return <DerivedTable graph={graph} />;
 }
 
@@ -31,9 +33,27 @@ export default function TableView({ graph, rawData }: Props) {
 // Raw CSV table — used when a file has been loaded.
 // ---------------------------------------------------------------------------
 
-function RawTable({ rawData }: { rawData: RawData }) {
+function RawTable({
+  rawData,
+  onEditCell,
+}: {
+  rawData: RawData;
+  onEditCell?: (rowId: string, col: string, value: string) => void;
+}) {
   const cols = [...rawData.allColumns, rawData.connectedCol];
   const rows = rawData.rows;
+
+  const [editCell, setEditCell] = useState<{ rowId: string; col: string; value: string } | null>(
+    null,
+  );
+
+  const commit = () => {
+    if (!editCell) return;
+    onEditCell?.(editCell.rowId, editCell.col, editCell.value);
+    setEditCell(null);
+  };
+
+  const cancel = () => setEditCell(null);
 
   if (rows.length === 0) {
     return <div className="table-view table-view--empty">No data.</div>;
@@ -48,11 +68,40 @@ function RawTable({ rawData }: { rawData: RawData }) {
         <tbody>
           {rows.map((row) => (
             <tr key={row.__rowId}>
-              {cols.map((c) => (
-                <td key={c} className={row[c] ? "" : "table-view__cell--empty"}>
-                  {row[c] || "—"}
-                </td>
-              ))}
+              {cols.map((c) => {
+                const isEditing = editCell?.rowId === row.__rowId && editCell?.col === c;
+                return (
+                  <td
+                    key={c}
+                    className={`${row[c] ? "" : "table-view__cell--empty"} ${onEditCell ? "table-view__cell--editable" : ""}`}
+                    onClick={() => {
+                      if (!onEditCell) return;
+                      setEditCell({ rowId: row.__rowId, col: c, value: row[c] ?? "" });
+                    }}
+                  >
+                    {isEditing ? (
+                      <input
+                        className="table-view__cell-input"
+                        autoFocus
+                        value={editCell.value}
+                        onChange={(e) =>
+                          setEditCell((prev) =>
+                            prev ? { ...prev, value: e.target.value } : null,
+                          )
+                        }
+                        onBlur={commit}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") commit();
+                          if (e.key === "Escape") cancel();
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    ) : (
+                      row[c] || "—"
+                    )}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>

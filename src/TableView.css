@@ -52,3 +52,24 @@
 .table-view__cell--empty {
   color: #d1d5db;
 }
+
+.table-view__cell--editable {
+  cursor: text;
+}
+
+.table-view__cell--editable:hover {
+  background: #eff6ff;
+}
+
+.table-view__cell-input {
+  width: 100%;
+  font-size: 13px;
+  font-family: inherit;
+  color: #1f2937;
+  background: #fff;
+  border: 1px solid #3b82f6;
+  border-radius: 3px;
+  padding: 1px 4px;
+  outline: none;
+  box-sizing: border-box;
+}

@@ -57,8 +57,8 @@ describe("CsvImportDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add dept to hierarchy" }));
 
-    const upBtn = screen.getByRole("button", { name: "Move dept up" }) as HTMLButtonElement;
-    const downBtn = screen.getByRole("button", { name: "Move dept down" }) as HTMLButtonElement;
+    const upBtn = screen.getByRole<HTMLButtonElement>("button", { name: "Move dept up" });
+    const downBtn = screen.getByRole<HTMLButtonElement>("button", { name: "Move dept down" });
     expect(upBtn.disabled).toBe(true);
     expect(downBtn.disabled).toBe(true);
   });

@@ -23,7 +23,7 @@ import TableView from "./TableView";
 import ProjectionPanel from "./ProjectionPanel";
 import CsvImportDialog from "./CsvImportDialog";
 import type { CsvImportOptions } from "./CsvImportDialog";
-import { buildGraphFromProjection, buildStableNodeKeyMap, graphToRawData, withRowIds, RAW_ROW_ID_COL } from "./projection";
+import { buildGraphFromProjection, buildStableNodeKeyMap, graphToRawData, withRowIds, RAW_ROW_ID_COL, type RawRow } from "./projection";
 import type { RawData } from "./projection";
 import { useSelection } from "./useSelection";
 import { useDragDrop } from "./useDragDrop";
@@ -444,6 +444,50 @@ export default function App() {
   }, []);
 
   // -----------------------------------------------------------------------
+  // Table cell editing
+  // -----------------------------------------------------------------------
+
+  const handleEditCell = useCallback((rowId: string, col: string, value: string) => {
+    const currentRawData = rawDataRef.current;
+    if (!currentRawData) return;
+
+    const newRows = currentRawData.rows.map((row: RawRow) =>
+      row[RAW_ROW_ID_COL] === rowId ? { ...row, [col]: value } : row,
+    );
+    const newRawData = { ...currentRawData, rows: newRows };
+    const activeVid = activeViewIdRef.current;
+    const currentAppState = appStateRef.current;
+
+    let newActiveCollapsed = currentAppState.collapsed;
+
+    const newViews = viewsRef.current.map((view) => {
+      const newGraph = buildGraphFromProjection(newRawData, view.projection, view.graph);
+      const isActive = view.id === activeVid;
+      const oldCollapsed = isActive ? currentAppState.collapsed : view.savedCollapsed;
+
+      // Translate collapsed node IDs through stable keys so surviving nodes
+      // keep their collapsed state after the graph is rebuilt.
+      const oldStableKeyMap = buildStableNodeKeyMap(view.graph.nodes);
+      const collapsedKeys = new Set(
+        [...oldCollapsed].map((id) => oldStableKeyMap.get(id)).filter(Boolean) as string[],
+      );
+      const newStableKeyMap = buildStableNodeKeyMap(newGraph.nodes);
+      const newCollapsed = new Set(
+        newGraph.nodes
+          .filter((n) => collapsedKeys.has(newStableKeyMap.get(n.id)!))
+          .map((n) => n.id),
+      );
+
+      if (isActive) newActiveCollapsed = newCollapsed;
+      return { ...view, graph: newGraph, savedCollapsed: isActive ? view.savedCollapsed : newCollapsed };
+    });
+
+    setRawData(newRawData);
+    setViews(newViews);
+    setAppState((s) => ({ ...s, collapsed: newActiveCollapsed }));
+  }, []);
+
+  // -----------------------------------------------------------------------
   // CSV import
   // -----------------------------------------------------------------------
 
@@ -633,7 +677,11 @@ export default function App() {
                   {rawData ? "Re-import…" : "Import…"}
                 </button>
               </div>
-              <TableView graph={graph} rawData={effectiveRawData} />
+              <TableView
+                graph={graph}
+                rawData={effectiveRawData}
+                onEditCell={rawData !== null ? handleEditCell : undefined}
+              />
             </>
           ) : (
             <>
