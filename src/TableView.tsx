@@ -70,13 +70,24 @@ function RawTable({
       <table className="table-view__table">
         <thead>
           <tr>
-            {cols.map((c) => <th key={c}>{c}</th>)}
             {onDeleteRow && <th className="table-view__col--action" />}
+            {cols.map((c) => <th key={c}>{c}</th>)}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.__rowId}>
+              {onDeleteRow && (
+                <td className="table-view__col--action">
+                  <button
+                    className="table-view__delete-btn"
+                    aria-label={`Delete row ${row.__rowId}`}
+                    onClick={() => onDeleteRow(row.__rowId)}
+                  >
+                    ×
+                  </button>
+                </td>
+              )}
               {cols.map((c) => {
                 const isEditing = editCell?.rowId === row.__rowId && editCell?.col === c;
                 return (
@@ -111,17 +122,6 @@ function RawTable({
                   </td>
                 );
               })}
-              {onDeleteRow && (
-                <td className="table-view__col--action">
-                  <button
-                    className="table-view__delete-btn"
-                    aria-label={`Delete row ${row.__rowId}`}
-                    onClick={() => onDeleteRow(row.__rowId)}
-                  >
-                    ×
-                  </button>
-                </td>
-              )}
             </tr>
           ))}
         </tbody>

@@ -138,6 +138,15 @@ describe("TableView — add / delete rows", () => {
     expect(screen.queryByRole("button", { name: /Delete row/ })).toBeNull();
   });
 
+  it("delete button is the first cell in each row", () => {
+    const { container } = render(
+      <TableView graph={emptyGraph()} rawData={makeRawData()} onDeleteRow={vi.fn()} />,
+    );
+    const firstRow = container.querySelector("tbody tr")!;
+    const firstCell = firstRow.querySelector("td")!;
+    expect(firstCell.querySelector("button[aria-label^='Delete row']")).not.toBeNull();
+  });
+
   it("clicking a delete button calls onDeleteRow with that row's id", () => {
     const onDeleteRow = vi.fn();
     render(<TableView graph={emptyGraph()} rawData={makeRawData()} onDeleteRow={onDeleteRow} />);
