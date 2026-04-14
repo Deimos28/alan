@@ -250,3 +250,141 @@ describe("App — data source / views split", () => {
     expect(screen.getAllByText("level_1").length).toBeGreaterThan(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Multi-view
+// ---------------------------------------------------------------------------
+
+describe("App — multiple views", () => {
+  it("renders a single 'Default' tab on first load", () => {
+    render(<App />);
+    expect(screen.getByText("Default")).toBeTruthy();
+  });
+
+  it("duplicates the active view when '+' is clicked", async () => {
+    render(<App />);
+    expect(screen.queryByText("Default (2)")).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
+    });
+
+    expect(screen.getByText("Default (2)")).toBeTruthy();
+  });
+
+  it("switching to the duplicate starts with the same node state", async () => {
+    render(<App />);
+
+    // Add a node in the Default view
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+    expect(screen.getByText("Node n1")).toBeTruthy();
+
+    // Duplicate
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
+    });
+
+    // Switch to the duplicate
+    await act(async () => {
+      fireEvent.click(screen.getByText("Default (2)"));
+    });
+
+    // Duplicate has the same node
+    expect(screen.getByText("Node n1")).toBeTruthy();
+  });
+
+  it("nodes added in one view are independent from other views", async () => {
+    render(<App />);
+
+    // Add node in Default
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+
+    // Duplicate
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
+    });
+
+    // Switch to duplicate and add another node
+    await act(async () => {
+      fireEvent.click(screen.getByText("Default (2)"));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+
+    // Duplicate has n1 + n2
+    expect(screen.getByText("Node n1")).toBeTruthy();
+    expect(screen.getByText("Node n2")).toBeTruthy();
+
+    // Switch back to Default — n2 must NOT be there
+    await act(async () => {
+      fireEvent.click(screen.getByText("Default"));
+    });
+
+    expect(screen.getByText("Node n1")).toBeTruthy();
+    expect(screen.queryByText("Node n2")).toBeNull();
+  });
+
+  it("deletes a view and switches to the preceding one", async () => {
+    render(<App />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
+    });
+
+    // Both tabs visible; delete the second
+    expect(screen.getByText("Default (2)")).toBeTruthy();
+
+    await act(async () => {
+      // The × button for "Default (2)" is the second delete button
+      const deleteButtons = screen.getAllByTitle("Delete view");
+      fireEvent.click(deleteButtons[1]);
+    });
+
+    expect(screen.queryByText("Default (2)")).toBeNull();
+    expect(screen.getByText("Default")).toBeTruthy();
+  });
+
+  it("renames a view by double-clicking the tab label", async () => {
+    render(<App />);
+
+    const tab = screen.getByText("Default");
+    await act(async () => {
+      fireEvent.dblClick(tab);
+    });
+
+    const input = screen.getByDisplayValue("Default");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "My View" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+
+    expect(screen.getByText("My View")).toBeTruthy();
+    expect(screen.queryByText("Default")).toBeNull();
+  });
+
+  it("does not show a delete button when only one view exists", () => {
+    render(<App />);
+    expect(screen.queryByTitle("Delete view")).toBeNull();
+  });
+
+  it("selection is cleared when switching views", async () => {
+    render(<App />);
+    await act(async () => { mockCy.trigger("tap", nodeTap("n1")); });
+    expect(screen.getByText(/Click on node in list to rename/)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText("Default (2)"));
+    });
+
+    // After switching, selection is cleared → no rename hint
+    expect(screen.queryByText(/Click on node in list to rename/)).toBeNull();
+  });
+});

@@ -1,18 +1,23 @@
 // ---------------------------------------------------------------------------
 // Save / Load — serialize BuDa graphs to/from zip files.
 //
-// Format:
+// Format v2 (current):
 //   data.csv  — one row per leaf node, stable row id + hierarchy + connected
-//   buda.json — projection metadata, layout positions, collapsed state, viewport
+//   buda.json — version:2, activeViewId, views[] (each with projection,
+//               layout, collapsed, viewport)
 //
-// Stable node identity across save/load is derived from raw row ids rather than
-// label paths, so duplicate labels and renames preserve layout and collapse state.
+// Format v1 (legacy, auto-migrated on load):
+//   Same data.csv; buda.json had a flat structure with a single projection,
+//   layout, collapsed, viewport rather than a views array.
+//
+// Stable node identity uses raw row ids so duplicate labels and renames
+// preserve layout/collapsed state across projection changes.
 // ---------------------------------------------------------------------------
 
 import JSZip from "jszip";
 import Papa from "papaparse";
 import { z } from "zod";
-import type { Graph, AppState } from "./graph";
+import { createView, type Graph, type View } from "./graph";
 import {
   RAW_ROW_ID_COL,
   buildGraphFromProjection,
@@ -23,79 +28,165 @@ import {
 } from "./projection";
 
 // ---------------------------------------------------------------------------
-// Save
+// Shared sub-schemas
 // ---------------------------------------------------------------------------
 
-interface BudaJson {
-  version: number;
-  projection: {
-    hierarchy: string[];
-    edge_rule: { type: "column"; col: string; separator: string };
-  };
-  layout: Record<string, { x: number; y: number }>;
-  collapsed: string[];
-  viewport: { x: number; y: number; zoom: number };
-}
-
-const budaJsonSchema = z.object({
-  version: z.number().int().nonnegative(),
-  projection: z.object({
-    hierarchy: z.array(z.string()),
-    edge_rule: z.object({
-      type: z.literal("column"),
-      col: z.string().min(1),
-      separator: z.string(),
-    }),
-  }),
-  layout: z.record(z.string(), z.object({
-    x: z.number(),
-    y: z.number(),
-  })),
-  collapsed: z.array(z.string()),
-  viewport: z.object({
-    x: z.number(),
-    y: z.number(),
-    zoom: z.number(),
+const projectionSchema = z.object({
+  hierarchy: z.array(z.string()),
+  edge_rule: z.object({
+    type: z.literal("column"),
+    col: z.string().min(1),
+    separator: z.string(),
   }),
 });
+
+const layoutSchema = z.record(z.string(), z.object({ x: z.number(), y: z.number() }));
+const viewportSchema = z.object({ x: z.number(), y: z.number(), zoom: z.number() });
+
+// ---------------------------------------------------------------------------
+// v1 schema
+// ---------------------------------------------------------------------------
+
+const v1BudaJsonSchema = z.object({
+  version: z.literal(1),
+  projection: projectionSchema,
+  layout: layoutSchema,
+  collapsed: z.array(z.string()),
+  viewport: viewportSchema,
+});
+
+// ---------------------------------------------------------------------------
+// v2 schema
+// ---------------------------------------------------------------------------
+
+const v2ViewSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  projection: projectionSchema,
+  layout: layoutSchema,
+  collapsed: z.array(z.string()),
+  viewport: viewportSchema,
+});
+
+const v2BudaJsonSchema = z.object({
+  version: z.literal(2),
+  activeViewId: z.string().min(1),
+  views: z.array(v2ViewSchema).min(1),
+});
+
+// Discriminated on "version" — gives precise field-level errors for each variant.
+const budaJsonSchema = z.discriminatedUnion("version", [v1BudaJsonSchema, v2BudaJsonSchema]);
+
+// ---------------------------------------------------------------------------
+// Error formatting
+// ---------------------------------------------------------------------------
 
 function formatSchemaError(error: z.ZodError): string {
   const firstIssue = error.issues[0];
   if (!firstIssue) return "Invalid BuDa file: buda.json has an invalid structure.";
-
   const path = firstIssue.path.length > 0 ? firstIssue.path.join(".") : "root";
   return `Invalid BuDa file: buda.json field "${path}" ${firstIssue.message}.`;
 }
 
-export async function saveGraph(
-  graph: Graph,
-  appState: AppState,
-  viewport: { x: number; y: number; zoom: number },
-): Promise<void> {
-  const rawData = graphToRawData(graph);
+// ---------------------------------------------------------------------------
+// Helpers shared by save and load
+// ---------------------------------------------------------------------------
+
+function buildLayout(graph: Graph): Record<string, { x: number; y: number }> {
   const stableKeyMap = buildStableNodeKeyMap(graph.nodes);
-  const csv = Papa.unparse(rawData.rows, {
-    columns: [RAW_ROW_ID_COL, ...rawData.allColumns, rawData.connectedCol],
-  });
   const layout: Record<string, { x: number; y: number }> = {};
   for (const node of graph.nodes) {
-    const stableKey = stableKeyMap.get(node.id);
-    if (stableKey) layout[stableKey] = node.position;
+    const key = stableKeyMap.get(node.id);
+    if (key) layout[key] = node.position;
   }
+  return layout;
+}
 
-  const collapsed = [...appState.collapsed]
+function buildCollapsedKeys(graph: Graph, collapsed: Set<string>): string[] {
+  const stableKeyMap = buildStableNodeKeyMap(graph.nodes);
+  return [...collapsed]
     .map((id) => stableKeyMap.get(id) ?? null)
     .filter(Boolean) as string[];
+}
 
-  const budaJson: BudaJson = {
-    version: 1,
-    projection: {
-      hierarchy: rawData.allColumns,
-      edge_rule: { type: "column", col: rawData.connectedCol, separator: rawData.separator },
-    },
-    layout,
-    collapsed,
-    viewport,
+function restoreGraphPositions(
+  graph: Graph,
+  layout: Record<string, { x: number; y: number }>,
+): Graph {
+  const stableKeyMap = buildStableNodeKeyMap(graph.nodes);
+  const nodes = graph.nodes.map((node) => ({
+    ...node,
+    position: layout[stableKeyMap.get(node.id)!] ?? node.position,
+  }));
+  return { ...graph, nodes };
+}
+
+function restoreCollapsed(
+  graph: Graph,
+  collapsedKeys: string[],
+): Set<string> {
+  const stableKeyMap = buildStableNodeKeyMap(graph.nodes);
+  const collapsed = new Set<string>();
+  for (const key of collapsedKeys) {
+    const id = [...stableKeyMap.entries()].find(([, k]) => k === key)?.[0];
+    if (id) collapsed.add(id);
+  }
+  return collapsed;
+}
+
+// ---------------------------------------------------------------------------
+// Save
+// ---------------------------------------------------------------------------
+
+export interface SaveParams {
+  /** Imported raw data, or null for from-scratch graphs (synthesised from activeGraph). */
+  rawData: RawData | null;
+  views: View[];
+  activeViewId: string;
+  /** Live graph for the active view (positions may be ahead of views[].graph). */
+  activeGraph: Graph;
+  /** Live collapsed set for the active view. */
+  activeCollapsed: Set<string>;
+  /** Current Cytoscape viewport. */
+  viewport: { x: number; y: number; zoom: number };
+}
+
+export async function saveGraph(params: SaveParams): Promise<void> {
+  const { views, activeViewId, activeGraph, activeCollapsed, viewport } = params;
+
+  const effectiveRawData = params.rawData ?? graphToRawData(activeGraph);
+
+  const csv = Papa.unparse(effectiveRawData.rows, {
+    columns: [RAW_ROW_ID_COL, ...effectiveRawData.allColumns, effectiveRawData.connectedCol],
+  });
+
+  const serialisedViews = views.map((view) => {
+    const isActive = view.id === activeViewId;
+    const graph = isActive ? activeGraph : view.graph;
+    const collapsed = isActive ? activeCollapsed : view.savedCollapsed;
+    const vp = isActive ? viewport : view.viewport;
+
+    return {
+      id: view.id,
+      name: view.name,
+      projection: {
+        hierarchy: view.projection,
+        edge_rule: {
+          type: "column" as const,
+          col: effectiveRawData.connectedCol,
+          separator: effectiveRawData.separator,
+        },
+      },
+      layout: buildLayout(graph),
+      collapsed: buildCollapsedKeys(graph, collapsed),
+      viewport: vp,
+    };
+  });
+
+  const budaJson = {
+    version: 2,
+    activeViewId,
+    views: serialisedViews,
   };
 
   const zip = new JSZip();
@@ -116,11 +207,9 @@ export async function saveGraph(
 // ---------------------------------------------------------------------------
 
 export interface LoadResult {
-  graph: Graph;
-  appState: AppState;
-  viewport: { x: number; y: number; zoom: number };
+  views: View[];
+  activeViewId: string;
   rawData: RawData;
-  projection: string[];
 }
 
 export async function loadGraph(file: File): Promise<LoadResult> {
@@ -149,47 +238,65 @@ export async function loadGraph(file: File): Promise<LoadResult> {
     throw new Error(formatSchemaError(schemaResult.error));
   }
 
-  const budaJson: BudaJson = schemaResult.data;
   const { data: parsedRows } = Papa.parse<Record<string, string>>(csvText, {
     header: true,
     skipEmptyLines: true,
   });
 
-  const { hierarchy: hierarchyCols, edge_rule } = budaJson.projection;
+  const parsed = schemaResult.data;
+
+  // -------------------------------------------------------------------
+  // v1 → v2 migration: wrap single view into a views array
+  // -------------------------------------------------------------------
+  if (parsed.version === 1) {
+    const { hierarchy, edge_rule } = parsed.projection;
+    const rows = withRowIds(parsedRows);
+    const rawData: RawData = {
+      rows,
+      allColumns: hierarchy,
+      connectedCol: edge_rule.col,
+      separator: edge_rule.separator,
+    };
+
+    const graph = buildGraphFromProjection(rawData, hierarchy);
+    const restoredGraph = restoreGraphPositions(graph, parsed.layout);
+    const savedCollapsed = restoreCollapsed(graph, parsed.collapsed);
+
+    const view = createView("Default", hierarchy, restoredGraph);
+    view.savedCollapsed = savedCollapsed;
+    view.viewport = parsed.viewport;
+
+    return { views: [view], activeViewId: view.id, rawData };
+  }
+
+  // -------------------------------------------------------------------
+  // v2
+  // -------------------------------------------------------------------
+  // All views share the same rawData. The hierarchy of the first view
+  // determines which columns are available; individual views may use
+  // subsets.  For multi-view files the union of all hierarchyCols
+  // (stored per view) should be the same set, so we use the first.
+  const firstViewProj = parsed.views[0].projection;
   const rows = withRowIds(parsedRows);
   const rawData: RawData = {
     rows,
-    allColumns: hierarchyCols,
-    connectedCol: edge_rule.col,
-    separator: edge_rule.separator,
+    allColumns: firstViewProj.hierarchy,
+    connectedCol: firstViewProj.edge_rule.col,
+    separator: firstViewProj.edge_rule.separator,
   };
 
-  const graph = buildGraphFromProjection(rawData, hierarchyCols);
-  const stableKeyMap = buildStableNodeKeyMap(graph.nodes);
-  const nodes = graph.nodes.map((node) => ({
-    ...node,
-    position: budaJson.layout[stableKeyMap.get(node.id)!] ?? node.position,
-  }));
+  const views: View[] = parsed.views.map((vd) => {
+    const graph = buildGraphFromProjection(rawData, vd.projection.hierarchy);
+    const restoredGraph = restoreGraphPositions(graph, vd.layout);
+    const savedCollapsed = restoreCollapsed(graph, vd.collapsed);
 
-  // Restore collapsed state.
-  const collapsed = new Set<string>();
-  for (const stableKey of budaJson.collapsed ?? []) {
-    const id = [...stableKeyMap.entries()].find(([, key]) => key === stableKey)?.[0];
-    if (id) collapsed.add(id);
-  }
+    const view = createView(vd.name, vd.projection.hierarchy, restoredGraph);
+    // Overwrite the auto-generated id with the saved one so activeViewId stays valid.
+    (view as { id: string }).id = vd.id;
+    view.savedCollapsed = savedCollapsed;
+    view.viewport = vd.viewport;
+    return view;
+  });
 
-  const nextGraph: Graph = { ...graph, nodes };
-  const appState: AppState = {
-    collapsed,
-    selected: new Set(),
-    hoveredId: null,
-  };
-
-  return {
-    graph: nextGraph,
-    appState,
-    viewport: budaJson.viewport,
-    rawData,
-    projection: hierarchyCols,
-  };
+  return { views, activeViewId: parsed.activeViewId, rawData };
 }

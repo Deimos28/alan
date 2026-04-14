@@ -36,6 +36,35 @@ export interface AppState {
 }
 
 // ---------------------------------------------------------------------------
+// View — a named combination of projection, layout, collapsed state, and
+// viewport. Multiple views can coexist against the same raw data source.
+// ---------------------------------------------------------------------------
+
+export interface View {
+  id: string;
+  name: string;
+  /** Hierarchy column names that build the graph. */
+  projection: string[];
+  /** Node positions and edge structure — independently laid out per view. */
+  graph: Graph;
+  /** Collapsed-node snapshot restored when switching back to this view. */
+  savedCollapsed: Set<string>;
+  /** Cytoscape viewport snapshot restored when switching back to this view. */
+  viewport: { x: number; y: number; zoom: number };
+}
+
+export function createView(name: string, projection: string[], graph: Graph): View {
+  return {
+    id: crypto.randomUUID(),
+    name,
+    projection,
+    graph,
+    savedCollapsed: new Set(),
+    viewport: { x: 0, y: 0, zoom: 1 },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Graph factory
 // ---------------------------------------------------------------------------
 

@@ -7,11 +7,6 @@ import type { Core } from "cytoscape";
 import { defaultAppState, type AppState, type Graph } from "./graph";
 import { MockCy } from "./test-utils/mockCy";
 import { useKeyboard } from "./useKeyboard";
-import { saveGraph } from "./loadSave";
-
-vi.mock("./loadSave", () => ({
-  saveGraph: vi.fn(),
-}));
 
 function makeGraph(): Graph {
   return {
@@ -24,7 +19,11 @@ function makeGraph(): Graph {
   };
 }
 
-function useKeyboardHarness(cy: MockCy, clickSpy: ReturnType<typeof vi.fn>) {
+function useKeyboardHarness(
+  cy: MockCy,
+  clickSpy: ReturnType<typeof vi.fn>,
+  onSave?: () => void,
+) {
   const [graph, setGraph] = useState<Graph>(makeGraph);
   const [appState, setAppState] = useState<AppState>(() => ({
     ...defaultAppState(),
@@ -50,6 +49,7 @@ function useKeyboardHarness(cy: MockCy, clickSpy: ReturnType<typeof vi.fn>) {
     fileInputRef,
     setGraph,
     setAppState,
+    onSave,
   });
 
   return { graph, appState, setAppState };
@@ -72,27 +72,23 @@ describe("useKeyboard", () => {
     expect(result.current.appState.selected).toEqual(new Set());
   });
 
-  it("opens the file picker and saves the graph through the current viewport", async () => {
+  it("opens the file picker and invokes onSave via Cmd+S", async () => {
     const cy = new MockCy();
     cy.setPan({ x: 12, y: 34 });
     cy.setZoom(2.5);
     const clickSpy = vi.fn();
-    renderHook(() => useKeyboardHarness(cy, clickSpy));
+    const saveSpy = vi.fn();
+    renderHook(() => useKeyboardHarness(cy, clickSpy, saveSpy));
 
     await act(async () => {
       fireEvent.keyDown(window, { key: "o", ctrlKey: true });
     });
     expect(clickSpy).toHaveBeenCalledTimes(1);
 
-    vi.mocked(saveGraph).mockClear();
     await act(async () => {
       fireEvent.keyDown(window, { key: "s", ctrlKey: true });
     });
-    expect(saveGraph).toHaveBeenCalledWith(
-      expect.objectContaining({ nextId: 4 }),
-      expect.objectContaining({ selected: new Set(["n1"]) }),
-      { x: 12, y: 34, zoom: 2.5 },
-    );
+    expect(saveSpy).toHaveBeenCalledTimes(1);
   });
 
   it("copies, cuts, and pastes the selected nodes", async () => {

@@ -2,8 +2,9 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import JSZip from "jszip";
-import { addEdge, addNode, defaultAppState, emptyGraph } from "./graph";
+import { addEdge, addNode, emptyGraph } from "./graph";
 import { loadGraph, saveGraph } from "./loadSave";
+import { graphToRawData } from "./projection";
 
 async function makeZipFile(dataCsv: string, budaJson: object): Promise<File> {
   const zip = new JSZip();
@@ -18,7 +19,7 @@ afterEach(() => {
 });
 
 describe("saveGraph", () => {
-  it("writes a zip download with stable row ids and row-keyed metadata", async () => {
+  it("writes a v2 zip with stable row ids and row-keyed metadata", async () => {
     const clickSpy = vi.fn();
     const anchor = { click: clickSpy, href: "", download: "" } as unknown as HTMLAnchorElement;
     const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock");
@@ -37,12 +38,16 @@ describe("saveGraph", () => {
     const b = addedB.nodeId;
     graph = addEdge(graph, aa, b).graph;
 
-    const appState = {
-      ...defaultAppState(),
-      collapsed: new Set([a]),
-    };
+    const collapsed = new Set([a]);
 
-    await saveGraph(graph, appState, { x: 1, y: 2, zoom: 3 });
+    await saveGraph({
+      rawData: null,
+      views: [{ id: "v1", name: "Default", projection: [], graph, savedCollapsed: new Set([a]), viewport: { x: 0, y: 0, zoom: 1 } }],
+      activeViewId: "v1",
+      activeGraph: graph,
+      activeCollapsed: collapsed,
+      viewport: { x: 1, y: 2, zoom: 3 },
+    });
 
     expect(createElementSpy).toHaveBeenCalledWith("a");
     expect(anchor.download).toBe("buda.zip");
@@ -57,15 +62,54 @@ describe("saveGraph", () => {
     const csvText = await zip.file("data.csv")!.async("string");
     const jsonText = await zip.file("buda.json")!.async("string");
     const budaJson = JSON.parse(jsonText) as {
-      layout: Record<string, { x: number; y: number }>;
-      collapsed: string[];
+      version: number;
+      activeViewId: string;
+      views: Array<{ layout: Record<string, { x: number; y: number }>; collapsed: string[]; viewport: { x: number; y: number; zoom: number } }>;
     };
+
+    expect(budaJson.version).toBe(2);
+    expect(budaJson.activeViewId).toBe("v1");
+    expect(budaJson.views).toHaveLength(1);
+
+    const savedView = budaJson.views[0];
+    expect(savedView.viewport).toEqual({ x: 1, y: 2, zoom: 3 }); // active view uses live viewport
 
     expect(csvText).toContain("__rowId");
     expect(csvText).toContain(aa);
     expect(csvText).toContain("rows:");
-    expect(Object.keys(budaJson.layout).some((key) => key.startsWith("rows:"))).toBe(true);
-    expect(budaJson.collapsed.some((key) => key.startsWith("rows:"))).toBe(true);
+    expect(Object.keys(savedView.layout).some((key) => key.startsWith("rows:"))).toBe(true);
+    expect(savedView.collapsed.some((key) => key.startsWith("rows:"))).toBe(true);
+  });
+
+  it("saves inactive views with their stored viewport, not the live viewport", async () => {
+    const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const anchor = { click: vi.fn(), href: "", download: "" } as unknown as HTMLAnchorElement;
+    vi.spyOn(document, "createElement").mockReturnValue(anchor);
+
+    const graph = emptyGraph();
+    const rawData = graphToRawData(graph);
+
+    await saveGraph({
+      rawData,
+      views: [
+        { id: "v1", name: "View 1", projection: [], graph, savedCollapsed: new Set(), viewport: { x: 10, y: 20, zoom: 1.5 } },
+        { id: "v2", name: "View 2", projection: [], graph, savedCollapsed: new Set(), viewport: { x: 99, y: 99, zoom: 2 } },
+      ],
+      activeViewId: "v1",
+      activeGraph: graph,
+      activeCollapsed: new Set(),
+      viewport: { x: 0, y: 0, zoom: 1 }, // live viewport for v1
+    });
+
+    const savedBlob = createObjectURLSpy.mock.calls[0]?.[0];
+    const zip = await JSZip.loadAsync(savedBlob as Blob);
+    const budaJson = JSON.parse(await zip.file("buda.json")!.async("string")) as {
+      views: Array<{ viewport: { x: number; y: number; zoom: number } }>;
+    };
+
+    expect(budaJson.views[0].viewport).toEqual({ x: 0, y: 0, zoom: 1 }); // live viewport used
+    expect(budaJson.views[1].viewport).toEqual({ x: 99, y: 99, zoom: 2 }); // stored viewport used
   });
 });
 
@@ -107,6 +151,33 @@ describe("loadGraph", () => {
     await expect(loadGraph(file)).rejects.toThrow(/Invalid BuDa file: buda\.json field "projection\.edge_rule\.col"/);
   });
 
+  it("migrates v1 files: wraps single view into views array named 'Default'", async () => {
+    const file = await makeZipFile(
+      [
+        "__rowId,level_1,connected",
+        "row-1,A,",
+      ].join("\n"),
+      {
+        version: 1,
+        projection: {
+          hierarchy: ["level_1"],
+          edge_rule: { type: "column", col: "connected", separator: ";" },
+        },
+        layout: {},
+        collapsed: [],
+        viewport: { x: 5, y: 10, zoom: 1.5 },
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.views).toHaveLength(1);
+    expect(result.views[0].name).toBe("Default");
+    expect(result.views[0].projection).toEqual(["level_1"]);
+    expect(result.views[0].viewport).toEqual({ x: 5, y: 10, zoom: 1.5 });
+    expect(result.activeViewId).toBe(result.views[0].id);
+  });
+
   it("keeps duplicate leaf rows distinct and restores row-keyed layout/collapsed state", async () => {
     const file = await makeZipFile(
       [
@@ -131,17 +202,62 @@ describe("loadGraph", () => {
 
     const result = await loadGraph(file);
 
-    const roots = result.graph.nodes.filter((node) => node.parent === null);
-    const leaves = result.graph.nodes.filter((node) => node.label === "Aa");
+    expect(result.views).toHaveLength(1);
+    const view = result.views[0];
+    const { graph } = view;
+
+    const roots = graph.nodes.filter((node) => node.parent === null);
+    const leaves = graph.nodes.filter((node) => node.label === "Aa");
     expect(roots).toHaveLength(1);
     expect(roots[0].position).toEqual({ x: 111, y: 222 });
-    expect(result.appState.collapsed.has(roots[0].id)).toBe(true);
+    expect(view.savedCollapsed.has(roots[0].id)).toBe(true);
     expect(leaves).toHaveLength(2);
     expect(new Set(leaves.map((leaf) => leaf.sourceRowId))).toEqual(new Set(["row-1", "row-2"]));
 
     const sourceLeaf = leaves.find((leaf) => leaf.sourceRowId === "row-1");
     expect(sourceLeaf?.position).toEqual({ x: 333, y: 444 });
-    expect(result.graph.edges).toHaveLength(1);
-    expect(result.graph.edges[0].source).toBe(sourceLeaf?.id);
+    expect(graph.edges).toHaveLength(1);
+    expect(graph.edges[0].source).toBe(sourceLeaf?.id);
+  });
+
+  it("loads v2 files with multiple views", async () => {
+    const file = await makeZipFile(
+      [
+        "__rowId,level_1,connected",
+        "row-1,A,",
+      ].join("\n"),
+      {
+        version: 2,
+        activeViewId: "view-b",
+        views: [
+          {
+            id: "view-a",
+            name: "First",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 1, y: 2, zoom: 1 },
+          },
+          {
+            id: "view-b",
+            name: "Second",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 3, y: 4, zoom: 2 },
+          },
+        ],
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.views).toHaveLength(2);
+    expect(result.views[0].name).toBe("First");
+    expect(result.views[1].name).toBe("Second");
+    expect(result.activeViewId).toBe("view-b");
+    // IDs are preserved from the file
+    expect(result.views[0].id).toBe("view-a");
+    expect(result.views[1].id).toBe("view-b");
   });
 });

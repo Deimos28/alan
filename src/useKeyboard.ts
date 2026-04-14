@@ -9,7 +9,6 @@ import {
   type Clipboard,
   type Graph,
 } from "./graph";
-import { saveGraph } from "./loadSave";
 
 interface UseKeyboardOptions {
   cyRef: MutableRefObject<Core | null>;
@@ -18,6 +17,8 @@ interface UseKeyboardOptions {
   fileInputRef: MutableRefObject<HTMLInputElement | null>;
   setGraph: Dispatch<SetStateAction<Graph>>;
   setAppState: Dispatch<SetStateAction<AppState>>;
+  /** Called when Cmd/Ctrl+S is pressed. App owns the save logic. */
+  onSave?: () => void;
 }
 
 export function useKeyboard({
@@ -27,6 +28,7 @@ export function useKeyboard({
   fileInputRef,
   setGraph,
   setAppState,
+  onSave,
 }: UseKeyboardOptions): void {
   const clipboardRef = useRef<Clipboard | null>(null);
 
@@ -71,18 +73,11 @@ export function useKeyboard({
 
       if (mod && e.key === "s") {
         e.preventDefault();
-        const cy = cyRef.current;
-        if (!cy) return;
-        const pan = cy.pan();
-        void saveGraph(graphRef.current, appStateRef.current, {
-          x: pan.x,
-          y: pan.y,
-          zoom: cy.zoom(),
-        });
+        onSave?.();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [appStateRef, cyRef, fileInputRef, graphRef, setAppState, setGraph]);
+  }, [appStateRef, cyRef, fileInputRef, graphRef, onSave, setAppState, setGraph]);
 }
