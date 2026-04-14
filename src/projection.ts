@@ -172,7 +172,9 @@ export function buildGraphFromProjection(
   const keyToId = new Map<string, string>();
   const pathKeyToId = new Map<string, string>();
 
-  const posMap = existingGraph ? existingPositions(existingGraph.nodes) : new Map();
+  const posMap: Map<string, { x: number; y: number }> = existingGraph
+    ? existingPositions(existingGraph.nodes)
+    : new Map<string, { x: number; y: number }>();
   const pendingEdges: { sourceRowId: string; targetKey: string }[] = [];
   const prefixRowIds = new Map<string, Set<string>>();
 

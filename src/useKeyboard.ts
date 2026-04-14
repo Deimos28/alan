@@ -74,7 +74,7 @@ export function useKeyboard({
         const cy = cyRef.current;
         if (!cy) return;
         const pan = cy.pan();
-        saveGraph(graphRef.current, appStateRef.current, {
+        void saveGraph(graphRef.current, appStateRef.current, {
           x: pan.x,
           y: pan.y,
           zoom: cy.zoom(),

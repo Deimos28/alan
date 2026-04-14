@@ -106,7 +106,8 @@ export async function loadGraph(file: File): Promise<LoadResult> {
     jsonFile.async("string"),
   ]);
 
-  const budaJson: BudaJson = JSON.parse(jsonText);
+  const parsedJson: unknown = JSON.parse(jsonText);
+  const budaJson = parsedJson as BudaJson;
   const { data: parsedRows } = Papa.parse<Record<string, string>>(csvText, {
     header: true,
     skipEmptyLines: true,

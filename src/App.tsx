@@ -93,7 +93,8 @@ export default function App() {
       setProjection(proj);
       cyRef.current?.viewport({ zoom: viewport.zoom, pan: { x: viewport.x, y: viewport.y } });
     } catch (err) {
-      console.error("Failed to load BuDa file:", err);
+      const message = err instanceof Error ? err.message : "Unknown error";
+      window.alert(`Failed to load BuDa file: ${message}`);
     }
   }, []);
 
@@ -129,7 +130,7 @@ export default function App() {
   const handleCanvasDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
-    if (file) handleLoad(file);
+    if (file) void handleLoad(file);
   }, [handleLoad]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
@@ -198,7 +199,7 @@ export default function App() {
               const cy = cyRef.current;
               if (!cy) return;
               const pan = cy.pan();
-              saveGraph(graphRef.current, appStateRef.current, { x: pan.x, y: pan.y, zoom: cy.zoom() });
+              void saveGraph(graphRef.current, appStateRef.current, { x: pan.x, y: pan.y, zoom: cy.zoom() });
             }}
             className="toolbar-btn"
           >
@@ -269,7 +270,7 @@ export default function App() {
           type="file"
           accept=".zip"
           style={{ display: "none" }}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleLoad(f); e.target.value = ""; }}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleLoad(f); e.target.value = ""; }}
         />
         <div
           ref={containerRef}
