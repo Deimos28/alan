@@ -278,6 +278,10 @@ export class MockCy {
     return { ...this.panValue };
   }
 
+  extent() {
+    return { x1: 0, y1: 0, x2: 800, y2: 600 };
+  }
+
   zoom() {
     return this.zoomValue;
   }

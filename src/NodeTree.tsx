@@ -6,6 +6,7 @@ interface Props {
   selectedIds: Set<string>;
   collapsedIds: Set<string>;
   hoveredId: string | null;
+  onAddRoot: () => void;
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
   onToggleCollapse: (id: string) => void;
@@ -48,7 +49,7 @@ function buildTree(nodes: BudaNode[]): TreeNode[] {
     tn.depth = d;
     tn.children.forEach((c) => assignDepth(c, d + 1));
   };
-  roots.forEach((r) => assignDepth(r, 0));
+  roots.forEach((r) => assignDepth(r, 1));
 
   return roots;
 }
@@ -214,7 +215,7 @@ function TreeRow({
   );
 }
 
-export default function NodeTree({ nodes, selectedIds, collapsedIds, hoveredId, onHoverNode, onUnhoverNode, onToggleCollapse, onAddChild, onReparent, onSelectNode, onRename }: Props) {
+export default function NodeTree({ nodes, selectedIds, collapsedIds, hoveredId, onAddRoot, onHoverNode, onUnhoverNode, onToggleCollapse, onAddChild, onReparent, onSelectNode, onRename }: Props) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -271,16 +272,23 @@ export default function NodeTree({ nodes, selectedIds, collapsedIds, hoveredId, 
 
   const roots = buildTree(nodes);
 
-  if (roots.length === 0) {
-    return (
-      <div style={{ padding: "8px 16px", fontSize: 13, color: "#9ca3af" }}>
-        No nodes yet
-      </div>
-    );
-  }
-
   return (
     <div style={{ padding: "4px 0" }}>
+      <div className="side-panel-root">
+        <span className="side-panel-root__chevron" aria-hidden="true">
+          ▾
+        </span>
+        <span className="side-panel-root__label">Root</span>
+        <button
+          type="button"
+          className="side-panel-root__add"
+          aria-label="Add top-level node"
+          title="Add top-level node"
+          onClick={onAddRoot}
+        >
+          +
+        </button>
+      </div>
       {roots.map((treeNode) => (
         <TreeRow
           key={treeNode.node.id}

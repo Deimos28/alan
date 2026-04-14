@@ -186,3 +186,18 @@ describe("App — group into parent", () => {
     expect(screen.queryByText("Group into parent")).toBeNull();
   });
 });
+
+describe("App — root node UI", () => {
+  it("adds a top-level node from the virtual root row", async () => {
+    render(<App />);
+
+    expect(screen.getByText("Root")).toBeTruthy();
+    expect(screen.queryByText("+ Add node")).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+
+    expect(screen.getByText("Node n1")).toBeTruthy();
+  });
+});

@@ -45,25 +45,7 @@ export default function SidePanel({ selectedIds, collapsedIds, hoveredId, onHove
     }}>
       <SectionHeader label="Tree" />
       <div style={{ flex: 1, overflowY: "auto" }}>
-        <NodeTree nodes={nodes} selectedIds={selectedIds} collapsedIds={collapsedIds} hoveredId={hoveredId} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onToggleCollapse={onToggleCollapse} onAddChild={onAddChild} onReparent={onReparent} onSelectNode={onSelectNode} onRename={onRename} />
-        <div style={{ padding: "4px 8px 8px" }}>
-          <button
-            onClick={onAddNode}
-            style={{
-              width: "100%",
-              padding: "5px 0",
-              fontSize: 12,
-              color: "#6b7280",
-              background: "none",
-              border: "1px dashed #d1d5db",
-              borderRadius: 6,
-              cursor: "pointer",
-            }}
-            className="add-node-btn"
-          >
-            + Add node
-          </button>
-        </div>
+        <NodeTree nodes={nodes} selectedIds={selectedIds} collapsedIds={collapsedIds} hoveredId={hoveredId} onAddRoot={onAddNode} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onToggleCollapse={onToggleCollapse} onAddChild={onAddChild} onReparent={onReparent} onSelectNode={onSelectNode} onRename={onRename} />
       </div>
     </div>
   );

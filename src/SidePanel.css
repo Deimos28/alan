@@ -89,7 +89,46 @@
   opacity: 0.4;
 }
 
-.add-node-btn:hover {
-  border-color: #9ca3af;
+.side-panel-root {
+  padding: 5px 8px;
+  margin: 0 4px 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 4px;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.side-panel-root__chevron {
+  width: 14px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: #9ca3af;
+}
+
+.side-panel-root__label {
+  flex: 1;
+  font-weight: 600;
+}
+
+.side-panel-root__add {
+  margin-left: auto;
+  padding: 0 4px;
+  font-size: 15px;
+  line-height: 1;
+  color: #9ca3af;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.side-panel-root__add:hover {
   color: #374151;
+  background: #e5e7eb;
 }
