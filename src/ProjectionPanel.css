@@ -18,6 +18,13 @@
   overflow: hidden;
 }
 
+.projection-panel--embedded {
+  width: auto;
+  border-radius: 0;
+  box-shadow: none;
+  border-bottom: 1px solid #e5e7eb;
+}
+
 .projection-panel__header {
   display: flex;
   align-items: center;

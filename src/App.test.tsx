@@ -200,4 +200,53 @@ describe("App — root node UI", () => {
 
     expect(screen.getByText("Node n1")).toBeTruthy();
   });
+
+
+});
+
+describe("App — data source / views split", () => {
+  it("shows projection controls and tree in the Views tab by default", () => {
+    render(<App />);
+
+    expect(screen.getByText("Projection")).toBeTruthy();
+    expect(screen.getByText("Root")).toBeTruthy();
+    expect(screen.queryByText("Data source")).toBeNull();
+  });
+
+  it("switches to the Data tab to show import controls and the table", async () => {
+    render(<App />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Data" }));
+    });
+
+    expect(screen.getByText("Data source")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Import…" })).toBeTruthy();
+    expect(screen.getByText("No data.")).toBeTruthy();
+    expect(screen.queryByText("Projection")).toBeNull();
+  });
+
+  it("does not show projection in the title bar", () => {
+    render(<App />);
+
+    // Projection config moved to the sidebar Views tab; the title bar must not
+    // contain any "View projection:" text regardless of graph state.
+    expect(screen.queryByText(/View projection:/)).toBeNull();
+  });
+
+  it("projection panel in sidebar reflects columns when a node is created", async () => {
+    render(<App />);
+
+    // No columns yet — projection panel shows placeholder
+    expect(screen.getByText("No columns selected")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+
+    // After adding a node the derived column "level_1" should appear in the
+    // sidebar projection panel, not in the title bar.
+    expect(screen.queryByText(/View projection:/)).toBeNull();
+    expect(screen.getAllByText("level_1").length).toBeGreaterThan(0);
+  });
 });

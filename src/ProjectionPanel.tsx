@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { RawData } from "./projection";
 import { PATH_SEP } from "./projection";
 import "./ProjectionPanel.css";
@@ -7,7 +7,8 @@ interface Props {
   rawData: RawData;
   projection: string[];
   onApply: (projection: string[]) => void;
-  onClose: () => void;
+  onClose?: () => void;
+  embedded?: boolean;
 }
 
 interface ColItem {
@@ -15,15 +16,17 @@ interface ColItem {
   active: boolean;
 }
 
-export default function ProjectionPanel({ rawData, projection, onApply, onClose }: Props) {
-  const [items, setItems] = useState<ColItem[]>(() => {
-    const activeSet = new Set(projection);
-    const active = projection.map((name) => ({ name, active: true }));
-    const inactive = rawData.allColumns
-      .filter((c) => !activeSet.has(c))
-      .map((name) => ({ name, active: false }));
-    return [...active, ...inactive];
-  });
+function buildItems(rawData: RawData, projection: string[]): ColItem[] {
+  const activeSet = new Set(projection);
+  const active = projection.map((name) => ({ name, active: true }));
+  const inactive = rawData.allColumns
+    .filter((c) => !activeSet.has(c))
+    .map((name) => ({ name, active: false }));
+  return [...active, ...inactive];
+}
+
+export default function ProjectionPanel({ rawData, projection, onApply, onClose, embedded = false }: Props) {
+  const [items, setItems] = useState<ColItem[]>(() => buildItems(rawData, projection));
 
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
@@ -46,6 +49,9 @@ export default function ProjectionPanel({ rawData, projection, onApply, onClose 
     const [moved] = next.splice(draggingIndex, 1);
     next.splice(i, 0, moved);
     setItems(next);
+    if (embedded) {
+      onApply(next.filter((item) => item.active).map((item) => item.name));
+    }
     setDraggingIndex(null);
     setDropIndex(null);
   };
@@ -56,27 +62,30 @@ export default function ProjectionPanel({ rawData, projection, onApply, onClose 
   };
 
   const toggle = (i: number) =>
-    setItems((prev) =>
-      prev.map((item, idx) =>
+    setItems((prev) => {
+      const next = prev.map((item, idx) =>
         idx === i ? { ...item, active: !item.active } : item,
-      ),
-    );
+      );
+      if (embedded) {
+        onApply(next.filter((item) => item.active).map((item) => item.name));
+      }
+      return next;
+    });
 
-  const activeProjection = items.filter((i) => i.active).map((i) => i.name);
+  const activeProjection = useMemo(
+    () => items.filter((i) => i.active).map((i) => i.name),
+    [items],
+  );
 
-  return (
-    <div
-      className="projection-overlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="projection-panel">
+  const panel = (
+    <div className={["projection-panel", embedded ? "projection-panel--embedded" : ""].filter(Boolean).join(" ")}>
         <div className="projection-panel__header">
-          <span>Configure Projection</span>
-          <button className="projection-panel__close" onClick={onClose}>
-            ×
-          </button>
+          <span>Projection</span>
+          {!embedded && onClose && (
+            <button className="projection-panel__close" onClick={onClose}>
+              ×
+            </button>
+          )}
         </div>
 
         <p className="projection-panel__desc">
@@ -121,22 +130,40 @@ export default function ProjectionPanel({ rawData, projection, onApply, onClose 
           )}
         </div>
 
-        <div className="projection-panel__footer">
-          <button className="projection-panel__cancel toolbar-btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="projection-panel__apply"
-            disabled={activeProjection.length === 0}
-            onClick={() => {
-              onApply(activeProjection);
-              onClose();
-            }}
-          >
-            Apply
-          </button>
-        </div>
-      </div>
+        {!embedded && (
+          <div className="projection-panel__footer">
+            {onClose && (
+              <button className="projection-panel__cancel toolbar-btn" onClick={onClose}>
+                Cancel
+              </button>
+            )}
+            <button
+              className="projection-panel__apply"
+              disabled={activeProjection.length === 0}
+              onClick={() => {
+                onApply(activeProjection);
+                onClose?.();
+              }}
+            >
+              Apply
+            </button>
+          </div>
+        )}
+    </div>
+  );
+
+  if (embedded) {
+    return panel;
+  }
+
+  return (
+    <div
+      className="projection-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      {panel}
     </div>
   );
 }

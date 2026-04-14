@@ -6,6 +6,8 @@ interface Props {
   selectedIds: Set<string>;
   collapsedIds: Set<string>;
   hoveredId: string | null;
+  title?: string;
+  embedded?: boolean;
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
   onToggleCollapse: (id: string) => void;
@@ -17,33 +19,34 @@ interface Props {
   onRename: (id: string, label: string) => void;
 }
 
-function SectionHeader({ label }: { label: string }) {
+function SectionHeader({ label, embedded = false }: { label: string; embedded?: boolean }) {
   return (
     <div style={{
-      padding: "12px 16px 8px",
-      fontSize: 11,
+      padding: embedded ? "14px 16px 10px" : "12px 16px 8px",
+      fontSize: embedded ? 14 : 11,
       fontWeight: 600,
-      textTransform: "uppercase",
-      letterSpacing: "0.06em",
-      color: "#9ca3af",
+      textTransform: embedded ? "none" : "uppercase",
+      letterSpacing: embedded ? "0" : "0.06em",
+      color: embedded ? "#111827" : "#9ca3af",
+      borderBottom: embedded ? "1px solid #f3f4f6" : "none",
     }}>
       {label}
     </div>
   );
 }
 
-export default function SidePanel({ selectedIds, collapsedIds, hoveredId, onHoverNode, onUnhoverNode, onToggleCollapse, nodes, onAddNode, onAddChild, onReparent, onSelectNode, onRename }: Props) {
+export default function SidePanel({ selectedIds, collapsedIds, hoveredId, title = "Tree", embedded = false, onHoverNode, onUnhoverNode, onToggleCollapse, nodes, onAddNode, onAddChild, onReparent, onSelectNode, onRename }: Props) {
   return (
     <div style={{
-      width: 220,
+      width: embedded ? "100%" : 220,
       flexShrink: 0,
-      borderRight: "1px solid #e5e7eb",
+      borderRight: embedded ? "none" : "1px solid #e5e7eb",
       background: "#fff",
       display: "flex",
       flexDirection: "column",
       overflow: "hidden",
     }}>
-      <SectionHeader label="Tree" />
+      <SectionHeader label={title} embedded={embedded} />
       <div style={{ flex: 1, overflowY: "auto" }}>
         <NodeTree nodes={nodes} selectedIds={selectedIds} collapsedIds={collapsedIds} hoveredId={hoveredId} onAddRoot={onAddNode} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onToggleCollapse={onToggleCollapse} onAddChild={onAddChild} onReparent={onReparent} onSelectNode={onSelectNode} onRename={onRename} />
       </div>

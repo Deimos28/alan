@@ -30,10 +30,9 @@ export default function App() {
   const cyRef = useRef<Core | null>(null);
   const [cy, setCy] = useState<Core | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [view, setView] = useState<"graph" | "table">("graph");
+  const [sidebarTab, setSidebarTab] = useState<"data" | "views">("views");
   const [rawData, setRawData] = useState<RawData | null>(null);
   const [projection, setProjection] = useState<string[]>([]);
-  const [projectionOpen, setProjectionOpen] = useState(false);
 
   const [graph, setGraph] = useState<Graph>(emptyGraph);
   const [appState, setAppState] = useState<AppState>(defaultAppState);
@@ -166,6 +165,14 @@ export default function App() {
     return new Set(topLevelSelected.map((node) => node.parent)).size === 1;
   })();
 
+  const effectiveRawData = rawData ?? graphToRawData(graph);
+  const effectiveProjection = projection.length > 0 ? projection : effectiveRawData.allColumns;
+  const projectionPanelKey = `${effectiveRawData.allColumns.join("\u0000")}::${effectiveProjection.join("\u0000")}`;
+
+  const handleOpenClick = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
   return (
     <>
     <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
@@ -181,37 +188,7 @@ export default function App() {
         <span style={{ fontSize: 13, fontWeight: 600, color: "#374151", letterSpacing: "0.01em" }}>
           ALAN is a Layered Architecture Navigator
         </span>
-        <button
-          onClick={() => setProjectionOpen(true)}
-          style={{
-            marginLeft: 14,
-            flex: 1,
-            textAlign: "left",
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            fontSize: 11,
-            color: "#6b7280",
-            padding: "2px 6px",
-            borderRadius: 4,
-          }}
-          title="Configure projection"
-        >
-          {projection.length > 0 ? projection.join(" › ") : "No projection"}
-        </button>
-        <div style={{ display: "flex", gap: 2, background: "#f3f4f6", borderRadius: 6, padding: 2, marginRight: 12 }}>
-          {(["graph", "table"] as const).map((v) => (
-            <button key={v} onClick={() => setView(v)} style={{
-              padding: "3px 12px", fontSize: 12, border: "none", borderRadius: 5, cursor: "pointer",
-              background: view === v ? "#fff" : "transparent",
-              color: view === v ? "#374151" : "#9ca3af",
-              fontWeight: view === v ? 600 : 400,
-              boxShadow: view === v ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
-            }}>
-              {v.charAt(0).toUpperCase() + v.slice(1)}
-            </button>
-          ))}
-        </div>
+        <div style={{ flex: 1 }} />
         <div style={{ display: "flex", gap: 6, paddingRight: 12 }}>
           <button
             onClick={() => {
@@ -224,64 +201,124 @@ export default function App() {
           >
             Save
           </button>
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="toolbar-btn"
-          >
-            Open…
-          </button>
         </div>
       </div>
     <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
-      {view === "table" && <TableView graph={graph} rawData={rawData ?? graphToRawData(graph)} />}
-      <div style={{ display: view === "graph" ? "contents" : "none" }}>
-      <SidePanel
-        selectedIds={appState.selected}
-        hoveredId={appState.hoveredId}
-        onHoverNode={(id) => setAppState((prev) => ({ ...prev, hoveredId: id }))}
-        onUnhoverNode={() => setAppState((prev) => ({ ...prev, hoveredId: null }))}
-        nodes={graph.nodes}
-        onAddNode={() => {
-          const cy = cyRef.current;
-          if (!cy) return;
-          const ext = cy.extent();
-          const modelX = (ext.x1 + ext.x2) / 2;
-          const modelY = (ext.y1 + ext.y2) / 2;
-          setGraph((prev) => {
-            const { graph: next } = addNode(prev, { x: modelX, y: modelY });
-            return next;
-          });
-        }}
-        onAddChild={(parentId) => {
-          setGraph((prev) => {
-            const parent = prev.nodes.find((n) => n.id === parentId);
-            const pos = parent
-              ? { x: parent.position.x + 40, y: parent.position.y + 60 }
-              : { x: 0, y: 0 };
-            const { graph: next } = addNode(prev, pos, parentId);
-            return next;
-          });
-        }}
-        collapsedIds={appState.collapsed}
-        onToggleCollapse={(id) => setAppState((prev) => {
-          const next = new Set(prev.collapsed);
-          if (next.has(id)) next.delete(id);
-          else next.add(id);
-          return { ...prev, collapsed: next };
-        })}
-        onReparent={(nodeId, newParentId) => {
-          setGraph((prev) => reparentNode(prev, nodeId, newParentId));
-        }}
-        onRename={(id, label) => {
-          setGraph((prev) => renameNode(prev, id, label));
-        }}
-        onSelectNode={(id, additive) => {
-          setAppState((prev) => ({
-            ...prev,
-            selected: additive ? new Set([...prev.selected, id]) : new Set([id]),
-          }));
-        }}
-      />
+      <div style={{
+        width: 320,
+        flexShrink: 0,
+        borderRight: "1px solid #e5e7eb",
+        background: "#fff",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+      }}>
+        <div style={{ padding: 12, borderBottom: "1px solid #f3f4f6" }}>
+          <div style={{ display: "flex", gap: 2, background: "#f3f4f6", borderRadius: 8, padding: 2 }}>
+            {(["data", "views"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setSidebarTab(tab)}
+                style={{
+                  flex: 1,
+                  padding: "6px 12px",
+                  fontSize: 12,
+                  border: "none",
+                  borderRadius: 6,
+                  cursor: "pointer",
+                  background: sidebarTab === tab ? "#fff" : "transparent",
+                  color: sidebarTab === tab ? "#374151" : "#6b7280",
+                  fontWeight: sidebarTab === tab ? 600 : 500,
+                  boxShadow: sidebarTab === tab ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
+                }}
+              >
+                {tab === "data" ? "Data" : "Views"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {sidebarTab === "data" ? (
+          <>
+            <div style={{ padding: 12, borderBottom: "1px solid #f3f4f6", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>
+                  Data source
+                </div>
+                <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2 }}>
+                  Import or re-import a `.buda.zip` file.
+                </div>
+              </div>
+              <button onClick={handleOpenClick} className="toolbar-btn">
+                {rawData ? "Re-import…" : "Import…"}
+              </button>
+            </div>
+            <TableView graph={graph} rawData={effectiveRawData} />
+          </>
+        ) : (
+          <>
+            <ProjectionPanel
+              key={projectionPanelKey}
+              rawData={effectiveRawData}
+              projection={effectiveProjection}
+              onApply={handleApplyProjection}
+              embedded
+            />
+            <div style={{ flex: 1, minHeight: 0 }}>
+              <SidePanel
+                title="Tree"
+                embedded
+                selectedIds={appState.selected}
+                hoveredId={appState.hoveredId}
+                onHoverNode={(id) => setAppState((prev) => ({ ...prev, hoveredId: id }))}
+                onUnhoverNode={() => setAppState((prev) => ({ ...prev, hoveredId: null }))}
+                nodes={graph.nodes}
+                onAddNode={() => {
+                  const cy = cyRef.current;
+                  if (!cy) return;
+                  const ext = cy.extent();
+                  const modelX = (ext.x1 + ext.x2) / 2;
+                  const modelY = (ext.y1 + ext.y2) / 2;
+                  setGraph((prev) => {
+                    const { graph: next } = addNode(prev, { x: modelX, y: modelY });
+                    return next;
+                  });
+                }}
+                onAddChild={(parentId) => {
+                  setGraph((prev) => {
+                    const parent = prev.nodes.find((n) => n.id === parentId);
+                    const pos = parent
+                      ? { x: parent.position.x + 40, y: parent.position.y + 60 }
+                      : { x: 0, y: 0 };
+                    const { graph: next } = addNode(prev, pos, parentId);
+                    return next;
+                  });
+                }}
+                collapsedIds={appState.collapsed}
+                onToggleCollapse={(id) => setAppState((prev) => {
+                  const next = new Set(prev.collapsed);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return { ...prev, collapsed: next };
+                })}
+                onReparent={(nodeId, newParentId) => {
+                  setGraph((prev) => reparentNode(prev, nodeId, newParentId));
+                }}
+                onRename={(id, label) => {
+                  setGraph((prev) => renameNode(prev, id, label));
+                }}
+                onSelectNode={(id, additive) => {
+                  setAppState((prev) => ({
+                    ...prev,
+                    selected: additive ? new Set([...prev.selected, id]) : new Set([id]),
+                  }));
+                }}
+              />
+            </div>
+          </>
+        )}
+      </div>
 
       <div style={{ flex: 1, position: "relative" }}>
         <input
@@ -326,7 +363,6 @@ export default function App() {
             : "⌘C copy · ⌘X cut · Delete to remove"}
         </div>
       </div>
-      </div>{/* end graph-only wrapper */}
     </div>
 
     {appState.selected.size === 2 && (() => {
@@ -357,19 +393,6 @@ export default function App() {
         >
           Connect nodes
         </button>
-      );
-    })()}
-
-    {projectionOpen && (() => {
-      const effectiveRawData = rawData ?? graphToRawData(graph);
-      const effectiveProjection = projection.length > 0 ? projection : effectiveRawData.allColumns;
-      return (
-        <ProjectionPanel
-          rawData={effectiveRawData}
-          projection={effectiveProjection}
-          onApply={handleApplyProjection}
-          onClose={() => setProjectionOpen(false)}
-        />
       );
     })()}
 
