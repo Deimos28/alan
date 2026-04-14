@@ -43,7 +43,7 @@ export default function SidePanel({ selectedIds, collapsedIds, hoveredId, onHove
       flexDirection: "column",
       overflow: "hidden",
     }}>
-      <SectionHeader label="Nodes" />
+      <SectionHeader label="Tree" />
       <div style={{ flex: 1, overflowY: "auto" }}>
         <NodeTree nodes={nodes} selectedIds={selectedIds} collapsedIds={collapsedIds} hoveredId={hoveredId} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onToggleCollapse={onToggleCollapse} onAddChild={onAddChild} onReparent={onReparent} onSelectNode={onSelectNode} onRename={onRename} />
         <div style={{ padding: "4px 8px 8px" }}>
