@@ -61,6 +61,50 @@
   background: #eff6ff;
 }
 
+.table-view__col--action {
+  width: 28px;
+  padding: 0 4px !important;
+}
+
+.table-view__delete-btn {
+  visibility: hidden;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  color: #9ca3af;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.table-view__table tbody tr:hover .table-view__delete-btn {
+  visibility: visible;
+}
+
+.table-view__delete-btn:hover {
+  color: #ef4444;
+}
+
+.table-view__add-row-btn {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: #6b7280;
+  background: none;
+  border: 1px dashed #d1d5db;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.table-view__add-row-btn:hover {
+  color: #374151;
+  border-color: #9ca3af;
+  background: #f9fafb;
+}
+
 .table-view__cell-input {
   width: 100%;
   font-size: 13px;

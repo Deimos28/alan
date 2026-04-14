@@ -7,6 +7,8 @@ interface Props {
   graph: Graph;
   rawData?: RawData | null;
   onEditCell?: (rowId: string, col: string, value: string) => void;
+  onAddRow?: () => void;
+  onDeleteRow?: (rowId: string) => void;
 }
 
 function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
@@ -23,9 +25,9 @@ function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
   return cache;
 }
 
-export default function TableView({ graph, rawData, onEditCell }: Props) {
+export default function TableView({ graph, rawData, onEditCell, onAddRow, onDeleteRow }: Props) {
   // Prefer raw CSV rows when available — they show the original data directly.
-  if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} />;
+  if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} onAddRow={onAddRow} onDeleteRow={onDeleteRow} />;
   return <DerivedTable graph={graph} />;
 }
 
@@ -36,9 +38,13 @@ export default function TableView({ graph, rawData, onEditCell }: Props) {
 function RawTable({
   rawData,
   onEditCell,
+  onAddRow,
+  onDeleteRow,
 }: {
   rawData: RawData;
   onEditCell?: (rowId: string, col: string, value: string) => void;
+  onAddRow?: () => void;
+  onDeleteRow?: (rowId: string) => void;
 }) {
   const cols = [...rawData.allColumns, rawData.connectedCol];
   const rows = rawData.rows;
@@ -55,7 +61,7 @@ function RawTable({
 
   const cancel = () => setEditCell(null);
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && !onAddRow) {
     return <div className="table-view table-view--empty">No data.</div>;
   }
 
@@ -63,7 +69,10 @@ function RawTable({
     <div className="table-view">
       <table className="table-view__table">
         <thead>
-          <tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr>
+          <tr>
+            {cols.map((c) => <th key={c}>{c}</th>)}
+            {onDeleteRow && <th className="table-view__col--action" />}
+          </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
@@ -102,10 +111,26 @@ function RawTable({
                   </td>
                 );
               })}
+              {onDeleteRow && (
+                <td className="table-view__col--action">
+                  <button
+                    className="table-view__delete-btn"
+                    aria-label={`Delete row ${row.__rowId}`}
+                    onClick={() => onDeleteRow(row.__rowId)}
+                  >
+                    ×
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
+      {onAddRow && (
+        <button className="table-view__add-row-btn" onClick={onAddRow}>
+          + Add row
+        </button>
+      )}
     </div>
   );
 }

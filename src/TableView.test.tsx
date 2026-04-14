@@ -85,6 +85,20 @@ describe("TableView — inline editing", () => {
     expect(onEditCell).toHaveBeenCalledWith(expect.any(String), "name", "Robert");
   });
 
+  it("only one cell is in edit mode at a time", () => {
+    const onEditCell = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onEditCell={onEditCell} />);
+
+    fireEvent.click(screen.getByText("Alice"));
+    expect(screen.getByDisplayValue("Alice")).toBeTruthy();
+
+    // Clicking a different cell commits the first and opens the second
+    fireEvent.blur(screen.getByDisplayValue("Alice"));
+    fireEvent.click(screen.getByText("Bob"));
+    expect(screen.queryByDisplayValue("Alice")).toBeNull();
+    expect(screen.getByDisplayValue("Bob")).toBeTruthy();
+  });
+
   it("cells are not editable when onEditCell is not provided", () => {
     render(<TableView graph={emptyGraph()} rawData={makeRawData()} />);
 
@@ -92,5 +106,44 @@ describe("TableView — inline editing", () => {
 
     // No input should appear — cell remains a plain text cell
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("TableView — add / delete rows", () => {
+  it("shows '+ Add row' button when onAddRow is provided", () => {
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onAddRow={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /Add row/ })).toBeTruthy();
+  });
+
+  it("does not show '+ Add row' button when onAddRow is not provided", () => {
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} />);
+    expect(screen.queryByRole("button", { name: /Add row/ })).toBeNull();
+  });
+
+  it("clicking '+ Add row' calls onAddRow", () => {
+    const onAddRow = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onAddRow={onAddRow} />);
+    fireEvent.click(screen.getByRole("button", { name: /Add row/ }));
+    expect(onAddRow).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a delete button for each row when onDeleteRow is provided", () => {
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onDeleteRow={vi.fn()} />);
+    const deleteBtns = screen.getAllByRole("button", { name: /Delete row/ });
+    expect(deleteBtns).toHaveLength(3); // one per row
+  });
+
+  it("does not show delete buttons when onDeleteRow is not provided", () => {
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} />);
+    expect(screen.queryByRole("button", { name: /Delete row/ })).toBeNull();
+  });
+
+  it("clicking a delete button calls onDeleteRow with that row's id", () => {
+    const onDeleteRow = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={makeRawData()} onDeleteRow={onDeleteRow} />);
+    const deleteBtns = screen.getAllByRole("button", { name: /Delete row/ });
+    fireEvent.click(deleteBtns[0]);
+    expect(onDeleteRow).toHaveBeenCalledTimes(1);
+    expect(onDeleteRow).toHaveBeenCalledWith(expect.stringContaining("row-"));
   });
 });

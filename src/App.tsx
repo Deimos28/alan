@@ -444,20 +444,17 @@ export default function App() {
   }, []);
 
   // -----------------------------------------------------------------------
-  // Table cell editing
+  // Table mutations (edit cell, add row, delete row)
+  //
+  // All three share the same "rebuild every view's graph from new rawData
+  // while translating collapsed state through stable keys" pattern, so the
+  // logic lives in applyRawDataUpdate and the three handlers just prepare
+  // the updated RawData and delegate.
   // -----------------------------------------------------------------------
 
-  const handleEditCell = useCallback((rowId: string, col: string, value: string) => {
-    const currentRawData = rawDataRef.current;
-    if (!currentRawData) return;
-
-    const newRows = currentRawData.rows.map((row: RawRow) =>
-      row[RAW_ROW_ID_COL] === rowId ? { ...row, [col]: value } : row,
-    );
-    const newRawData = { ...currentRawData, rows: newRows };
+  const applyRawDataUpdate = useCallback((newRawData: RawData) => {
     const activeVid = activeViewIdRef.current;
     const currentAppState = appStateRef.current;
-
     let newActiveCollapsed = currentAppState.collapsed;
 
     const newViews = viewsRef.current.map((view) => {
@@ -465,8 +462,6 @@ export default function App() {
       const isActive = view.id === activeVid;
       const oldCollapsed = isActive ? currentAppState.collapsed : view.savedCollapsed;
 
-      // Translate collapsed node IDs through stable keys so surviving nodes
-      // keep their collapsed state after the graph is rebuilt.
       const oldStableKeyMap = buildStableNodeKeyMap(view.graph.nodes);
       const collapsedKeys = new Set(
         [...oldCollapsed].map((id) => oldStableKeyMap.get(id)).filter(Boolean) as string[],
@@ -486,6 +481,35 @@ export default function App() {
     setViews(newViews);
     setAppState((s) => ({ ...s, collapsed: newActiveCollapsed }));
   }, []);
+
+  const handleEditCell = useCallback((rowId: string, col: string, value: string) => {
+    const currentRawData = rawDataRef.current;
+    if (!currentRawData) return;
+    const newRows = currentRawData.rows.map((row: RawRow) =>
+      row[RAW_ROW_ID_COL] === rowId ? { ...row, [col]: value } : row,
+    );
+    applyRawDataUpdate({ ...currentRawData, rows: newRows });
+  }, [applyRawDataUpdate]);
+
+  const handleAddRow = useCallback(() => {
+    const currentRawData = rawDataRef.current;
+    if (!currentRawData) return;
+    const newRowId = crypto.randomUUID();
+    const emptyRow = { [RAW_ROW_ID_COL]: newRowId } as RawRow;
+    for (const col of [...currentRawData.allColumns, currentRawData.connectedCol]) {
+      emptyRow[col] = "";
+    }
+    // Empty row produces no nodes — skip the full graph rebuild and just
+    // append to rawData so the row is visible for immediate editing.
+    setRawData({ ...currentRawData, rows: [...currentRawData.rows, emptyRow] });
+  }, []);
+
+  const handleDeleteRow = useCallback((rowId: string) => {
+    const currentRawData = rawDataRef.current;
+    if (!currentRawData) return;
+    const newRows = currentRawData.rows.filter((row: RawRow) => row[RAW_ROW_ID_COL] !== rowId);
+    applyRawDataUpdate({ ...currentRawData, rows: newRows });
+  }, [applyRawDataUpdate]);
 
   // -----------------------------------------------------------------------
   // CSV import
@@ -681,6 +705,8 @@ export default function App() {
                 graph={graph}
                 rawData={effectiveRawData}
                 onEditCell={rawData !== null ? handleEditCell : undefined}
+                onAddRow={rawData !== null ? handleAddRow : undefined}
+                onDeleteRow={rawData !== null ? handleDeleteRow : undefined}
               />
             </>
           ) : (
