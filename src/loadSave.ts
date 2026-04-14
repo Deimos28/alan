@@ -11,6 +11,7 @@
 
 import JSZip from "jszip";
 import Papa from "papaparse";
+import { z } from "zod";
 import type { Graph, AppState } from "./graph";
 import {
   RAW_ROW_ID_COL,
@@ -34,6 +35,36 @@ interface BudaJson {
   layout: Record<string, { x: number; y: number }>;
   collapsed: string[];
   viewport: { x: number; y: number; zoom: number };
+}
+
+const budaJsonSchema = z.object({
+  version: z.number().int().nonnegative(),
+  projection: z.object({
+    hierarchy: z.array(z.string()),
+    edge_rule: z.object({
+      type: z.literal("column"),
+      col: z.string().min(1),
+      separator: z.string(),
+    }),
+  }),
+  layout: z.record(z.string(), z.object({
+    x: z.number(),
+    y: z.number(),
+  })),
+  collapsed: z.array(z.string()),
+  viewport: z.object({
+    x: z.number(),
+    y: z.number(),
+    zoom: z.number(),
+  }),
+});
+
+function formatSchemaError(error: z.ZodError): string {
+  const firstIssue = error.issues[0];
+  if (!firstIssue) return "Invalid BuDa file: buda.json has an invalid structure.";
+
+  const path = firstIssue.path.length > 0 ? firstIssue.path.join(".") : "root";
+  return `Invalid BuDa file: buda.json field "${path}" ${firstIssue.message}.`;
 }
 
 export async function saveGraph(
@@ -106,8 +137,19 @@ export async function loadGraph(file: File): Promise<LoadResult> {
     jsonFile.async("string"),
   ]);
 
-  const parsedJson: unknown = JSON.parse(jsonText);
-  const budaJson = parsedJson as BudaJson;
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(jsonText);
+  } catch {
+    throw new Error("Invalid BuDa file: buda.json is not valid JSON.");
+  }
+
+  const schemaResult = budaJsonSchema.safeParse(parsedJson);
+  if (!schemaResult.success) {
+    throw new Error(formatSchemaError(schemaResult.error));
+  }
+
+  const budaJson: BudaJson = schemaResult.data;
   const { data: parsedRows } = Papa.parse<Record<string, string>>(csvText, {
     header: true,
     skipEmptyLines: true,

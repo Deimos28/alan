@@ -79,6 +79,34 @@ describe("loadGraph", () => {
     await expect(loadGraph(file)).rejects.toThrow("Invalid BuDa file: missing data.csv or buda.json");
   });
 
+  it("rejects files with invalid buda.json syntax", async () => {
+    const zip = new JSZip();
+    zip.file("data.csv", "__rowId,level_1,connected\nrow-1,A,");
+    zip.file("buda.json", "{ not valid json");
+    const blob = await zip.generateAsync({ type: "blob" });
+    const file = new File([blob], "broken-json.zip", { type: "application/zip" });
+
+    await expect(loadGraph(file)).rejects.toThrow("Invalid BuDa file: buda.json is not valid JSON.");
+  });
+
+  it("rejects files with invalid buda.json schema", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 1,
+        projection: {
+          hierarchy: ["level_1"],
+          edge_rule: { type: "column", col: 42, separator: ";" },
+        },
+        layout: {},
+        collapsed: [],
+        viewport: { x: 0, y: 0, zoom: 1 },
+      },
+    );
+
+    await expect(loadGraph(file)).rejects.toThrow(/Invalid BuDa file: buda\.json field "projection\.edge_rule\.col"/);
+  });
+
   it("keeps duplicate leaf rows distinct and restores row-keyed layout/collapsed state", async () => {
     const file = await makeZipFile(
       [
