@@ -51,7 +51,9 @@ export function defaultAppState(): AppState {
 // ---------------------------------------------------------------------------
 
 /** No-op kept for test compatibility — nextId now lives in Graph state. */
-export function _resetIdCounter(_value = 1): void {}
+export function _resetIdCounter(nextId = 1): void {
+  void nextId;
+}
 
 export function addEdge(
   graph: Graph,

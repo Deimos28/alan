@@ -6,15 +6,10 @@ import {
   defaultAppState,
   addNode,
   addEdge,
-  deleteElements,
-  moveNode,
   reparentNode,
   renameNode,
-  copyElements,
-  pasteElements,
   type Graph,
   type AppState,
-  type Clipboard,
 } from "./graph";
 import SidePanel from "./SidePanel";
 import "./App.css";
@@ -24,13 +19,15 @@ import TableView from "./TableView";
 import ProjectionPanel from "./ProjectionPanel";
 import { buildGraphFromProjection, buildPathMapFromNodes, graphToRawData, PATH_SEP } from "./projection";
 import type { RawData } from "./projection";
+import { useSelection } from "./useSelection";
+import { useDragDrop } from "./useDragDrop";
+import { useKeyboard } from "./useKeyboard";
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cyRef = useRef<Core | null>(null);
-  const mousePosRef = useRef({ x: 0, y: 0 });
-  const connectAnchorRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [cy, setCy] = useState<Core | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [view, setView] = useState<"graph" | "table">("graph");
   const [rawData, setRawData] = useState<RawData | null>(null);
@@ -46,302 +43,40 @@ export default function App() {
   // which causes double-firing under React StrictMode.
   const graphRef = useRef<Graph>(graph);
   const appStateRef = useRef<AppState>(appState);
-  const clipboardRef = useRef<Clipboard | null>(null);
-  // Saved on drag start so dragfree can still process the full selection
-  // even after we clear it to hide the connect button immediately.
-  const dragSelectionRef = useRef<Set<string>>(new Set());
 
   useEffect(() => { graphRef.current = graph; }, [graph]);
   useEffect(() => { appStateRef.current = appState; }, [appState]);
 
-  // Initialise Cytoscape once and wire selection events.
+  useSelection({ cy, setGraph, setAppState });
+  useDragDrop({
+    cy,
+    graphRef,
+    appStateRef,
+    setGraph,
+    setAppState,
+    setIsDragging,
+  });
+  useKeyboard({
+    cyRef,
+    graphRef,
+    appStateRef,
+    fileInputRef,
+    setGraph,
+    setAppState,
+  });
+
+  // Initialise Cytoscape once.
   useEffect(() => {
     if (!containerRef.current) return;
-    const cy = initCytoscape(containerRef.current);
-    cyRef.current = cy;
-
-    let dropTargetId: string | null = null;
-    let blinkInterval: ReturnType<typeof setInterval> | null = null;
-    let clearDropTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const cancelClearTimer = () => {
-      if (clearDropTimer !== null) { clearTimeout(clearDropTimer); clearDropTimer = null; }
-    };
-
-    const clearDropTarget = () => {
-      cancelClearTimer();
-      if (blinkInterval !== null) { clearInterval(blinkInterval); blinkInterval = null; }
-      if (dropTargetId) {
-        cy.getElementById(dropTargetId).removeClass("cy-drop-target");
-        dropTargetId = null;
-      }
-    };
-
-    cy.on("grabify", "node", () => setIsDragging(true));
-
-    let dragStarted = false;
-
-    cy.on("drag", "node", (e) => {
-      setIsDragging(true); // grabify is unreliable for multi-selections; drag is not
-      if (!dragStarted) {
-        dragStarted = true;
-        // Snapshot the selection before clearing it. Clearing drives appState.selected
-        // to empty synchronously, which hides the connect button immediately without
-        // relying on the async isDragging state update.
-        dragSelectionRef.current = new Set(appStateRef.current.selected);
-        setAppState((prev) => ({ ...prev, selected: new Set() }));
-      }
-      const draggingNodeId: string = e.target.id();
-
-      // Seed excluded with all currently selected nodes plus the dragged node so
-      // that dropping a multi-selection onto one of its own members is a no-op.
-      const selected = appStateRef.current.selected;
-      const excluded = new Set([...selected, draggingNodeId]);
-
-      // Expand to descendants of any excluded node.
-      let changed = true;
-      while (changed) {
-        changed = false;
-        graphRef.current.nodes.forEach((n) => {
-          if (n.parent !== null && excluded.has(n.parent) && !excluded.has(n.id)) {
-            excluded.add(n.id);
-            changed = true;
-          }
-        });
-      }
-
-      // Exclude all ancestors of every node in the selection — their bounding boxes
-      // always contain the selected nodes, so they would otherwise always win.
-      for (const nodeId of [...selected, draggingNodeId]) {
-        const node = graphRef.current.nodes.find((n) => n.id === nodeId);
-        let ancestorId: string | null = node?.parent ?? null;
-        while (ancestorId !== null) {
-          const id = ancestorId;
-          excluded.add(id);
-          ancestorId = graphRef.current.nodes.find((n) => n.id === id)?.parent ?? null;
-        }
-      }
-
-      // Among all nodes whose bounding box intersects the dragged node's bounding
-      // box, pick the smallest (innermost) so children take priority over parents.
-      // Intersection gives a larger hot-zone than a centre-point check, which is
-      // essential when the target (e.g. a nested child) is smaller than the dragged node.
-      const dragBb = e.target.boundingBox();
-      let targetId: string | null = null;
-      let smallestArea = Infinity;
-      cy.nodes().forEach((n) => {
-        if (excluded.has(n.id())) return;
-        const bb = n.boundingBox();
-        const overlaps =
-          dragBb.x1 < bb.x2 && dragBb.x2 > bb.x1 &&
-          dragBb.y1 < bb.y2 && dragBb.y2 > bb.y1;
-        if (overlaps) {
-          const area = (bb.x2 - bb.x1) * (bb.y2 - bb.y1);
-          if (area < smallestArea) { smallestArea = area; targetId = n.id(); }
-        }
-      });
-      const target = targetId !== null ? cy.getElementById(targetId) : cy.collection();
-
-      const newTargetId = target.length ? target.id() : null;
-
-      if (newTargetId) {
-        cancelClearTimer();
-        if (newTargetId === dropTargetId) return;
-        clearDropTarget();
-        dropTargetId = newTargetId;
-        let blinkOn = true;
-        cy.getElementById(newTargetId).addClass("cy-drop-target");
-        blinkInterval = setInterval(() => {
-          if (!dropTargetId) return;
-          blinkOn = !blinkOn;
-          const node = cy.getElementById(dropTargetId);
-          blinkOn ? node.addClass("cy-drop-target") : node.removeClass("cy-drop-target");
-        }, 120);
-      } else {
-        // Delay clearing so dragfree (which fires just after) can still read the target.
-        if (dropTargetId && clearDropTimer === null) {
-          clearDropTimer = setTimeout(() => {
-            clearDropTarget();
-            clearDropTimer = null;
-          }, 200);
-        }
-      }
-    });
-
-    cy.on("dragfree", "node", (e) => {
-      setIsDragging(false);
-      dragStarted = false;
-      const id: string = e.target.id();
-      const target = dropTargetId;
-      clearDropTarget();
-
-      // Use the snapshot taken at drag start — appState.selected was cleared
-      // at that point to hide the connect button immediately.
-      const selected = dragSelectionRef.current;
-      const nodesToProcess = selected.has(id) ? [...selected] : [id];
-      const cy = cyRef.current;
-
-      setGraph((prev) => {
-        let g = prev;
-        for (const nodeId of nodesToProcess) {
-          const pos = cy?.getElementById(nodeId).position() ?? prev.nodes.find(n => n.id === nodeId)!.position;
-          g = moveNode(g, nodeId, pos);
-          if (target && target !== nodeId) {
-            g = reparentNode(g, nodeId, target);
-          }
-        }
-        return g;
-      });
-      // Keep selection clear after drag — Cytoscape would re-select dragged
-      // nodes on dragfree, but the renderer owns selection and will not restore it.
-      setAppState((prev) => ({ ...prev, selected: new Set() }));
-    });
-
-    // Tap on a node: Cmd/Ctrl → add child; Shift → additive select; plain → set selection.
-    cy.on("tap", "node", (e) => {
-      const me = e.originalEvent as MouseEvent;
-      if (me.metaKey || me.ctrlKey) {
-        const parentId: string = e.target.id();
-        const { x, y } = e.target.position();
-        setGraph((prev) => {
-          const { graph: next } = addNode(prev, { x: x + 40, y: y + 60 }, parentId);
-          return next;
-        });
-        return;
-      }
-      const id: string = e.target.id();
-      if (me.shiftKey) {
-        setAppState((prev) => ({ ...prev, selected: new Set([...prev.selected, id]) }));
-      } else {
-        setAppState((prev) => ({ ...prev, selected: new Set([id]) }));
-      }
-    });
-
-    // Tap on the background: Cmd/Ctrl → add root node; plain → clear selection.
-    cy.on("tap", (e) => {
-      if (e.target !== cy) return;
-      const me = e.originalEvent as MouseEvent;
-      if (me.metaKey || me.ctrlKey) {
-        const pos = e.position;
-        setGraph((prev) => {
-          const { graph: next } = addNode(prev, { x: pos.x, y: pos.y });
-          return next;
-        });
-        return;
-      }
-      setAppState((prev) => ({ ...prev, selected: new Set() }));
-    });
-
-    cy.on("dbltap", "node", (e) => {
-      const id: string = e.target.id();
-      setAppState((prev) => {
-        const next = new Set(prev.collapsed);
-        next.has(id) ? next.delete(id) : next.add(id);
-        return { ...prev, collapsed: next };
-      });
-    });
-
-    cy.on("mouseover", "node", (e) => {
-      const id: string = e.target.id();
-      setAppState((prev) => ({ ...prev, hoveredId: id }));
-    });
-
-    cy.on("mouseout", "node", () => {
-      setAppState((prev) => ({ ...prev, hoveredId: null }));
-    });
-
-    // Shift+drag → box selection.
-    const enableBoxSelect = (e: KeyboardEvent) => {
-      if (e.key === "Shift") {
-        cy.boxSelectionEnabled(true);
-        cy.userPanningEnabled(false);
-      }
-    };
-    const disableBoxSelect = (e: KeyboardEvent) => {
-      if (e.key === "Shift") {
-        cy.boxSelectionEnabled(false);
-        cy.userPanningEnabled(true);
-        // Batch-read the full selection in one call rather than one setAppState
-        // per element from individual select events.
-        const ids = new Set(cy.$(':selected').map((el) => el.id()));
-        if (ids.size > 0) setAppState((prev) => ({ ...prev, selected: ids }));
-      }
-    };
-    window.addEventListener("keydown", enableBoxSelect);
-    window.addEventListener("keyup", disableBoxSelect);
+    const nextCy = initCytoscape(containerRef.current);
+    cyRef.current = nextCy;
+    setCy(nextCy);
 
     return () => {
-      cancelClearTimer();
-      clearDropTarget();
-      window.removeEventListener("keydown", enableBoxSelect);
-      window.removeEventListener("keyup", disableBoxSelect);
-      cy.destroy();
+      nextCy.destroy();
       cyRef.current = null;
     };
   }, []);
-
-  // Keyboard shortcuts: Delete, Cmd+C, Cmd+X, Cmd+V.
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-
-      if ((e.key === "Delete" || e.key === "Backspace") && !mod) {
-        const { selected } = appStateRef.current;
-        if (selected.size === 0) return;
-        setGraph((prev) => deleteElements(prev, selected));
-        setAppState((prev) => ({ ...prev, selected: new Set() }));
-        return;
-      }
-
-      if (mod && e.key === "c") {
-        clipboardRef.current = copyElements(graphRef.current, appStateRef.current.selected);
-        return;
-      }
-
-      if (mod && e.key === "x") {
-        const { selected } = appStateRef.current;
-        if (selected.size === 0) return;
-        clipboardRef.current = copyElements(graphRef.current, selected);
-        setGraph((prev) => deleteElements(prev, selected));
-        setAppState((prev) => ({ ...prev, selected: new Set() }));
-        return;
-      }
-
-      if (mod && e.key === "v") {
-        const cb = clipboardRef.current;
-        if (cb) setGraph((prev) => pasteElements(prev, cb));
-        return;
-      }
-
-      if (mod && e.key === "o") {
-        e.preventDefault();
-        fileInputRef.current?.click();
-        return;
-      }
-
-      if (mod && e.key === "s") {
-        e.preventDefault();
-        const cy = cyRef.current;
-        if (!cy) return;
-        const pan = cy.pan();
-        saveGraph(graphRef.current, appStateRef.current, {
-          x: pan.x,
-          y: pan.y,
-          zoom: cy.zoom(),
-        });
-        return;
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  // Capture mouse position when selection becomes exactly 2, for the connect button anchor.
-  useEffect(() => {
-    if (appState.selected.size === 2) {
-      connectAnchorRef.current = { ...mousePosRef.current };
-    }
-  }, [appState.selected]);
 
   // Render whenever graph or appState changes.
   useEffect(() => {
@@ -510,7 +245,8 @@ export default function App() {
         collapsedIds={appState.collapsed}
         onToggleCollapse={(id) => setAppState((prev) => {
           const next = new Set(prev.collapsed);
-          next.has(id) ? next.delete(id) : next.add(id);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
           return { ...prev, collapsed: next };
         })}
         onReparent={(nodeId, newParentId) => {
@@ -539,7 +275,6 @@ export default function App() {
           ref={containerRef}
           style={{ width: "100%", height: "100%" }}
           onContextMenu={handleContextMenu}
-          onMouseMove={(e) => { mousePosRef.current = { x: e.clientX, y: e.clientY }; }}
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleCanvasDrop}
         />
@@ -583,8 +318,9 @@ export default function App() {
           }}
           style={{
             position: "fixed",
-            left: connectAnchorRef.current.x + 14,
-            top: connectAnchorRef.current.y + 14,
+            left: "50%",
+            bottom: 60,
+            transform: "translateX(-50%)",
             zIndex: 1000,
             padding: "6px 14px",
             fontSize: 13,

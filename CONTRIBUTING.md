@@ -111,6 +111,7 @@ src/
 
 New files should fit this structure. If a file grows past ~300 lines, it is
 probably doing too much — split it.
+When adding a file, be sure to amend this section.
 
 ---
 
@@ -137,3 +138,11 @@ npm run lint
 
 The lint gate must pass. Unused expressions and ref-reads-during-render are
 treated as real bugs, not style noise.
+
+## 7. Update app
+
+After checking your changes, run:
+
+```sh
+npm run build
+```
