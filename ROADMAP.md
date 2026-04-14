@@ -82,8 +82,12 @@ Split the current single-panel UI into two tabs: **Data** and **Views**.
 
 The Data tab shows:
 - The imported table (the current table view, moved here)
-- The projection configuration (the current projection panel, moved here)
 - Import / re-import controls
+
+The Views tab shows
+- The projection configuration (the current projection panel, moved here)
+- The tree
+- Ultimately (once implemented), the node rendering rules.
 
 ### 2.2 — Multiple views
 

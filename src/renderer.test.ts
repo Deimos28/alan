@@ -44,6 +44,24 @@ describe("renderGraph — nodes", () => {
     const child = cy.getElementById(childId);
     expect(child.data("parent")).toBe(parentId);
   });
+
+  it("renders a newly created parent before reparented children", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 100, y: 0 }, null, "B");
+    renderGraph(cy, g2, defaultAppState());
+
+    const { graph: g3, nodeId: groupId } = addNode(g2, { x: 50, y: 0 }, null, "Group");
+    const grouped: Graph = {
+      ...g3,
+      nodes: g3.nodes.map((node) =>
+        node.id === a || node.id === b ? { ...node, parent: groupId } : node,
+      ),
+    };
+
+    renderGraph(cy, grouped, defaultAppState());
+    expect(cy.getElementById(a).data("parent")).toBe(groupId);
+    expect(cy.getElementById(b).data("parent")).toBe(groupId);
+  });
 });
 
 // ---------------------------------------------------------------------------

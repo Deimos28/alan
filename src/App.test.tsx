@@ -151,3 +151,38 @@ describe("App — delete a link", () => {
     expect(screen.queryByText(/Delete to remove/)).toBeNull();
   });
 });
+
+describe("App — group into parent", () => {
+  it("creates a parent from the selected nodes via the context menu", async () => {
+    const { getByTestId } = render(<App />);
+    await act(async () => {
+      mockCy.trigger("tap", { target: mockCy, originalEvent: { ctrlKey: true }, position: { x: 100, y: 100 } });
+      mockCy.trigger("tap", { target: mockCy, originalEvent: { ctrlKey: true }, position: { x: 200, y: 100 } });
+      mockCy.trigger("tap", nodeTap("n1"));
+      mockCy.trigger("tap", nodeTap("n2", { shiftKey: true }));
+    });
+
+    expect(screen.getByText("Connect nodes")).toBeTruthy();
+
+    fireEvent.contextMenu(getByTestId("graph-canvas"), { clientX: 40, clientY: 50 });
+    const menuItem = await screen.findByText("Group into parent");
+    fireEvent.mouseDown(menuItem);
+
+    expect(screen.queryByText("Connect nodes")).toBeNull();
+    expect(screen.getByText(/Click on node in list to rename/)).toBeTruthy();
+  });
+
+  it("does not offer grouping when selected nodes have different parents", async () => {
+    const { getByTestId } = render(<App />);
+    await act(async () => {
+      mockCy.trigger("tap", { target: mockCy, originalEvent: { ctrlKey: true }, position: { x: 100, y: 100 } });
+      mockCy.trigger("tap", { target: mockCy, originalEvent: { ctrlKey: true }, position: { x: 200, y: 100 } });
+      mockCy.trigger("tap", nodeTap("n1", { ctrlKey: true }));
+      mockCy.trigger("tap", nodeTap("n2"));
+      mockCy.trigger("tap", nodeTap("n3", { shiftKey: true }));
+    });
+
+    fireEvent.contextMenu(getByTestId("graph-canvas"), { clientX: 40, clientY: 50 });
+    expect(screen.queryByText("Group into parent")).toBeNull();
+  });
+});

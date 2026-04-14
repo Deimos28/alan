@@ -176,6 +176,46 @@ export function moveNode(
   };
 }
 
+/**
+ * Create a new parent node and reparent the selected top-level nodes under it.
+ * Grouping is only valid when every selected top-level node already shares the
+ * same parent. Descendants of another selected node are ignored because they
+ * move with their selected ancestor.
+ */
+export function createParentNode(
+  graph: Graph,
+  selectedIds: Set<string>,
+): { graph: Graph; parentId: string | null } {
+  const selectedNodes = graph.nodes.filter((node) => selectedIds.has(node.id));
+  if (selectedNodes.length === 0) return { graph, parentId: null };
+
+  const selectedNodeIds = new Set(selectedNodes.map((node) => node.id));
+  const topLevelSelected = selectedNodes.filter((node) => {
+    let ancestorId = node.parent;
+    while (ancestorId !== null) {
+      if (selectedNodeIds.has(ancestorId)) return false;
+      ancestorId = graph.nodes.find((candidate) => candidate.id === ancestorId)?.parent ?? null;
+    }
+    return true;
+  });
+  if (topLevelSelected.length === 0) return { graph, parentId: null };
+
+  const distinctParents = new Set(topLevelSelected.map((node) => node.parent));
+  if (distinctParents.size !== 1) return { graph, parentId: null };
+  const parent = topLevelSelected[0]?.parent ?? null;
+  const avgX = topLevelSelected.reduce((sum, node) => sum + node.position.x, 0) / topLevelSelected.length;
+  const avgY = topLevelSelected.reduce((sum, node) => sum + node.position.y, 0) / topLevelSelected.length;
+
+  const added = addNode(graph, { x: avgX, y: avgY }, parent);
+  const parentId = added.nodeId;
+  const groupedGraph = topLevelSelected.reduce(
+    (currentGraph, node) => reparentNode(currentGraph, node.id, parentId),
+    added.graph,
+  );
+
+  return { graph: groupedGraph, parentId };
+}
+
 // ---------------------------------------------------------------------------
 // Clipboard — ephemeral, never persisted.
 // ---------------------------------------------------------------------------

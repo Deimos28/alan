@@ -5,6 +5,7 @@ import {
   addNode,
   addEdge,
   deleteElements,
+  createParentNode,
   moveNode,
   reparentNode,
   renameNode,
@@ -252,6 +253,62 @@ describe("moveNode", () => {
     const { graph: g1, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 });
     moveNode(g1, nodeId, { x: 99, y: 99 });
     expect(g1.nodes[0].position).toEqual({ x: 0, y: 0 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// createParentNode
+// ---------------------------------------------------------------------------
+
+describe("createParentNode", () => {
+  it("creates a new parent for the selected nodes", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 10, y: 20 }, null, "B");
+
+    const { graph: g3, parentId } = createParentNode(g2, new Set([a, b]));
+    expect(parentId).not.toBeNull();
+
+    const parent = g3.nodes.find((node) => node.id === parentId)!;
+    expect(parent.parent).toBeNull();
+    expect(g3.nodes.find((node) => node.id === a)?.parent).toBe(parentId);
+    expect(g3.nodes.find((node) => node.id === b)?.parent).toBe(parentId);
+  });
+
+  it("refuses to group nodes with different parents", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const { graph: g2, nodeId: root } = addNode(g1, { x: 50, y: 0 }, null, "Root");
+    const { graph: g3, nodeId: child } = addNode(g2, { x: 60, y: 10 }, root, "Child");
+
+    const result = createParentNode(g3, new Set([a, child]));
+    expect(result.parentId).toBeNull();
+    expect(result.graph).toBe(g3);
+  });
+
+  it("preserves a shared existing parent when grouping siblings", () => {
+    const { graph: g1, nodeId: root } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Root");
+    const { graph: g2, nodeId: a } = addNode(g1, { x: 0, y: 0 }, root, "A");
+    const { graph: g3, nodeId: b } = addNode(g2, { x: 10, y: 0 }, root, "B");
+
+    const { graph: g4, parentId } = createParentNode(g3, new Set([a, b]));
+    expect(g4.nodes.find((node) => node.id === parentId)?.parent).toBe(root);
+  });
+
+  it("ignores descendants of another selected node", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 10, y: 10 }, a, "Child");
+    const { graph: g3, nodeId: b } = addNode(g2, { x: 20, y: 20 }, null, "B");
+
+    const { graph: g4, parentId } = createParentNode(g3, new Set([a, child, b]));
+    expect(g4.nodes.find((node) => node.id === a)?.parent).toBe(parentId);
+    expect(g4.nodes.find((node) => node.id === child)?.parent).toBe(a);
+    expect(g4.nodes.find((node) => node.id === b)?.parent).toBe(parentId);
+  });
+
+  it("returns null when no selected ids match nodes", () => {
+    const { graph: g1 } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const result = createParentNode(g1, new Set(["ghost"]));
+    expect(result.parentId).toBeNull();
+    expect(result.graph).toBe(g1);
   });
 });
 

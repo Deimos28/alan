@@ -6,6 +6,7 @@ import {
   defaultAppState,
   addNode,
   addEdge,
+  createParentNode,
   reparentNode,
   renameNode,
   type Graph,
@@ -147,6 +148,24 @@ export default function App() {
     });
   }, []);
 
+  const selectedNodeIds = graph.nodes
+    .filter((node) => appState.selected.has(node.id))
+    .map((node) => node.id);
+  const canGroupSelectedNodes = (() => {
+    if (selectedNodeIds.length === 0) return false;
+    const selectedNodeIdSet = new Set(selectedNodeIds);
+    const selectedNodes = graph.nodes.filter((node) => selectedNodeIdSet.has(node.id));
+    const topLevelSelected = selectedNodes.filter((node) => {
+      let ancestorId = node.parent;
+      while (ancestorId !== null) {
+        if (selectedNodeIdSet.has(ancestorId)) return false;
+        ancestorId = graph.nodes.find((candidate) => candidate.id === ancestorId)?.parent ?? null;
+      }
+      return true;
+    });
+    return new Set(topLevelSelected.map((node) => node.parent)).size === 1;
+  })();
+
   return (
     <>
     <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
@@ -274,6 +293,7 @@ export default function App() {
         />
         <div
           ref={containerRef}
+          data-testid="graph-canvas"
           style={{ width: "100%", height: "100%" }}
           onContextMenu={handleContextMenu}
           onDragOver={(e) => e.preventDefault()}
@@ -366,6 +386,16 @@ export default function App() {
               return next;
             }),
           },
+          ...(canGroupSelectedNodes ? [{
+            label: "Group into parent",
+            action: () => {
+              const { graph: next, parentId } = createParentNode(graphRef.current, appStateRef.current.selected);
+              setGraph(next);
+              if (parentId !== null) {
+                setAppState((currentState) => ({ ...currentState, selected: new Set([parentId]) }));
+              }
+            },
+          }] : []),
         ]}
       />
     )}

@@ -125,10 +125,24 @@ export function initCytoscape(container: HTMLElement): Core {
 // ---------------------------------------------------------------------------
 
 export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
+  const nodeMap = new Map(graph.nodes.map((node) => [node.id, node]));
+  const depthCache = new Map<string, number>();
+  const getDepth = (id: string): number => {
+    if (depthCache.has(id)) return depthCache.get(id)!;
+    const node = nodeMap.get(id);
+    if (!node || node.parent === null) {
+      depthCache.set(id, 0);
+      return 0;
+    }
+    const depth = getDepth(node.parent) + 1;
+    depthCache.set(id, depth);
+    return depth;
+  };
+  const nodesByDepth = [...graph.nodes].sort((a, b) => getDepth(a.id) - getDepth(b.id));
   const currentNodeIds = new Set(
     cy.nodes().map((n) => n.id())
   );
-const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
+  const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
   const targetEdgeIds = new Set(graph.edges.map((e) => e.id));
 
   // Remove nodes that are no longer in the graph.
@@ -147,7 +161,7 @@ const targetNodeIds = new Set(graph.nodes.map((n) => n.id));
   });
 
   // Add or update nodes.
-  for (const node of graph.nodes) {
+  for (const node of nodesByDepth) {
     if (currentNodeIds.has(node.id)) {
       const cyNode = cy.getElementById(node.id);
       const cyParent = (cyNode.data("parent") as string | undefined) ?? null;
