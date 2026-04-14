@@ -7,6 +7,7 @@ export interface BudaNode {
   id: string;
   label: string;
   parent: string | null; // null = root node
+  sourceRowId: string | null; // stable raw-data row identity for leaf-derived nodes
   color: string;
   position: { x: number; y: number };
   annotation: boolean; // true = user-created, not derived from source data
@@ -244,6 +245,7 @@ export function addNode(
     id,
     label: label ?? `Node ${id}`,
     parent,
+    sourceRowId: null,
     color: "#9ca3af", // grey-400 — default
     position,
     annotation: true,

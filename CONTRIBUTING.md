@@ -103,6 +103,7 @@ src/
   visibility.ts     # computeHiddenIds, computeLiftedEdges, computeVisibility
   renderer.ts       # renderGraph — the only file that touches Cytoscape
   loadSave.ts       # zip-based persistence (save/load)
+  loadSave.test.ts  # save/load regression tests
   App.tsx           # Top-level React component, event wiring
   test-utils/
     mockCy.ts       # Cytoscape mock for App integration tests
@@ -121,10 +122,9 @@ When adding a file, be sure to amend this section.
 - **`cy.elements().unselect()` to drive app state** — use `setAppState` instead.
 - **Module-level mutable state** — caused React StrictMode double-increment bugs
   in `nextId`. Keep mutable state inside `Graph` or React state/refs.
-- **String label-paths as stable identity** — node identity under projection uses
-  joined label paths (`" › "`), which breaks if sibling labels are duplicated or
-  renamed. This is a known limitation tracked in the roadmap. Do not build new
-  features that deepen this assumption.
+- **Treating labels as stable identity** — row-backed nodes now use stable raw row
+  ids for persistence. Do not introduce new features that key saved state or
+  projection reconciliation off display labels alone.
 - **Untested error paths** — `loadGraph` can receive malformed files. All external
   input should fail loudly with a user-visible message, not a `console.error`.
 

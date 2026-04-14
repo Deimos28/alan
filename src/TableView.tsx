@@ -46,8 +46,8 @@ function RawTable({ rawData }: { rawData: RawData }) {
           <tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
-            <tr key={i}>
+          {rows.map((row) => (
+            <tr key={row.__rowId}>
               {cols.map((c) => (
                 <td key={c} className={row[c] ? "" : "table-view__cell--empty"}>
                   {row[c] || "—"}

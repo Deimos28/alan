@@ -17,7 +17,7 @@ import ContextMenu from "./ContextMenu";
 import { saveGraph, loadGraph } from "./loadSave";
 import TableView from "./TableView";
 import ProjectionPanel from "./ProjectionPanel";
-import { buildGraphFromProjection, buildPathMapFromNodes, graphToRawData, PATH_SEP } from "./projection";
+import { buildGraphFromProjection, buildStableNodeKeyMap, graphToRawData } from "./projection";
 import type { RawData } from "./projection";
 import { useSelection } from "./useSelection";
 import { useDragDrop } from "./useDragDrop";
@@ -104,20 +104,20 @@ export default function App() {
     // Freeze raw data so future projection changes can still restore excluded columns.
     if (!rawData) setRawData(effectiveRawData);
 
-    // Preserve collapsed state for nodes whose path key survives the projection change.
-    const oldPathMap = buildPathMapFromNodes(currentGraph.nodes);
-    const collapsedPaths = new Set(
+    // Preserve collapsed state for nodes whose stable row-derived key survives the projection change.
+    const oldStableKeyMap = buildStableNodeKeyMap(currentGraph.nodes);
+    const collapsedKeys = new Set(
       [...currentAppState.collapsed]
-        .map((id) => oldPathMap.get(id)?.join(PATH_SEP))
+        .map((id) => oldStableKeyMap.get(id))
         .filter(Boolean) as string[],
     );
 
     const newGraph = buildGraphFromProjection(effectiveRawData, newProjection, currentGraph);
 
-    const newPathMap = buildPathMapFromNodes(newGraph.nodes);
+    const newStableKeyMap = buildStableNodeKeyMap(newGraph.nodes);
     const newCollapsed = new Set(
       newGraph.nodes
-        .filter((n) => collapsedPaths.has(newPathMap.get(n.id)!.join(PATH_SEP)))
+        .filter((n) => collapsedKeys.has(newStableKeyMap.get(n.id)!))
         .map((n) => n.id),
     );
 

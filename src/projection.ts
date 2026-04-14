@@ -3,48 +3,104 @@
 // configurable ordered list of columns (the "projection").
 //
 // Empty cell rule: a row's parent is its nearest non-empty ancestor level.
-// Node identity is the ordered sequence of non-empty ancestor values joined
-// with PATH_SEP, e.g. "System A › A.core › A.core.tx".
+// Intermediate nodes still follow projection prefixes, but leaf identity is
+// anchored to a stable raw-data row id so duplicate labels remain distinct.
 // ---------------------------------------------------------------------------
 
 import type { Graph, BudaNode, BudaEdge } from "./graph";
 
 export const PATH_SEP = " › ";
+export const RAW_ROW_ID_COL = "__rowId";
+
+export type RawRow = Record<string, string> & { [RAW_ROW_ID_COL]: string };
 
 export interface RawData {
-  rows: Record<string, string>[];
+  rows: RawRow[];
   allColumns: string[];  // every column except the connected column
   connectedCol: string;
   separator: string;
 }
 
-// ---------------------------------------------------------------------------
-// Internal: derive a label-path → position map from an existing graph
-// so that surviving nodes keep their positions after a projection change.
-// ---------------------------------------------------------------------------
+export function getRawRowId(row: RawRow): string {
+  return row[RAW_ROW_ID_COL];
+}
 
-function existingPositions(nodes: BudaNode[]): Map<string, { x: number; y: number }> {
-  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-  const cache = new Map<string, string[]>();
+function stableNodeKey(rowIds: string[], depth: number): string {
+  return `rows:${rowIds.join(",")}:depth:${depth}`;
+}
 
-  function getPath(id: string): string[] {
-    if (cache.has(id)) return cache.get(id)!;
-    const node = nodeMap.get(id)!;
-    const path = node.parent ? [...getPath(node.parent), node.label] : [node.label];
-    cache.set(id, path);
-    return path;
-  }
-
-  const result = new Map<string, { x: number; y: number }>();
-  for (const node of nodes) {
-    result.set(getPath(node.id).join(PATH_SEP), node.position);
-  }
-  return result;
+export function withRowIds(rows: Record<string, string>[]): RawRow[] {
+  return rows.map((row, index) => ({
+    ...row,
+    [RAW_ROW_ID_COL]: row[RAW_ROW_ID_COL] ?? `row-${index + 1}`,
+  }));
 }
 
 // ---------------------------------------------------------------------------
-// buildPathMapFromNodes — exposed so App can derive stable path keys for
-// preserving collapsed state across projection changes.
+// Stable node keys derived from row identity.
+// ---------------------------------------------------------------------------
+
+export function buildStableNodeKeyMap(nodes: BudaNode[]): Map<string, string> {
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const children = new Map<string | null, BudaNode[]>();
+  const cache = new Map<string, string[]>();
+  const depthCache = new Map<string, number>();
+
+  for (const node of nodes) {
+    const siblings = children.get(node.parent) ?? [];
+    siblings.push(node);
+    children.set(node.parent, siblings);
+  }
+
+  function getLeafRowIds(id: string): string[] {
+    if (cache.has(id)) return cache.get(id)!;
+    const node = nodeMap.get(id)!;
+    const nodeChildren = children.get(id) ?? [];
+    if (nodeChildren.length === 0) {
+      const ownRowId = node.sourceRowId ?? node.id;
+      cache.set(id, [ownRowId]);
+      return [ownRowId];
+    }
+
+    const rowIds = [...new Set(
+      nodeChildren.flatMap((child) => getLeafRowIds(child.id)),
+    )].sort();
+    cache.set(id, rowIds);
+    return rowIds;
+  }
+
+  function getDepth(id: string): number {
+    if (depthCache.has(id)) return depthCache.get(id)!;
+    const node = nodeMap.get(id)!;
+    const depth = node.parent ? getDepth(node.parent) + 1 : 1;
+    depthCache.set(id, depth);
+    return depth;
+  }
+
+  for (const node of nodes) {
+    getLeafRowIds(node.id);
+    getDepth(node.id);
+  }
+
+  return new Map(
+    nodes.map((node) => [node.id, stableNodeKey(cache.get(node.id)!, depthCache.get(node.id)!)]),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Internal: derive a stable-node-key → position map from an existing graph so
+// that surviving nodes keep their positions after a projection change.
+// ---------------------------------------------------------------------------
+
+function existingPositions(nodes: BudaNode[]): Map<string, { x: number; y: number }> {
+  const stableKeyMap = buildStableNodeKeyMap(nodes);
+  return new Map(
+    nodes.map((node) => [stableKeyMap.get(node.id)!, node.position]),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// buildPathMapFromNodes — used when deriving tabular rows from the graph.
 // ---------------------------------------------------------------------------
 
 export function buildPathMapFromNodes(nodes: BudaNode[]): Map<string, string[]> {
@@ -74,6 +130,7 @@ export function graphToRawData(graph: Graph): RawData {
   }
 
   const pathMap = buildPathMapFromNodes(graph.nodes);
+  const stableKeyMap = buildStableNodeKeyMap(graph.nodes);
   const parentIds = new Set(graph.nodes.map((n) => n.parent).filter(Boolean) as string[]);
   const leafNodes = graph.nodes.filter((n) => !parentIds.has(n.id));
   const maxDepth = Math.max(...graph.nodes.map((n) => pathMap.get(n.id)!.length));
@@ -81,16 +138,16 @@ export function graphToRawData(graph: Graph): RawData {
 
   const srcToTargets = new Map<string, string[]>();
   for (const edge of graph.edges) {
-    const tgtPath = pathMap.get(edge.target);
-    if (!tgtPath) continue;
+    const targetStableKey = stableKeyMap.get(edge.target);
+    if (!targetStableKey) continue;
     const list = srcToTargets.get(edge.source) ?? [];
-    list.push(tgtPath.join(PATH_SEP));
+    list.push(targetStableKey);
     srcToTargets.set(edge.source, list);
   }
 
-  const rows = leafNodes.map((node) => {
+  const rows: RawRow[] = leafNodes.map((node) => {
     const path = pathMap.get(node.id)!;
-    const row: Record<string, string> = {};
+    const row = { [RAW_ROW_ID_COL]: node.sourceRowId ?? node.id } as RawRow;
     hierarchyCols.forEach((col, i) => { row[col] = path[i] ?? ""; });
     row.connected = (srcToTargets.get(node.id) ?? []).join(";");
     return row;
@@ -113,11 +170,28 @@ export function buildGraphFromProjection(
   let nextId = 1;
   const newId = () => `n${nextId++}`;
   const keyToId = new Map<string, string>();
+  const pathKeyToId = new Map<string, string>();
 
   const posMap = existingGraph ? existingPositions(existingGraph.nodes) : new Map();
-  const pendingEdges: { srcKey: string; tgtKey: string }[] = [];
+  const pendingEdges: { sourceRowId: string; targetKey: string }[] = [];
+  const prefixRowIds = new Map<string, Set<string>>();
 
   for (const row of rawData.rows) {
+    const rowId = getRawRowId(row);
+    const nonEmpty = projection
+      .map((col) => row[col]?.trim() ?? "")
+      .filter(Boolean);
+
+    for (let i = 0; i < nonEmpty.length; i++) {
+      const prefixKey = nonEmpty.slice(0, i + 1).join(PATH_SEP);
+      const ids = prefixRowIds.get(prefixKey) ?? new Set<string>();
+      ids.add(rowId);
+      prefixRowIds.set(prefixKey, ids);
+    }
+  }
+
+  for (const row of rawData.rows) {
+    const rowId = getRawRowId(row);
     // Collect non-empty values in projection order (empty cell rule).
     const nonEmpty: string[] = [];
     for (const col of projection) {
@@ -129,42 +203,56 @@ export function buildGraphFromProjection(
     // Create one node per prefix of the non-empty chain.
     for (let i = 0; i < nonEmpty.length; i++) {
       const path = nonEmpty.slice(0, i + 1);
-      const key = path.join(PATH_SEP);
+      const isLeaf = i === nonEmpty.length - 1;
+      const key = isLeaf ? `leaf:${rowId}` : `path:${path.join(PATH_SEP)}`;
       if (keyToId.has(key)) continue;
 
       const id = newId();
       keyToId.set(key, id);
+      const pathKey = path.join(PATH_SEP);
+      if (!pathKeyToId.has(pathKey)) pathKeyToId.set(pathKey, id);
 
       const parentKey = i > 0 ? nonEmpty.slice(0, i).join(PATH_SEP) : null;
-      const parentId = parentKey ? (keyToId.get(parentKey) ?? null) : null;
+      const parentId = parentKey ? (keyToId.get(`path:${parentKey}`) ?? null) : null;
+      const stableKey = isLeaf
+        ? stableNodeKey([rowId], i + 1)
+        : stableNodeKey([...(prefixRowIds.get(path.join(PATH_SEP)) ?? new Set<string>())].sort(), i + 1);
 
       nodes.push({
         id,
         label: nonEmpty[i],
         parent: parentId,
+        sourceRowId: isLeaf ? rowId : null,
         color: "#9ca3af",
-        position: posMap.get(key) ?? {
+        position: posMap.get(stableKey) ?? {
           x: 150 + i * 200,
           y: 100 + nodes.length * 80,
         },
-        annotation: true,
+        annotation: false,
       });
     }
 
     // Defer edge resolution until all nodes are created.
-    const leafKey = nonEmpty.join(PATH_SEP);
     const raw = row[rawData.connectedCol] ?? "";
     for (const tgt of raw
       .split(rawData.separator)
       .map((s) => s.trim())
       .filter(Boolean)) {
-      pendingEdges.push({ srcKey: leafKey, tgtKey: tgt });
+      pendingEdges.push({ sourceRowId: rowId, targetKey: tgt });
     }
   }
 
-  for (const { srcKey, tgtKey } of pendingEdges) {
-    const srcId = keyToId.get(srcKey);
-    const tgtId = keyToId.get(tgtKey);
+  const stableKeyMap = buildStableNodeKeyMap(nodes);
+  const stableKeyToId = new Map(
+    [...stableKeyMap.entries()].map(([id, key]) => [key, id]),
+  );
+
+  for (const { sourceRowId, targetKey } of pendingEdges) {
+    const srcId = stableKeyToId.get(stableNodeKey([sourceRowId], projection.length)) ??
+      [...stableKeyToId.entries()].find(([key]) => key.startsWith(`rows:${sourceRowId}`))?.[1];
+    const tgtId = stableKeyToId.get(targetKey) ??
+      [...stableKeyToId.entries()].find(([key]) => key.startsWith(`${targetKey}:depth:`))?.[1] ??
+      pathKeyToId.get(targetKey);
     if (srcId && tgtId) {
       edges.push({ id: newId(), source: srcId, target: tgtId });
     }

@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
-import { buildGraphFromProjection, graphToRawData, PATH_SEP } from "./projection";
+import {
+  buildGraphFromProjection,
+  buildStableNodeKeyMap,
+  graphToRawData,
+  withRowIds,
+} from "./projection";
 import { addNode, addEdge, emptyGraph } from "./graph";
 import type { RawData } from "./projection";
 
@@ -12,7 +17,7 @@ function rawData(
   rows: Record<string, string>[],
   cols: string[] = ["l1", "l2"],
 ): RawData {
-  return { rows, allColumns: cols, connectedCol: "connected", separator: ";" };
+  return { rows: withRowIds(rows), allColumns: cols, connectedCol: "connected", separator: ";" };
 }
 
 // ---------------------------------------------------------------------------
@@ -54,6 +59,21 @@ describe("buildGraphFromProjection", () => {
     const roots = g.nodes.filter((n) => n.parent === null);
     expect(roots).toHaveLength(1);
     expect(g.nodes).toHaveLength(3); // A, Aa, Ab
+  });
+
+  it("keeps duplicate leaf siblings distinct when labels match", () => {
+    const g = buildGraphFromProjection(
+      rawData([
+        { l1: "A", l2: "Aa", connected: "" },
+        { l1: "A", l2: "Aa", connected: "" },
+      ]),
+      ["l1", "l2"],
+    );
+    const roots = g.nodes.filter((n) => n.parent === null);
+    const leaves = g.nodes.filter((n) => n.label === "Aa");
+    expect(roots).toHaveLength(1);
+    expect(leaves).toHaveLength(2);
+    expect(new Set(leaves.map((leaf) => leaf.sourceRowId)).size).toBe(2);
   });
 
   it("applies the empty-cell rule: skips empty levels", () => {
@@ -132,6 +152,34 @@ describe("buildGraphFromProjection", () => {
     const aRebuilt = rebuilt.nodes.find((n) => n.label === "A")!;
     expect(aRebuilt.position).toEqual({ x: 999, y: 888 });
   });
+
+  it("preserves positions when labels change but row identity stays the same", () => {
+    const rd = rawData([{ l1: "Original", connected: "" }], ["l1"]);
+    const existing = buildGraphFromProjection(rd, ["l1"]);
+    const existingNode = existing.nodes[0];
+    existingNode.label = "Renamed";
+    existingNode.position = { x: 321, y: 654 };
+
+    const rebuilt = buildGraphFromProjection(rd, ["l1"], existing);
+    expect(rebuilt.nodes[0].position).toEqual({ x: 321, y: 654 });
+    expect(rebuilt.nodes[0].label).toBe("Original");
+  });
+
+  it("uses descendant row ids as the stable key for parent nodes", () => {
+    const g = buildGraphFromProjection(
+      rawData([
+        { l1: "A", l2: "Aa", connected: "" },
+        { l1: "A", l2: "Ab", connected: "" },
+      ]),
+      ["l1", "l2"],
+    );
+    const parent = g.nodes.find((node) => node.label === "A")!;
+    const childRowIds = g.nodes
+      .filter((node) => node.parent === parent.id)
+      .map((node) => node.sourceRowId!)
+      .sort();
+    expect(buildStableNodeKeyMap(g.nodes).get(parent.id)).toBe(`rows:${childRowIds.join(",")}:depth:1`);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -185,17 +233,11 @@ describe("buildGraphFromProjection (properties)", () => {
     );
   });
 
-  it("node path keys are unique (no two nodes share the same path)", () => {
+  it("stable node keys are unique even when duplicate labels exist", () => {
     fc.assert(
       fc.property(fc.array(rowArb, { minLength: 1, maxLength: 20 }), (rows) => {
         const g = buildGraphFromProjection(rawData(rows, colNames), colNames);
-        // Reconstruct path keys naively
-        const nodeMap = new Map(g.nodes.map((n) => [n.id, n]));
-        function pathKey(id: string): string {
-          const n = nodeMap.get(id)!;
-          return n.parent ? pathKey(n.parent) + PATH_SEP + n.label : n.label;
-        }
-        const keys = g.nodes.map((n) => pathKey(n.id));
+        const keys = [...buildStableNodeKeyMap(g.nodes).values()];
         expect(new Set(keys).size).toBe(keys.length);
       }),
     );
@@ -221,6 +263,13 @@ describe("graphToRawData", () => {
     expect(rd.rows).toHaveLength(2);
   });
 
+  it("assigns stable row ids when deriving raw data from a manual graph", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const { graph: g2, nodeId: aa } = addNode(g1, { x: 0, y: 0 }, a, "Aa");
+    const rd = graphToRawData(g2);
+    expect(rd.rows[0].__rowId).toBe(aa);
+  });
+
   it("round-trips through buildGraphFromProjection", () => {
     const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
     const { graph: g2, nodeId: b } = addNode(g1, { x: 0, y: 0 }, null, "B");
@@ -238,5 +287,6 @@ describe("graphToRawData", () => {
 
     // Same number of edges
     expect(rebuilt.edges).toHaveLength(g4.edges.length);
+    expect(rebuilt.nodes.filter((node) => node.sourceRowId !== null)).not.toHaveLength(0);
   });
 });
