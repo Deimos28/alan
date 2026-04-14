@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import JSZip from "jszip";
-import { loadGraph } from "./loadSave";
+import { addEdge, addNode, defaultAppState, emptyGraph } from "./graph";
+import { loadGraph, saveGraph } from "./loadSave";
 
 async function makeZipFile(dataCsv: string, budaJson: object): Promise<File> {
   const zip = new JSZip();
@@ -12,7 +13,72 @@ async function makeZipFile(dataCsv: string, budaJson: object): Promise<File> {
   return new File([blob], "buda.zip", { type: "application/zip" });
 }
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("saveGraph", () => {
+  it("writes a zip download with stable row ids and row-keyed metadata", async () => {
+    const clickSpy = vi.fn();
+    const anchor = { click: clickSpy, href: "", download: "" } as unknown as HTMLAnchorElement;
+    const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock");
+    const revokeObjectURLSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const createElementSpy = vi.spyOn(document, "createElement").mockReturnValue(anchor);
+
+    let graph = emptyGraph();
+    const addedA = addNode(graph, { x: 10, y: 20 }, null, "A");
+    graph = addedA.graph;
+    const a = addedA.nodeId;
+    const addedAa = addNode(graph, { x: 30, y: 40 }, a, "Aa");
+    graph = addedAa.graph;
+    const aa = addedAa.nodeId;
+    const addedB = addNode(graph, { x: 50, y: 60 }, null, "B");
+    graph = addedB.graph;
+    const b = addedB.nodeId;
+    graph = addEdge(graph, aa, b).graph;
+
+    const appState = {
+      ...defaultAppState(),
+      collapsed: new Set([a]),
+    };
+
+    await saveGraph(graph, appState, { x: 1, y: 2, zoom: 3 });
+
+    expect(createElementSpy).toHaveBeenCalledWith("a");
+    expect(anchor.download).toBe("buda.zip");
+    expect(anchor.href).toBe("blob:mock");
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURLSpy).toHaveBeenCalledWith("blob:mock");
+    expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
+
+    const savedBlob = createObjectURLSpy.mock.calls[0]?.[0];
+    expect(savedBlob).toBeInstanceOf(Blob);
+    const zip = await JSZip.loadAsync(savedBlob as Blob);
+    const csvText = await zip.file("data.csv")!.async("string");
+    const jsonText = await zip.file("buda.json")!.async("string");
+    const budaJson = JSON.parse(jsonText) as {
+      layout: Record<string, { x: number; y: number }>;
+      collapsed: string[];
+    };
+
+    expect(csvText).toContain("__rowId");
+    expect(csvText).toContain(aa);
+    expect(csvText).toContain("rows:");
+    expect(Object.keys(budaJson.layout).some((key) => key.startsWith("rows:"))).toBe(true);
+    expect(budaJson.collapsed.some((key) => key.startsWith("rows:"))).toBe(true);
+  });
+});
+
 describe("loadGraph", () => {
+  it("rejects files missing required zip entries", async () => {
+    const zip = new JSZip();
+    zip.file("data.csv", "level_1,connected\nA,");
+    const blob = await zip.generateAsync({ type: "blob" });
+    const file = new File([blob], "broken.zip", { type: "application/zip" });
+
+    await expect(loadGraph(file)).rejects.toThrow("Invalid BuDa file: missing data.csv or buda.json");
+  });
+
   it("keeps duplicate leaf rows distinct and restores row-keyed layout/collapsed state", async () => {
     const file = await makeZipFile(
       [

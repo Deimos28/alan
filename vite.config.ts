@@ -7,5 +7,27 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    coverage: {
+      provider: 'istanbul',
+      reporter: ['text', 'html', 'lcov'],
+      thresholds: {
+        lines: 80,
+        functions: 80,
+        branches: 80,
+      },
+      exclude: [
+        'src/App.tsx',
+        'src/ContextMenu.tsx',
+        'src/NodeTree.tsx',
+        'src/ProjectionPanel.tsx',
+        'src/SidePanel.tsx',
+        'src/TableView.tsx',
+        'src/main.tsx',
+        'src/renderer.ts',
+        'src/test-utils/**',
+        'src/**/*.test.ts',
+        'src/**/*.test.tsx',
+      ],
+    },
   },
 })
