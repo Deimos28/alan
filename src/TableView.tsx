@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { Graph, BudaNode } from "./graph";
-import type { RawData } from "./projection";
+import type { InMemoryDataSource } from "./projection";
 import "./TableView.css";
 
 interface Props {
   graph: Graph;
-  rawData?: RawData | null;
+  rawData?: InMemoryDataSource | null;
   onEditCell?: (rowId: string, col: string, value: string) => void;
   onAddRow?: () => void;
   onDeleteRow?: (rowId: string) => void;
@@ -47,7 +47,7 @@ function RawTable({
   onRenameColumn,
   onDeleteColumn,
 }: {
-  rawData: RawData;
+  rawData: InMemoryDataSource;
   onEditCell?: (rowId: string, col: string, value: string) => void;
   onAddRow?: () => void;
   onDeleteRow?: (rowId: string) => void;

@@ -23,7 +23,7 @@ import TableView from "./TableView";
 import ProjectionPanel from "./ProjectionPanel";
 import CsvImportDialog from "./CsvImportDialog";
 import type { CsvImportOptions } from "./CsvImportDialog";
-import { buildGraphFromProjection, buildStableNodeKeyMap, graphToRawData, withRowIds, RAW_ROW_ID_COL, type RawRow } from "./projection";
+import { buildGraphFromProjection, buildStableNodeKeyMap, graphToRawData, withRowIds, RAW_ROW_ID_COL, type RawRow, type InMemoryDataSource } from "./projection";
 import type { RawData } from "./projection";
 import { useSelection } from "./useSelection";
 import { useDragDrop } from "./useDragDrop";
@@ -585,7 +585,8 @@ export default function App() {
     const csv = pendingCsvRef.current;
     if (!csv) return;
     const rows = withRowIds(csv.rows);
-    const rawDataNew: RawData = {
+    const rawDataNew: InMemoryDataSource = {
+      kind: "inmemory",
       rows,
       allColumns: csv.columns.filter((c) => c !== opts.edgeCol),
       connectedCol: opts.edgeCol,

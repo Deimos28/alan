@@ -7,7 +7,7 @@ import {
   withRowIds,
 } from "./projection";
 import { addNode, addEdge, emptyGraph } from "./graph";
-import type { RawData } from "./projection";
+import type { InMemoryDataSource } from "./projection";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -16,8 +16,8 @@ import type { RawData } from "./projection";
 function rawData(
   rows: Record<string, string>[],
   cols: string[] = ["l1", "l2"],
-): RawData {
-  return { rows: withRowIds(rows), allColumns: cols, connectedCol: "connected", separator: ";" };
+): InMemoryDataSource {
+  return { kind: "inmemory", rows: withRowIds(rows), allColumns: cols, connectedCol: "connected", separator: ";" };
 }
 
 // ---------------------------------------------------------------------------

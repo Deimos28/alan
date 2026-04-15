@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import type { RawData } from "./projection";
+import type { InMemoryDataSource } from "./projection";
 import { PATH_SEP } from "./projection";
 import "./ProjectionPanel.css";
 
 interface Props {
-  rawData: RawData;
+  rawData: InMemoryDataSource;
   projection: string[];
   onApply: (projection: string[]) => void;
   onClose?: () => void;
@@ -16,7 +16,7 @@ interface ColItem {
   active: boolean;
 }
 
-function buildItems(rawData: RawData, projection: string[]): ColItem[] {
+function buildItems(rawData: InMemoryDataSource, projection: string[]): ColItem[] {
   const activeSet = new Set(projection);
   const active = projection.map((name) => ({ name, active: true }));
   const inactive = rawData.allColumns

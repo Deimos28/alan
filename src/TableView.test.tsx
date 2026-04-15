@@ -5,12 +5,13 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import TableView from "./TableView";
 import { emptyGraph } from "./graph";
 import { withRowIds } from "./projection";
-import type { RawData } from "./projection";
+import type { InMemoryDataSource } from "./projection";
 
 afterEach(() => { cleanup(); });
 
-function makeRawData(): RawData {
+function makeRawData(): InMemoryDataSource {
   return {
+    kind: "inmemory",
     rows: withRowIds([
       { dept: "Engineering", name: "Alice", reports_to: "" },
       { dept: "Engineering", name: "Bob",   reports_to: "" },

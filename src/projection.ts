@@ -14,12 +14,30 @@ export const RAW_ROW_ID_COL = "__rowId";
 
 export type RawRow = Record<string, string> & { [RAW_ROW_ID_COL]: string };
 
-export interface RawData {
+export interface InMemoryDataSource {
+  kind: "inmemory";
   rows: RawRow[];
   allColumns: string[];  // every column except the connected column
   connectedCol: string;
   separator: string;
 }
+
+export interface DuckDBDataSource {
+  kind: "duckdb";
+  /** Name of the loaded table inside DuckDB (set when WASM is wired in Phase 4). */
+  tableName: string;
+  /** Opaque DuckDB connection — typed as AsyncDuckDB once the WASM package is added. */
+  db: unknown;
+  allColumns: string[];
+  connectedCol: string;
+  separator: string;
+}
+
+/** Union of all supported data sources. */
+export type DataSource = InMemoryDataSource | DuckDBDataSource;
+
+/** @deprecated Use InMemoryDataSource directly. Kept as alias so callers migrate incrementally. */
+export type RawData = InMemoryDataSource;
 
 export function getRawRowId(row: RawRow): string {
   return row[RAW_ROW_ID_COL];
@@ -124,9 +142,9 @@ export function buildPathMapFromNodes(nodes: BudaNode[]): Map<string, string[]> 
 // that projection is always available regardless of how the graph was created.
 // ---------------------------------------------------------------------------
 
-export function graphToRawData(graph: Graph): RawData {
+export function graphToRawData(graph: Graph): InMemoryDataSource {
   if (graph.nodes.length === 0) {
-    return { rows: [], allColumns: [], connectedCol: "connected", separator: ";" };
+    return { kind: "inmemory", rows: [], allColumns: [], connectedCol: "connected", separator: ";" };
   }
 
   const pathMap = buildPathMapFromNodes(graph.nodes);
@@ -153,7 +171,7 @@ export function graphToRawData(graph: Graph): RawData {
     return row;
   });
 
-  return { rows, allColumns: hierarchyCols, connectedCol: "connected", separator: ";" };
+  return { kind: "inmemory", rows, allColumns: hierarchyCols, connectedCol: "connected", separator: ";" };
 }
 
 // ---------------------------------------------------------------------------
@@ -161,7 +179,7 @@ export function graphToRawData(graph: Graph): RawData {
 // ---------------------------------------------------------------------------
 
 export function buildGraphFromProjection(
-  rawData: RawData,
+  rawData: InMemoryDataSource,
   projection: string[],  // ordered list of active column names
   existingGraph?: Graph, // used only for position lookup
 ): Graph {

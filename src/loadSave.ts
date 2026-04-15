@@ -24,7 +24,7 @@ import {
   buildStableNodeKeyMap,
   graphToRawData,
   withRowIds,
-  type RawData,
+  type InMemoryDataSource,
 } from "./projection";
 
 // ---------------------------------------------------------------------------
@@ -140,7 +140,7 @@ function restoreCollapsed(
 
 export interface SaveParams {
   /** Imported raw data, or null for from-scratch graphs (synthesised from activeGraph). */
-  rawData: RawData | null;
+  rawData: InMemoryDataSource | null;
   views: View[];
   activeViewId: string;
   /** Live graph for the active view (positions may be ahead of views[].graph). */
@@ -209,7 +209,7 @@ export async function saveGraph(params: SaveParams): Promise<void> {
 export interface LoadResult {
   views: View[];
   activeViewId: string;
-  rawData: RawData;
+  rawData: InMemoryDataSource;
 }
 
 export async function loadGraph(file: File): Promise<LoadResult> {
@@ -251,7 +251,8 @@ export async function loadGraph(file: File): Promise<LoadResult> {
   if (parsed.version === 1) {
     const { hierarchy, edge_rule } = parsed.projection;
     const rows = withRowIds(parsedRows);
-    const rawData: RawData = {
+    const rawData: InMemoryDataSource = {
+      kind: "inmemory",
       rows,
       allColumns: hierarchy,
       connectedCol: edge_rule.col,
@@ -278,7 +279,8 @@ export async function loadGraph(file: File): Promise<LoadResult> {
   // (stored per view) should be the same set, so we use the first.
   const firstViewProj = parsed.views[0].projection;
   const rows = withRowIds(parsedRows);
-  const rawData: RawData = {
+  const rawData: InMemoryDataSource = {
+    kind: "inmemory",
     rows,
     allColumns: firstViewProj.hierarchy,
     connectedCol: firstViewProj.edge_rule.col,
