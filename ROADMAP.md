@@ -49,6 +49,20 @@ with a user-readable message that the UI can display in a toast or modal.
 `npm run lint` currently reports unused-expression and react-hooks/refs
 violations in `App.tsx`. These must be clean before Phase 1 work begins.
 
+### 0.5 — Import/export hardening
+
+Untrusted `.buda.zip` and `.csv` inputs can be used to hang the tab (zip bombs,
+huge CSVs). The export path also writes raw user values into CSV, which can be
+dangerous when opened in spreadsheet apps (formula injection).
+
+- Add size/shape limits for load:
+  - zip size preflight
+  - uncompressed `data.csv` / `buda.json` caps
+  - CSV row/column caps with user-visible errors
+- Make `saveGraph()` download more reliable (don’t revoke object URLs too early)
+- Sanitize exported CSV cells to mitigate formula injection
+- Add regression tests for each failure mode
+
 ---
 
 ## Phase 1 — Quick UX wins
