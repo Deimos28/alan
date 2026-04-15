@@ -164,7 +164,22 @@ export async function saveGraph(params: SaveParams): Promise<void> {
 
   const effectiveRawData = params.rawData ?? graphToRawData(activeGraph);
 
-  const csv = Papa.unparse(effectiveRawData.rows, {
+  const sanitizeCsvCell = (v: string): string => {
+    // Spreadsheet apps can interpret leading characters as formulas.
+    // Prefix with a single quote to force literal text.
+    return /^[=+\-@]/.test(v) ? `'${v}` : v;
+  };
+
+  const rowsForExport = effectiveRawData.rows.map((row) => {
+    const next: Record<string, string> = { ...row };
+    for (const [k, v] of Object.entries(next)) {
+      if (k === RAW_ROW_ID_COL) continue;
+      if (typeof v === "string" && v.length > 0) next[k] = sanitizeCsvCell(v);
+    }
+    return next;
+  });
+
+  const csv = Papa.unparse(rowsForExport, {
     columns: [RAW_ROW_ID_COL, ...effectiveRawData.allColumns, effectiveRawData.connectedCol],
   });
 

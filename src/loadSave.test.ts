@@ -86,6 +86,38 @@ describe("saveGraph", () => {
     expect(savedView.collapsed.some((key) => key.startsWith("rows:"))).toBe(true);
   });
 
+  it("sanitizes exported CSV cells that look like spreadsheet formulas", async () => {
+    const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const anchor = { click: vi.fn(), href: "", download: "" } as unknown as HTMLAnchorElement;
+    vi.spyOn(document, "createElement").mockReturnValue(anchor);
+
+    const graph = emptyGraph();
+    const rawData = {
+      kind: "inmemory" as const,
+      rows: [
+        { __rowId: "row-1", level_1: "=HYPERLINK(\"http://evil\")", connected: "" },
+      ],
+      allColumns: ["level_1"],
+      connectedCol: "connected",
+      separator: ";",
+    };
+
+    await saveGraph({
+      rawData,
+      views: [{ id: "v1", name: "Default", projection: ["level_1"], graph, savedCollapsed: new Set(), viewport: { x: 0, y: 0, zoom: 1 } }],
+      activeViewId: "v1",
+      activeGraph: graph,
+      activeCollapsed: new Set(),
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+
+    const savedBlob = createObjectURLSpy.mock.calls[0]?.[0];
+    const zip = await JSZip.loadAsync(savedBlob as Blob);
+    const csvText = await zip.file("data.csv")!.async("string");
+    expect(csvText).toContain("'=HYPERLINK");
+  });
+
   it("saves inactive views with their stored viewport, not the live viewport", async () => {
     const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
