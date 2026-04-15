@@ -152,4 +152,28 @@ describe("computeVisibility", () => {
     const { liftedEdges } = computeVisibility(graph, new Set());
     expect(liftedEdges).toHaveLength(0);
   });
+
+  it("deduplicates lifted edges that resolve to the same proxy pair", () => {
+    // n8 (collapsed) has children n4 and n5; both connect to visible node c.
+    // Both canonical edges lift to n8→c, so only one lifted edge should appear.
+    const nodes = [node("n8"), node("n4", "n8"), node("n5", "n8"), node("c")];
+    const edges = [edge("e1", "n4", "c"), edge("e2", "n5", "c")];
+    const graph = { nodes, edges, nextId: 5 };
+    const { liftedEdges } = computeVisibility(graph, new Set(["n8"]));
+    expect(liftedEdges).toHaveLength(1);
+    expect(liftedEdges[0].source).toBe("n8");
+    expect(liftedEdges[0].target).toBe("c");
+  });
+
+  it("deduplicates when both endpoints are inside different collapsed ancestors that share the same visible proxy pair", () => {
+    // p1 (collapsed) has child a; p2 (collapsed) has child b; two edges a→b and a→b (parallel).
+    // Both lift to p1→p2 — only one lifted edge should appear.
+    const nodes = [node("p1"), node("a", "p1"), node("p2"), node("b", "p2")];
+    const edges = [edge("e1", "a", "b"), edge("e2", "a", "b")];
+    const graph = { nodes, edges, nextId: 5 };
+    const { liftedEdges } = computeVisibility(graph, new Set(["p1", "p2"]));
+    expect(liftedEdges).toHaveLength(1);
+    expect(liftedEdges[0].source).toBe("p1");
+    expect(liftedEdges[0].target).toBe("p2");
+  });
 });

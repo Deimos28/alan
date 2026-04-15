@@ -79,19 +79,22 @@ export function computeLiftedEdges(
   nodeMap: Map<string, BudaNode>,
   hiddenIds: Set<string>,
 ): LiftedEdge[] {
+  const seen = new Set<string>();
   const result: LiftedEdge[] = [];
   for (const edge of edges) {
     const proxySrc = getVisibleProxy(edge.source, nodeMap, hiddenIds);
     const proxyTgt = getVisibleProxy(edge.target, nodeMap, hiddenIds);
     const isLifted = proxySrc !== edge.source || proxyTgt !== edge.target;
-    if (isLifted && proxySrc !== proxyTgt) {
-      result.push({
-        id: `lifted:${edge.id}`,
-        source: proxySrc,
-        target: proxyTgt,
-        canonicalEdgeId: edge.id,
-      });
-    }
+    if (!isLifted || proxySrc === proxyTgt) continue;
+    const key = `${proxySrc}→${proxyTgt}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({
+      id: `lifted:${edge.id}`,
+      source: proxySrc,
+      target: proxyTgt,
+      canonicalEdgeId: edge.id,
+    });
   }
   return result;
 }
