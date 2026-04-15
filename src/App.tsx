@@ -178,6 +178,8 @@ export default function App() {
   const [cy, setCy] = useState<Core | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<"data" | "views">("views");
+  const [sidebarWidth, setSidebarWidth] = useState(320);
+  const [isResizing, setIsResizing] = useState(false);
   const [rawData, setRawData] = useState<RawData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [schemaOverrides, setSchemaOverrides] = useState<Record<string, ExprType>>({});
@@ -675,6 +677,29 @@ export default function App() {
     fileInputRef.current?.click();
   }, []);
 
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsResizing(true);
+    const startX     = e.clientX;
+    const startWidth = sidebarWidth;
+
+    const onMove = (ev: MouseEvent) => {
+      setSidebarWidth(Math.max(200, Math.min(600, startWidth + ev.clientX - startX)));
+    };
+    const onUp = () => {
+      setIsResizing(false);
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+  }, [sidebarWidth]);
+
   // -----------------------------------------------------------------------
   // Derived values for UI
   // -----------------------------------------------------------------------
@@ -819,9 +844,8 @@ export default function App() {
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         {/* Sidebar */}
         <div style={{
-          width: 320,
+          width: sidebarWidth,
           flexShrink: 0,
-          borderRight: "1px solid #e5e7eb",
           background: "#fff",
           display: "flex",
           flexDirection: "column",
@@ -961,8 +985,25 @@ export default function App() {
           )}
         </div>
 
+        {/* Resize handle */}
+        <div
+          onMouseDown={handleResizeStart}
+          style={{
+            width: 5,
+            flexShrink: 0,
+            cursor: "col-resize",
+            background: isResizing ? "#3b82f6" : "#e5e7eb",
+            transition: isResizing ? "none" : "background 0.15s",
+            zIndex: 10,
+          }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#3b82f6"; }}
+          onMouseLeave={e => { if (!isResizing) (e.currentTarget as HTMLElement).style.background = "#e5e7eb"; }}
+        />
+
         {/* Canvas area */}
-        <div style={{ flex: 1, position: "relative", display: "flex", flexDirection: "column" }}>
+        <div
+          style={{ flex: 1, position: "relative", display: "flex", flexDirection: "column", pointerEvents: isResizing ? "none" : undefined }}
+        >
           {/* View tab bar */}
           <ViewTabBar
             views={views}
