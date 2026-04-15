@@ -172,7 +172,7 @@ describe("loadGraph", () => {
 
     Object.defineProperty(file, "size", { value: MAX_ZIP_BYTES + 1 });
 
-    await expect(loadGraph(file)).rejects.toThrow(/File is too large to open/);
+    await expect(loadGraph(file)).rejects.toThrow(/Invalid BuDa file: zip is too large/);
   });
 
   it("rejects oversized zip entries using uncompressed-size metadata", async () => {
