@@ -573,6 +573,31 @@ export default function App() {
   // -----------------------------------------------------------------------
 
   const handleCsvFile = useCallback((file: File) => {
+    // Prefer a Worker to keep the UI responsive on large CSVs, but fall back to
+    // main-thread parsing in test environments (no Worker) and older browsers.
+    if (typeof Worker !== "undefined") {
+      const worker = new Worker(new URL("./csvParse.worker.ts", import.meta.url), {
+        type: "module",
+      });
+      worker.onmessage = (e: MessageEvent<
+        | { type: "ok"; rows: Record<string, string>[]; columns: string[] }
+        | { type: "error"; message: string }
+      >) => {
+        if (e.data?.type === "ok") {
+          setPendingCsv({ rows: e.data.rows, columns: e.data.columns });
+        } else if (e.data?.type === "error") {
+          setLoadError(`Failed to parse CSV: ${e.data.message}`);
+        }
+        worker.terminate();
+      };
+      worker.onerror = () => {
+        setLoadError("Failed to parse CSV: worker error.");
+        worker.terminate();
+      };
+      void file.text().then((text) => worker.postMessage({ type: "parse", text }));
+      return;
+    }
+
     void file.text().then((text) => {
       const { data, meta } = Papa.parse<Record<string, string>>(text, {
         header: true,
