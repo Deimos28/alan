@@ -210,11 +210,15 @@ export default function App() {
   const graphRef = useRef<Graph>(emptyGraph());
   const appStateRef = useRef<AppState>(appState);
   const rawDataRef = useRef<RawData | null>(rawData);
+  const schemaOverridesRef = useRef<Record<string, ExprType>>(schemaOverrides);
+  const derivedColumnsRef = useRef<DerivedColumnDef[]>(derivedColumns);
 
   useEffect(() => { activeViewIdRef.current = activeViewId; }, [activeViewId]);
   useEffect(() => { viewsRef.current = views; }, [views]);
   useEffect(() => { appStateRef.current = appState; }, [appState]);
   useEffect(() => { rawDataRef.current = rawData; }, [rawData]);
+  useEffect(() => { schemaOverridesRef.current = schemaOverrides; }, [schemaOverrides]);
+  useEffect(() => { derivedColumnsRef.current = derivedColumns; }, [derivedColumns]);
 
   // graphRef must track the active view's graph
   const activeView = views.find((v) => v.id === activeViewId) ?? views[0];
@@ -269,6 +273,8 @@ export default function App() {
         activeGraph: graphRef.current,
         activeCollapsed: appStateRef.current.collapsed,
         viewport: { x: pan.x, y: pan.y, zoom: c.zoom() },
+        schemaOverrides: schemaOverridesRef.current,
+        derivedColumns: derivedColumnsRef.current,
       });
     }, []),
   });
@@ -403,10 +409,20 @@ export default function App() {
 
   const handleLoad = useCallback(async (file: File) => {
     try {
-      const { views: loadedViews, activeViewId: loadedActiveViewId, rawData: rd } = await loadGraph(file);
+      const {
+        views: loadedViews,
+        activeViewId: loadedActiveViewId,
+        rawData: rd,
+        schemaOverrides: loadedOverrides,
+        derivedColumns: loadedDerived,
+      } = await loadGraph(file);
       setViews(loadedViews);
       setActiveViewId(loadedActiveViewId);
       setRawData(rd);
+      setSchemaOverrides(loadedOverrides as Record<string, ExprType>);
+      setDerivedColumns(
+        loadedDerived.map((d) => ({ id: crypto.randomUUID(), name: d.name, expression: d.expression })),
+      );
       setLoadError(null);
       const loadedActiveView = loadedViews.find((v) => v.id === loadedActiveViewId) ?? loadedViews[0];
       setAppState({ selected: new Set(), collapsed: loadedActiveView.savedCollapsed, hoveredId: null });
@@ -806,6 +822,8 @@ export default function App() {
                 activeGraph: graphRef.current,
                 activeCollapsed: appStateRef.current.collapsed,
                 viewport: { x: pan.x, y: pan.y, zoom: c.zoom() },
+                schemaOverrides,
+                derivedColumns,
               });
             }}
             className="toolbar-btn"

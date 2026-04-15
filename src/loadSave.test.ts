@@ -50,6 +50,8 @@ describe("saveGraph", () => {
       activeGraph: graph,
       activeCollapsed: collapsed,
       viewport: { x: 1, y: 2, zoom: 3 },
+      schemaOverrides: {},
+      derivedColumns: [],
     });
 
     expect(createElementSpy).toHaveBeenCalledWith("a");
@@ -72,7 +74,7 @@ describe("saveGraph", () => {
       views: Array<{ layout: Record<string, { x: number; y: number }>; collapsed: string[]; viewport: { x: number; y: number; zoom: number } }>;
     };
 
-    expect(budaJson.version).toBe(2);
+    expect(budaJson.version).toBe(3);
     expect(budaJson.activeViewId).toBe("v1");
     expect(budaJson.views).toHaveLength(1);
 
@@ -110,6 +112,8 @@ describe("saveGraph", () => {
       activeGraph: graph,
       activeCollapsed: new Set(),
       viewport: { x: 0, y: 0, zoom: 1 },
+      schemaOverrides: {},
+      derivedColumns: [],
     });
 
     const savedBlob = createObjectURLSpy.mock.calls[0]?.[0];
@@ -137,6 +141,8 @@ describe("saveGraph", () => {
       activeGraph: graph,
       activeCollapsed: new Set(),
       viewport: { x: 0, y: 0, zoom: 1 }, // live viewport for v1
+      schemaOverrides: {},
+      derivedColumns: [],
     });
 
     const savedBlob = createObjectURLSpy.mock.calls[0]?.[0];
@@ -387,5 +393,168 @@ describe("loadGraph", () => {
     // IDs are preserved from the file
     expect(result.views[0].id).toBe("view-a");
     expect(result.views[1].id).toBe("view-b");
+  });
+
+  it("v2 backward compat: returns empty schemaOverrides and derivedColumns", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 2,
+        activeViewId: "v1",
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+          },
+        ],
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.schemaOverrides).toEqual({});
+    expect(result.derivedColumns).toEqual([]);
+  });
+
+  it("v1 backward compat: returns empty schemaOverrides and derivedColumns", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 1,
+        projection: {
+          hierarchy: ["level_1"],
+          edge_rule: { type: "column", col: "connected", separator: ";" },
+        },
+        layout: {},
+        collapsed: [],
+        viewport: { x: 0, y: 0, zoom: 1 },
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.schemaOverrides).toEqual({});
+    expect(result.derivedColumns).toEqual([]);
+  });
+
+  it("v3 round-trip: schema overrides and derived columns are preserved", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,price,connected\nrow-1,A,10,",
+      {
+        version: 3,
+        activeViewId: "v1",
+        schema: { price: "number" },
+        derivedColumns: [
+          { name: "doubled", expression: "price * 2" },
+          { name: "label", expression: "level_1" },
+        ],
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+            formattingRules: [],
+          },
+        ],
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.schemaOverrides).toEqual({ price: "number" });
+    expect(result.derivedColumns).toHaveLength(2);
+    expect(result.derivedColumns[0]).toEqual({ name: "doubled", expression: "price * 2" });
+    expect(result.derivedColumns[1]).toEqual({ name: "label", expression: "level_1" });
+    expect(result.views).toHaveLength(1);
+    expect(result.activeViewId).toBe("v1");
+  });
+
+  it("v3: missing schema and derivedColumns fields default to empty", async () => {
+    // Omitting optional fields — Zod .default() should fill them in.
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 3,
+        activeViewId: "v1",
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+          },
+        ],
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.schemaOverrides).toEqual({});
+    expect(result.derivedColumns).toEqual([]);
+  });
+
+  it("v3: rejects an unknown override type value", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 3,
+        activeViewId: "v1",
+        schema: { level_1: "integer" }, // not a valid ExprType
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+          },
+        ],
+      },
+    );
+
+    await expect(loadGraph(file)).rejects.toThrow(/Invalid BuDa file/);
+  });
+
+  it("saveGraph writes v3 with schema overrides and derived columns", async () => {
+    const createObjectURLSpy = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const anchor = { click: vi.fn(), href: "", download: "" } as unknown as HTMLAnchorElement;
+    vi.spyOn(document, "createElement").mockReturnValue(anchor);
+
+    const graph = emptyGraph();
+    const rawData = graphToRawData(graph);
+
+    await saveGraph({
+      rawData,
+      views: [{ id: "v1", name: "Default", projection: [], graph, savedCollapsed: new Set(), viewport: { x: 0, y: 0, zoom: 1 } }],
+      activeViewId: "v1",
+      activeGraph: graph,
+      activeCollapsed: new Set(),
+      viewport: { x: 0, y: 0, zoom: 1 },
+      schemaOverrides: { price: "number", category: "string" },
+      derivedColumns: [{ name: "total", expression: "price * 2" }],
+    });
+
+    const savedBlob = createObjectURLSpy.mock.calls[0]?.[0];
+    const zip = await JSZip.loadAsync(savedBlob as Blob);
+    const budaJson = JSON.parse(await zip.file("buda.json")!.async("string")) as {
+      version: number;
+      schema: Record<string, string>;
+      derivedColumns: Array<{ name: string; expression: string }>;
+    };
+
+    expect(budaJson.version).toBe(3);
+    expect(budaJson.schema).toEqual({ price: "number", category: "string" });
+    expect(budaJson.derivedColumns).toEqual([{ name: "total", expression: "price * 2" }]);
   });
 });

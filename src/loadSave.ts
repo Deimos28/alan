@@ -1,10 +1,15 @@
 // ---------------------------------------------------------------------------
 // Save / Load — serialize BuDa graphs to/from zip files.
 //
-// Format v2 (current):
+// Format v3 (current):
 //   data.csv  — one row per leaf node, stable row id + hierarchy + connected
-//   buda.json — version:2, activeViewId, views[] (each with projection,
-//               layout, collapsed, viewport)
+//   buda.json — version:3, activeViewId, schema (overrides), derivedColumns[],
+//               views[] (each with projection, layout, collapsed, viewport,
+//               formattingRules[])
+//
+// Format v2 (legacy, auto-migrated on load):
+//   Same data.csv; buda.json had version:2, activeViewId, views[] without
+//   schema overrides or derived columns.
 //
 // Format v1 (legacy, auto-migrated on load):
 //   Same data.csv; buda.json had a flat structure with a single projection,
@@ -82,8 +87,41 @@ const v2BudaJsonSchema = z.object({
   views: z.array(v2ViewSchema).min(1),
 });
 
+// ---------------------------------------------------------------------------
+// v3 schema
+// ---------------------------------------------------------------------------
+
+const overrideTypeSchema = z.enum(["string", "number", "boolean", "date", "datetime"]);
+const schemaOverridesZodSchema = z.record(z.string(), overrideTypeSchema);
+
+const derivedColumnSavedSchema = z.object({
+  name: z.string().min(1),
+  expression: z.string(),
+});
+
+const formattingRuleSchema = z.object({
+  context: z.string(),
+  expression: z.string(),
+});
+
+const v3ViewSchema = v2ViewSchema.extend({
+  formattingRules: z.array(formattingRuleSchema).optional().default([]),
+});
+
+const v3BudaJsonSchema = z.object({
+  version: z.literal(3),
+  activeViewId: z.string().min(1),
+  schema: schemaOverridesZodSchema.optional().default({}),
+  derivedColumns: z.array(derivedColumnSavedSchema).optional().default([]),
+  views: z.array(v3ViewSchema).min(1),
+});
+
 // Discriminated on "version" — gives precise field-level errors for each variant.
-const budaJsonSchema = z.discriminatedUnion("version", [v1BudaJsonSchema, v2BudaJsonSchema]);
+const budaJsonSchema = z.discriminatedUnion("version", [
+  v1BudaJsonSchema,
+  v2BudaJsonSchema,
+  v3BudaJsonSchema,
+]);
 
 // ---------------------------------------------------------------------------
 // Error formatting
@@ -157,6 +195,10 @@ export interface SaveParams {
   activeCollapsed: Set<string>;
   /** Current Cytoscape viewport. */
   viewport: { x: number; y: number; zoom: number };
+  /** User-defined column type overrides keyed by column name. */
+  schemaOverrides: Record<string, string>;
+  /** User-defined derived column definitions (name + expression, no id). */
+  derivedColumns: Array<{ name: string; expression: string }>;
 }
 
 export async function saveGraph(params: SaveParams): Promise<void> {
@@ -207,8 +249,10 @@ export async function saveGraph(params: SaveParams): Promise<void> {
   });
 
   const budaJson = {
-    version: 2,
+    version: 3,
     activeViewId,
+    schema: params.schemaOverrides,
+    derivedColumns: params.derivedColumns,
     views: serialisedViews,
   };
 
@@ -234,6 +278,10 @@ export interface LoadResult {
   views: View[];
   activeViewId: string;
   rawData: InMemoryDataSource;
+  /** Restored column type overrides (keyed by column name). Empty for v1/v2 files. */
+  schemaOverrides: Record<string, string>;
+  /** Restored derived column definitions (no ids — caller must generate them). */
+  derivedColumns: Array<{ name: string; expression: string }>;
 }
 
 function getZipEntryUncompressedSize(file: JSZip.JSZipObject): number | null {
@@ -353,11 +401,11 @@ export async function loadGraph(file: File): Promise<LoadResult> {
     view.savedCollapsed = savedCollapsed;
     view.viewport = parsed.viewport;
 
-    return { views: [view], activeViewId: view.id, rawData };
+    return { views: [view], activeViewId: view.id, rawData, schemaOverrides: {}, derivedColumns: [] };
   }
 
   // -------------------------------------------------------------------
-  // v2
+  // v2 / v3
   // -------------------------------------------------------------------
   // All views share the same rawData. The hierarchy of the first view
   // determines which columns are available; individual views may use
@@ -386,5 +434,9 @@ export async function loadGraph(file: File): Promise<LoadResult> {
     return view;
   });
 
-  return { views, activeViewId: parsed.activeViewId, rawData };
+  // v3 restores schema overrides and derived columns; v2 returns empty defaults.
+  const schemaOverrides = parsed.version === 3 ? parsed.schema : {};
+  const derivedColumns  = parsed.version === 3 ? parsed.derivedColumns : [];
+
+  return { views, activeViewId: parsed.activeViewId, rawData, schemaOverrides, derivedColumns };
 }
