@@ -463,7 +463,9 @@ export default function App() {
     let newActiveCollapsed = currentAppState.collapsed;
 
     const newViews = viewsRef.current.map((view) => {
-      const newProjection = updateProjection ? updateProjection(view.projection) : view.projection;
+      // Empty projection means "use all columns" (keeps graphs stable during data edits).
+      const baseProjection = view.projection.length > 0 ? view.projection : newRawData.allColumns;
+      const newProjection = updateProjection ? updateProjection(baseProjection) : baseProjection;
       const newGraph = buildGraphFromProjection(newRawData, newProjection, view.graph);
       const isActive = view.id === activeVid;
       const oldCollapsed = isActive ? currentAppState.collapsed : view.savedCollapsed;

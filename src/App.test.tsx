@@ -251,6 +251,43 @@ describe("App — data source / views split", () => {
     expect(screen.queryByText(/View projection:/)).toBeNull();
     expect(screen.getAllByText("level_1").length).toBeGreaterThan(0);
   });
+
+  it("editing a cell in the Data tab does not clear the graph when projection is empty", async () => {
+    render(<App />);
+
+    // Start with default empty projection; create a node to generate derived raw data.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+
+    // Switch to Data tab.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Data" }));
+    });
+
+    // Edit the first row's first data cell (was '—').
+    const row = screen.getByText("Node n1").closest("tr");
+    expect(row).toBeTruthy();
+    const emptyCell = row!.querySelector("td.table-view__cell--editable");
+    expect(emptyCell).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(emptyCell!);
+    });
+
+    const input = screen.getByRole<HTMLInputElement>("textbox");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "eee" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+
+    // Switch back to Views tab; graph should still exist and show edited label.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Views" }));
+    });
+
+    expect(screen.getByText("eee")).toBeTruthy();
+  });
 });
 
 // ---------------------------------------------------------------------------
