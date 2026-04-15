@@ -18,6 +18,7 @@ import JSZip from "jszip";
 import Papa from "papaparse";
 import { z } from "zod";
 import { createView, type Graph, type View } from "./graph";
+import { UserFacingError } from "./fileLimits";
 import {
   RAW_ROW_ID_COL,
   buildGraphFromProjection,
@@ -218,7 +219,7 @@ export async function loadGraph(file: File): Promise<LoadResult> {
   const csvFile = zip.file("data.csv");
   const jsonFile = zip.file("buda.json");
   if (!csvFile || !jsonFile) {
-    throw new Error("Invalid BuDa file: missing data.csv or buda.json");
+    throw new UserFacingError("Invalid BuDa file: missing data.csv or buda.json");
   }
 
   const [csvText, jsonText] = await Promise.all([
@@ -230,12 +231,12 @@ export async function loadGraph(file: File): Promise<LoadResult> {
   try {
     parsedJson = JSON.parse(jsonText);
   } catch {
-    throw new Error("Invalid BuDa file: buda.json is not valid JSON.");
+    throw new UserFacingError("Invalid BuDa file: buda.json is not valid JSON.");
   }
 
   const schemaResult = budaJsonSchema.safeParse(parsedJson);
   if (!schemaResult.success) {
-    throw new Error(formatSchemaError(schemaResult.error));
+    throw new UserFacingError(formatSchemaError(schemaResult.error));
   }
 
   const { data: parsedRows } = Papa.parse<Record<string, string>>(csvText, {
