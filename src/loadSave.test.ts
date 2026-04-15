@@ -5,6 +5,8 @@ import JSZip from "jszip";
 import { addEdge, addNode, emptyGraph } from "./graph";
 import { loadGraph, saveGraph } from "./loadSave";
 import { graphToRawData } from "./projection";
+import { MAX_COLS, MAX_CSV_BYTES, MAX_JSON_BYTES, MAX_ROWS, MAX_ZIP_BYTES } from "./fileLimits";
+import Papa from "papaparse";
 
 async function makeZipFile(dataCsv: string, budaJson: object): Promise<File> {
   const zip = new JSZip();
@@ -114,6 +116,97 @@ describe("saveGraph", () => {
 });
 
 describe("loadGraph", () => {
+  it("rejects zip files above the preflight size cap", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 2,
+        activeViewId: "v1",
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+          },
+        ],
+      },
+    );
+
+    Object.defineProperty(file, "size", { value: MAX_ZIP_BYTES + 1 });
+
+    await expect(loadGraph(file)).rejects.toThrow(/File is too large to open/);
+  });
+
+  it("rejects oversized zip entries using uncompressed-size metadata", async () => {
+    const loadAsyncSpy = vi.spyOn(JSZip, "loadAsync").mockResolvedValue({
+      file(name: string) {
+        if (name === "buda.json") {
+          return {
+            _data: { uncompressedSize: MAX_JSON_BYTES + 1 },
+            async: async () => "{}",
+          } as unknown as JSZip.JSZipObject;
+        }
+        if (name === "data.csv") {
+          return {
+            _data: { uncompressedSize: MAX_CSV_BYTES + 1 },
+            async: async () => "__rowId,level_1,connected\nrow-1,A,",
+          } as unknown as JSZip.JSZipObject;
+        }
+        return null;
+      },
+    } as unknown as JSZip);
+
+    const dummy = new File([new Blob(["x"])], "buda.zip", { type: "application/zip" });
+    await expect(loadGraph(dummy)).rejects.toThrow(/buda\.json is too large|data\.csv is too large/);
+
+    loadAsyncSpy.mockRestore();
+  });
+
+  it("rejects CSVs that exceed column and row caps", async () => {
+    const loadAsyncSpy = vi.spyOn(JSZip, "loadAsync").mockResolvedValue({
+      file(name: string) {
+        if (name === "buda.json") {
+          return { _data: { uncompressedSize: 10 }, async: async () => JSON.stringify({
+            version: 2,
+            activeViewId: "v1",
+            views: [
+              {
+                id: "v1",
+                name: "Default",
+                projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+                layout: {},
+                collapsed: [],
+                viewport: { x: 0, y: 0, zoom: 1 },
+              },
+            ],
+          }) } as unknown as JSZip.JSZipObject;
+        }
+        if (name === "data.csv") {
+          return { _data: { uncompressedSize: 10 }, async: async () => "a,b\n1,2\n" } as unknown as JSZip.JSZipObject;
+        }
+        return null;
+      },
+    } as unknown as JSZip);
+
+    const papaSpy = vi
+      // Papa.parse has multiple overloads (string/stream/worker). Cast to avoid TS picking the stream overload.
+      .spyOn(Papa as unknown as { parse: (input: string, config: unknown) => unknown }, "parse")
+      .mockImplementation(() => ({
+        data: Array.from({ length: MAX_ROWS + 1 }, () => ({ a: "1" })),
+        errors: [],
+        meta: { fields: Array.from({ length: MAX_COLS + 1 }, (_, i) => `c${i}`) },
+      }));
+
+    const dummy = new File([new Blob(["x"])], "buda.zip", { type: "application/zip" });
+    await expect(loadGraph(dummy)).rejects.toThrow(/too many columns|too many rows/);
+
+    papaSpy.mockRestore();
+    loadAsyncSpy.mockRestore();
+  });
+
   it("rejects files missing required zip entries", async () => {
     const zip = new JSZip();
     zip.file("data.csv", "level_1,connected\nA,");

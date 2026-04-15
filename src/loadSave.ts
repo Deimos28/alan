@@ -18,7 +18,14 @@ import JSZip from "jszip";
 import Papa from "papaparse";
 import { z } from "zod";
 import { createView, type Graph, type View } from "./graph";
-import { UserFacingError } from "./fileLimits";
+import {
+  MAX_COLS,
+  MAX_CSV_BYTES,
+  MAX_JSON_BYTES,
+  MAX_ROWS,
+  MAX_ZIP_BYTES,
+  UserFacingError,
+} from "./fileLimits";
 import {
   RAW_ROW_ID_COL,
   buildGraphFromProjection,
@@ -213,7 +220,19 @@ export interface LoadResult {
   rawData: InMemoryDataSource;
 }
 
+function getZipEntryUncompressedSize(file: JSZip.JSZipObject): number | null {
+  const anyFile = file as unknown as { _data?: { uncompressedSize?: unknown } };
+  const size = anyFile._data?.uncompressedSize;
+  return typeof size === "number" && Number.isFinite(size) ? size : null;
+}
+
 export async function loadGraph(file: File): Promise<LoadResult> {
+  if (file.size > MAX_ZIP_BYTES) {
+    throw new UserFacingError(
+      `File is too large to open (${file.size} bytes). Max supported size is ${MAX_ZIP_BYTES} bytes.`,
+    );
+  }
+
   const zip = await JSZip.loadAsync(file);
 
   const csvFile = zip.file("data.csv");
@@ -222,10 +241,35 @@ export async function loadGraph(file: File): Promise<LoadResult> {
     throw new UserFacingError("Invalid BuDa file: missing data.csv or buda.json");
   }
 
+  const jsonSize = getZipEntryUncompressedSize(jsonFile);
+  if (jsonSize !== null && jsonSize > MAX_JSON_BYTES) {
+    throw new UserFacingError(
+      `Invalid BuDa file: buda.json is too large (${jsonSize} bytes).`,
+    );
+  }
+
+  const csvSize = getZipEntryUncompressedSize(csvFile);
+  if (csvSize !== null && csvSize > MAX_CSV_BYTES) {
+    throw new UserFacingError(
+      `Invalid BuDa file: data.csv is too large (${csvSize} bytes).`,
+    );
+  }
+
   const [csvText, jsonText] = await Promise.all([
     csvFile.async("string"),
     jsonFile.async("string"),
   ]);
+
+  if (jsonSize === null && jsonText.length > MAX_JSON_BYTES) {
+    throw new UserFacingError(
+      `Invalid BuDa file: buda.json is too large (${jsonText.length} bytes).`,
+    );
+  }
+  if (csvSize === null && csvText.length > MAX_CSV_BYTES) {
+    throw new UserFacingError(
+      `Invalid BuDa file: data.csv is too large (${csvText.length} bytes).`,
+    );
+  }
 
   let parsedJson: unknown;
   try {
@@ -239,10 +283,22 @@ export async function loadGraph(file: File): Promise<LoadResult> {
     throw new UserFacingError(formatSchemaError(schemaResult.error));
   }
 
-  const { data: parsedRows } = Papa.parse<Record<string, string>>(csvText, {
+  const parsedCsv = Papa.parse<Record<string, string>>(csvText, {
     header: true,
     skipEmptyLines: true,
   });
+  const parsedRows = parsedCsv.data;
+  const csvCols = parsedCsv.meta.fields ?? [];
+  if (csvCols.length > MAX_COLS) {
+    throw new UserFacingError(
+      `Invalid BuDa file: data.csv has too many columns (${csvCols.length}).`,
+    );
+  }
+  if (parsedRows.length > MAX_ROWS) {
+    throw new UserFacingError(
+      `Invalid BuDa file: data.csv has too many rows (${parsedRows.length}).`,
+    );
+  }
 
   const parsed = schemaResult.data;
 
