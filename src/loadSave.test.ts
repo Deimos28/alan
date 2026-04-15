@@ -18,6 +18,7 @@ async function makeZipFile(dataCsv: string, budaJson: object): Promise<File> {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("saveGraph", () => {
@@ -55,6 +56,8 @@ describe("saveGraph", () => {
     expect(anchor.download).toBe("buda.zip");
     expect(anchor.href).toBe("blob:mock");
     expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURLSpy).not.toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 1100));
     expect(revokeObjectURLSpy).toHaveBeenCalledWith("blob:mock");
     expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
 

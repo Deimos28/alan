@@ -207,7 +207,8 @@ export async function saveGraph(params: SaveParams): Promise<void> {
   a.href = url;
   a.download = "buda.zip";
   a.click();
-  URL.revokeObjectURL(url);
+  // Revoke on a delay to avoid races where revoking immediately cancels the download.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---------------------------------------------------------------------------
