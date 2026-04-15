@@ -4,6 +4,7 @@ import {
   defaultAppState,
   addNode,
   addEdge,
+  isAncestorOf,
   deleteElements,
   createParentNode,
   moveNode,
@@ -162,6 +163,69 @@ describe("addEdge", () => {
     const { graph: g3 } = addEdge(g2, a, b);
     expect(g3.nodes).toHaveLength(2);
   });
+
+  it("does not add an edge from a child to its parent", () => {
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 1, y: 1 }, parent);
+    const { graph: g3, edgeId } = addEdge(g2, child, parent);
+    expect(edgeId).toBeNull();
+    expect(g3.edges).toHaveLength(0);
+  });
+
+  it("does not add an edge from a parent to its child", () => {
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 1, y: 1 }, parent);
+    const { graph: g3, edgeId } = addEdge(g2, parent, child);
+    expect(edgeId).toBeNull();
+    expect(g3.edges).toHaveLength(0);
+  });
+
+  it("does not add an edge between a grandchild and its grandparent", () => {
+    const { graph: g1, nodeId: gp } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: parent } = addNode(g1, { x: 1, y: 1 }, gp);
+    const { graph: g3, nodeId: child } = addNode(g2, { x: 2, y: 2 }, parent);
+    const { graph: g4, edgeId } = addEdge(g3, child, gp);
+    expect(edgeId).toBeNull();
+    expect(g4.edges).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// isAncestorOf
+// ---------------------------------------------------------------------------
+
+describe("isAncestorOf", () => {
+  it("returns true for a direct parent", () => {
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 1, y: 1 }, parent);
+    expect(isAncestorOf(g2, parent, child)).toBe(true);
+  });
+
+  it("returns true for a grandparent", () => {
+    const { graph: g1, nodeId: gp } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: parent } = addNode(g1, { x: 1, y: 1 }, gp);
+    const { graph: g3, nodeId: child } = addNode(g2, { x: 2, y: 2 }, parent);
+    expect(isAncestorOf(g3, gp, child)).toBe(true);
+  });
+
+  it("returns false for unrelated nodes", () => {
+    const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 });
+    expect(isAncestorOf(g2, a, b)).toBe(false);
+  });
+
+  it("returns false when child and parent are swapped (descendant is not ancestor)", () => {
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 1, y: 1 }, parent);
+    expect(isAncestorOf(g2, child, parent)).toBe(false);
+  });
+
+  it("returns false for siblings", () => {
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: a } = addNode(g1, { x: 1, y: 1 }, parent);
+    const { graph: g3, nodeId: b } = addNode(g2, { x: 2, y: 2 }, parent);
+    expect(isAncestorOf(g3, a, b)).toBe(false);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -179,7 +243,7 @@ describe("deleteElements", () => {
     const { graph: g1, nodeId: a } = addNode(emptyGraph(), { x: 0, y: 0 });
     const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 });
     const { graph: g3, edgeId } = addEdge(g2, a, b);
-    const g4 = deleteElements(g3, new Set([edgeId]));
+    const g4 = deleteElements(g3, new Set([edgeId!]));
     expect(g4.edges).toHaveLength(0);
     expect(g4.nodes).toHaveLength(2);
   });

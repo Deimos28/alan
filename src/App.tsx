@@ -6,6 +6,7 @@ import {
   defaultAppState,
   addNode,
   addEdge,
+  isAncestorOf,
   createParentNode,
   createView,
   reparentNode,
@@ -1088,6 +1089,8 @@ export default function App() {
 
       {appState.selected.size === 2 && (() => {
         const [id1, id2] = [...appState.selected];
+        const ancestorRelated = isAncestorOf(graph, id1, id2) || isAncestorOf(graph, id2, id1);
+        if (ancestorRelated) return null;
         return (
           <button
             onClick={() => {

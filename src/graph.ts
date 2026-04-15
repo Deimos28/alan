@@ -85,11 +85,29 @@ export function _resetIdCounter(nextId = 1): void {
   void nextId;
 }
 
+/**
+ * Returns true if `candidateAncestor` is a strict ancestor of `nodeId`
+ * (i.e. appears somewhere in the parent chain above `nodeId`).
+ */
+export function isAncestorOf(graph: Graph, candidateAncestor: string, nodeId: string): boolean {
+  const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
+  let current = nodeMap.get(nodeId)?.parent ?? null;
+  while (current !== null) {
+    if (current === candidateAncestor) return true;
+    current = nodeMap.get(current)?.parent ?? null;
+  }
+  return false;
+}
+
 export function addEdge(
   graph: Graph,
   source: string,
   target: string,
-): { graph: Graph; edgeId: string } {
+): { graph: Graph; edgeId: string | null } {
+  // Disallow edges between a node and any of its ancestors/descendants.
+  if (isAncestorOf(graph, source, target) || isAncestorOf(graph, target, source)) {
+    return { graph, edgeId: null };
+  }
   const id = `n${graph.nextId}`;
   const edge: BudaEdge = { id, source, target };
   return {
