@@ -172,6 +172,7 @@ export default function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<"data" | "views">("views");
   const [rawData, setRawData] = useState<RawData | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [pendingCsv, setPendingCsv] = useState<{ rows: Record<string, string>[]; columns: string[] } | null>(null);
   const pendingCsvRef = useRef(pendingCsv);
   useEffect(() => { pendingCsvRef.current = pendingCsv; }, [pendingCsv]);
@@ -395,6 +396,7 @@ export default function App() {
       setViews(loadedViews);
       setActiveViewId(loadedActiveViewId);
       setRawData(rd);
+      setLoadError(null);
       const loadedActiveView = loadedViews.find((v) => v.id === loadedActiveViewId) ?? loadedViews[0];
       setAppState({ selected: new Set(), collapsed: loadedActiveView.savedCollapsed, hoveredId: null });
       cyRef.current?.viewport({
@@ -403,7 +405,7 @@ export default function App() {
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
-      window.alert(`Failed to load BuDa file: ${message}`);
+      setLoadError(`Failed to load BuDa file: ${message}`);
     }
   }, []);
 
@@ -706,6 +708,32 @@ export default function App() {
           </button>
         </div>
       </div>
+      {loadError !== null && (
+        <div
+          role="alert"
+          style={{
+            flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "8px 12px",
+            borderBottom: "1px solid #fee2e2",
+            background: "#fef2f2",
+            color: "#991b1b",
+            fontSize: 12,
+          }}
+        >
+          <div style={{ flex: 1 }}>{loadError}</div>
+          <button
+            type="button"
+            className="toolbar-btn"
+            onClick={() => setLoadError(null)}
+            aria-label="Dismiss load error"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         {/* Sidebar */}

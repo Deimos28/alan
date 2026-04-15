@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, cleanup, fireEvent } from "@testing-library/react";
 import App from "./App";
 import { MockCy, MockElement, type MockEvent } from "./test-utils/mockCy";
+import JSZip from "jszip";
 
 // ---------------------------------------------------------------------------
 // Module mocks — must be at top level (vi.mock is hoisted)
@@ -486,5 +487,28 @@ describe("App — CSV import", () => {
     expect(screen.getByText("Eng")).toBeTruthy();
     expect(screen.getByText("Alice")).toBeTruthy();
     expect(screen.getByText("Bob")).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Load errors
+// ---------------------------------------------------------------------------
+
+describe("App — load error UX", () => {
+  it("shows an in-app error banner when a bad .buda.zip is dropped", async () => {
+    const { getByTestId } = render(<App />);
+
+    const zip = new JSZip();
+    zip.file("data.csv", "level_1,connected\nA,");
+    const blob = await zip.generateAsync({ type: "blob" });
+    const badZip = new File([blob], "broken.zip", { type: "application/zip" });
+
+    await act(async () => {
+      fireEvent.drop(getByTestId("graph-canvas"), { dataTransfer: { files: [badZip] } });
+    });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/Failed to load BuDa file/i);
+    expect(alert.textContent).toMatch(/missing data\.csv or buda\.json/i);
   });
 });
