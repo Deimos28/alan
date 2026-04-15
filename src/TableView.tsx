@@ -12,6 +12,8 @@ interface Props {
   onAddColumn?: () => void;
   onRenameColumn?: (oldName: string, newName: string) => void;
   onDeleteColumn?: (name: string) => void;
+  /** Columns that cannot be edited (e.g. computed derived columns). */
+  readOnlyColumns?: Set<string>;
 }
 
 function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
@@ -28,9 +30,9 @@ function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
   return cache;
 }
 
-export default function TableView({ graph, rawData, onEditCell, onAddRow, onDeleteRow, onAddColumn, onRenameColumn, onDeleteColumn }: Props) {
+export default function TableView({ graph, rawData, onEditCell, onAddRow, onDeleteRow, onAddColumn, onRenameColumn, onDeleteColumn, readOnlyColumns }: Props) {
   // Prefer raw CSV rows when available — they show the original data directly.
-  if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} onAddRow={onAddRow} onDeleteRow={onDeleteRow} onAddColumn={onAddColumn} onRenameColumn={onRenameColumn} onDeleteColumn={onDeleteColumn} />;
+  if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} onAddRow={onAddRow} onDeleteRow={onDeleteRow} onAddColumn={onAddColumn} onRenameColumn={onRenameColumn} onDeleteColumn={onDeleteColumn} readOnlyColumns={readOnlyColumns} />;
   return <DerivedTable graph={graph} />;
 }
 
@@ -46,6 +48,7 @@ function RawTable({
   onAddColumn,
   onRenameColumn,
   onDeleteColumn,
+  readOnlyColumns,
 }: {
   rawData: InMemoryDataSource;
   onEditCell?: (rowId: string, col: string, value: string) => void;
@@ -54,6 +57,7 @@ function RawTable({
   onAddColumn?: () => void;
   onRenameColumn?: (oldName: string, newName: string) => void;
   onDeleteColumn?: (name: string) => void;
+  readOnlyColumns?: Set<string>;
 }) {
   // Omit empty connectedCol (e.g. when user chose "None" during CSV import)
   const cols = rawData.connectedCol
@@ -92,44 +96,52 @@ function RawTable({
         <thead>
           <tr>
             {onDeleteRow && <th className="table-view__col--action" />}
-            {cols.map((c) => (
-              <th key={c} className={onRenameColumn || onDeleteColumn ? "table-view__col--editable-header" : ""}>
-                {renamingCol?.name === c ? (
-                  <input
-                    className="table-view__cell-input"
-                    autoFocus
-                    value={renamingCol.value}
-                    onChange={(e) =>
-                      setRenamingCol((prev) => prev ? { ...prev, value: e.target.value } : null)
-                    }
-                    onBlur={commitRename}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") commitRename();
-                      if (e.key === "Escape") cancelRename();
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                ) : (
-                  <span
-                    onDoubleClick={() => {
-                      if (!onRenameColumn) return;
-                      setRenamingCol({ name: c, value: c });
-                    }}
-                  >
-                    {c}
-                  </span>
-                )}
-                {onDeleteColumn && (
-                  <button
-                    className="table-view__delete-btn table-view__delete-col-btn"
-                    aria-label={`Delete column ${c}`}
-                    onClick={() => onDeleteColumn(c)}
-                  >
-                    ×
-                  </button>
-                )}
-              </th>
-            ))}
+            {cols.map((c) => {
+              const isReadOnly = readOnlyColumns?.has(c) ?? false;
+              return (
+                <th
+                  key={c}
+                  className={!isReadOnly && (onRenameColumn || onDeleteColumn) ? "table-view__col--editable-header" : ""}
+                  style={isReadOnly ? { color: "#6b7280", fontStyle: "italic" } : undefined}
+                  title={isReadOnly ? "Derived column (read-only)" : undefined}
+                >
+                  {!isReadOnly && renamingCol?.name === c ? (
+                    <input
+                      className="table-view__cell-input"
+                      autoFocus
+                      value={renamingCol.value}
+                      onChange={(e) =>
+                        setRenamingCol((prev) => prev ? { ...prev, value: e.target.value } : null)
+                      }
+                      onBlur={commitRename}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") commitRename();
+                        if (e.key === "Escape") cancelRename();
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  ) : (
+                    <span
+                      onDoubleClick={() => {
+                        if (!onRenameColumn || isReadOnly) return;
+                        setRenamingCol({ name: c, value: c });
+                      }}
+                    >
+                      {c}
+                    </span>
+                  )}
+                  {onDeleteColumn && !isReadOnly && (
+                    <button
+                      className="table-view__delete-btn table-view__delete-col-btn"
+                      aria-label={`Delete column ${c}`}
+                      onClick={() => onDeleteColumn(c)}
+                    >
+                      ×
+                    </button>
+                  )}
+                </th>
+              );
+            })}
             {onAddColumn && (
               <th className="table-view__col--action">
                 <button
@@ -158,13 +170,15 @@ function RawTable({
                 </td>
               )}
               {cols.map((c) => {
-                const isEditing = editCell?.rowId === row.__rowId && editCell?.col === c;
+                const isReadOnly = readOnlyColumns?.has(c) ?? false;
+                const isEditing  = !isReadOnly && editCell?.rowId === row.__rowId && editCell?.col === c;
                 return (
                   <td
                     key={c}
-                    className={`${row[c] ? "" : "table-view__cell--empty"} ${onEditCell ? "table-view__cell--editable" : ""}`}
+                    className={`${row[c] ? "" : "table-view__cell--empty"} ${onEditCell && !isReadOnly ? "table-view__cell--editable" : ""}`}
+                    style={isReadOnly ? { background: "#f9fafb", color: "#6b7280" } : undefined}
                     onClick={() => {
-                      if (!onEditCell) return;
+                      if (!onEditCell || isReadOnly) return;
                       setEditCell({ rowId: row.__rowId, col: c, value: row[c] ?? "" });
                     }}
                   >

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Core } from "cytoscape";
 import { initCytoscape, renderGraph } from "./renderer";
 import {
@@ -28,6 +28,13 @@ import type { RawData } from "./projection";
 import { useSelection } from "./useSelection";
 import { useDragDrop } from "./useDragDrop";
 import { useKeyboard } from "./useKeyboard";
+import SchemaPanel from "./SchemaPanel";
+import DerivedColumnsPanel from "./DerivedColumnsPanel";
+import { inferSchema } from "./expr/inferSchema";
+import { toSchema } from "./expr/types";
+import { evaluateDerivedColumns } from "./expr/evalDerivedColumns";
+import type { DerivedColumnDef } from "./expr/evalDerivedColumns";
+import type { ExprType } from "./expr/types";
 
 // ---------------------------------------------------------------------------
 // ViewTabBar — tab strip above the canvas for switching / managing views
@@ -173,6 +180,8 @@ export default function App() {
   const [sidebarTab, setSidebarTab] = useState<"data" | "views">("views");
   const [rawData, setRawData] = useState<RawData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [schemaOverrides, setSchemaOverrides] = useState<Record<string, ExprType>>({});
+  const [derivedColumns, setDerivedColumns] = useState<DerivedColumnDef[]>([]);
   const [pendingCsv, setPendingCsv] = useState<{ rows: Record<string, string>[]; columns: string[] } | null>(null);
   const pendingCsvRef = useRef(pendingCsv);
   useEffect(() => { pendingCsvRef.current = pendingCsv; }, [pendingCsv]);
@@ -694,6 +703,51 @@ export default function App() {
   const projectionPanelKey = `${effectiveRawData.allColumns.join("\u0000")}::${effectiveProjection.join("\u0000")}`;
 
   // -----------------------------------------------------------------------
+  // Schema inference + derived column evaluation (Phase E)
+  // -----------------------------------------------------------------------
+
+  const inferredSchema = useMemo(() => inferSchema(effectiveRawData), [effectiveRawData]);
+
+  const baseSchema = useMemo(() => {
+    const s = toSchema(inferredSchema);
+    for (const [col, type] of Object.entries(schemaOverrides)) {
+      if (col in s) s[col] = type;
+    }
+    return s;
+  }, [inferredSchema, schemaOverrides]);
+
+  const { augmentedData, errors: derivedErrors, effectiveSchema } = useMemo(
+    () => evaluateDerivedColumns(effectiveRawData, baseSchema, derivedColumns),
+    [effectiveRawData, baseSchema, derivedColumns],
+  );
+
+  const derivedColumnNames = useMemo(
+    () => new Set(derivedColumns.map(d => d.name)),
+    [derivedColumns],
+  );
+
+  // Derived column handlers
+  const handleAddDerivedColumn = useCallback(() => {
+    setDerivedColumns(prev => [
+      ...prev,
+      { id: crypto.randomUUID(), name: `col_${prev.length + 1}`, expression: "" },
+    ]);
+  }, []);
+
+  const handleUpdateDerivedColumn = useCallback(
+    (id: string, changes: Partial<Pick<DerivedColumnDef, "name" | "expression">>) => {
+      setDerivedColumns(prev =>
+        prev.map(c => (c.id === id ? { ...c, ...changes } : c)),
+      );
+    },
+    [],
+  );
+
+  const handleDeleteDerivedColumn = useCallback((id: string) => {
+    setDerivedColumns(prev => prev.filter(c => c.id !== id));
+  }, []);
+
+  // -----------------------------------------------------------------------
   // Render
   // -----------------------------------------------------------------------
 
@@ -812,9 +866,26 @@ export default function App() {
                   {rawData ? "Re-import…" : "Import…"}
                 </button>
               </div>
+              <SchemaPanel
+                schema={inferredSchema}
+                columns={effectiveRawData.allColumns}
+                overrides={schemaOverrides}
+                onOverride={(col, type) =>
+                  setSchemaOverrides(prev => ({ ...prev, [col]: type }))
+                }
+              />
+              <DerivedColumnsPanel
+                columns={derivedColumns}
+                schema={effectiveSchema}
+                externalErrors={derivedErrors}
+                onAdd={handleAddDerivedColumn}
+                onUpdate={handleUpdateDerivedColumn}
+                onDelete={handleDeleteDerivedColumn}
+              />
               <TableView
                 graph={graph}
-                rawData={effectiveRawData}
+                rawData={augmentedData}
+                readOnlyColumns={derivedColumnNames}
                 onEditCell={handleEditCell}
                 onAddRow={handleAddRow}
                 onDeleteRow={handleDeleteRow}
