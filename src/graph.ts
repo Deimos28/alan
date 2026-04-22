@@ -3,12 +3,13 @@
 // All mutations go through this module. Cytoscape never owns data.
 // ---------------------------------------------------------------------------
 
+import { emptyViewRuleSets, type ViewRuleSets, type ManualOverrides } from "./styling";
+
 export interface BudaNode {
   id: string;
   label: string;
   parent: string | null; // null = root node
   sourceRowId: string | null; // stable raw-data row identity for leaf-derived nodes
-  color: string;
   position: { x: number; y: number };
   annotation: boolean; // true = user-created, not derived from source data
 }
@@ -51,6 +52,10 @@ export interface View {
   savedCollapsed: Set<string>;
   /** Cytoscape viewport snapshot restored when switching back to this view. */
   viewport: { x: number; y: number; zoom: number };
+  /** Rule sets controlling computed visual styles for this view. */
+  ruleSets: ViewRuleSets;
+  /** Per-element manual overrides applied after rule evaluation. */
+  manualOverrides: ManualOverrides;
 }
 
 export function createView(name: string, projection: string[], graph: Graph): View {
@@ -61,6 +66,8 @@ export function createView(name: string, projection: string[], graph: Graph): Vi
     graph,
     savedCollapsed: new Set(),
     viewport: { x: 0, y: 0, zoom: 1 },
+    ruleSets: emptyViewRuleSets(),
+    manualOverrides: {},
   };
 }
 
@@ -333,7 +340,6 @@ export function addNode(
     label: label ?? `Node ${id}`,
     parent,
     sourceRowId: null,
-    color: "#9ca3af", // grey-400 — default
     position,
     annotation: true,
   };

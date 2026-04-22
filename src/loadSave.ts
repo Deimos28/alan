@@ -5,7 +5,7 @@
 //   data.csv  — one row per leaf node, stable row id + hierarchy + connected
 //   buda.json — version:3, activeViewId, schema (overrides), derivedColumns[],
 //               views[] (each with projection, layout, collapsed, viewport,
-//               formattingRules[])
+//               ruleSets{}, manualOverrides{})
 //
 // Format v2 (legacy, auto-migrated on load):
 //   Same data.csv; buda.json had version:2, activeViewId, views[] without
@@ -23,6 +23,7 @@ import JSZip from "jszip";
 import Papa from "papaparse";
 import { z } from "zod";
 import { createView, type Graph, type View } from "./graph";
+import { emptyViewRuleSets, type ColourToken, type SizeToken, type WidthToken, type VisibilityToken } from "./styling";
 import {
   MAX_COLS,
   MAX_CSV_BYTES,
@@ -99,13 +100,51 @@ const derivedColumnSavedSchema = z.object({
   expression: z.string(),
 });
 
-const formattingRuleSchema = z.object({
-  context: z.string(),
-  expression: z.string(),
+// ---------------------------------------------------------------------------
+// v3 style rule schema
+// ---------------------------------------------------------------------------
+
+const colourTokenSchema: z.ZodType<ColourToken> = z.enum([
+  "slate", "grey", "red", "orange", "amber", "yellow", "lime", "green",
+  "teal", "cyan", "blue", "indigo", "violet", "purple", "pink", "white",
+]);
+const sizeTokenSchema: z.ZodType<SizeToken> = z.enum(["xs", "s", "m", "l", "xl"]);
+const widthTokenSchema: z.ZodType<WidthToken> = z.enum(["hairline", "thin", "medium", "thick", "heavy"]);
+const visibilityTokenSchema: z.ZodType<VisibilityToken> = z.enum(["visible", "hidden"]);
+const styleTokenSchema = z.union([colourTokenSchema, sizeTokenSchema, widthTokenSchema, visibilityTokenSchema]);
+
+const targetPropertySchema = z.enum([
+  "nodeColour", "nodeSize", "nodeVisibility",
+  "edgeColour", "edgeWidth", "edgeVisibility",
+]);
+
+const styleRuleSchema = z.object({
+  id: z.string().min(1),
+  predicate: z.string(),
+  property: targetPropertySchema,
+  value: styleTokenSchema,
 });
 
+const viewRuleSetsSchema = z.object({
+  nodeColour:     z.array(styleRuleSchema).optional().default([]),
+  nodeSize:       z.array(styleRuleSchema).optional().default([]),
+  nodeVisibility: z.array(styleRuleSchema).optional().default([]),
+  edgeColour:     z.array(styleRuleSchema).optional().default([]),
+  edgeWidth:      z.array(styleRuleSchema).optional().default([]),
+  edgeVisibility: z.array(styleRuleSchema).optional().default([]),
+});
+
+// manualOverrides: { [nodeOrEdgeId]: { nodeColour?: ColourToken, … } }
+// Use z.string() for the inner key (not the enum) so partial overrides validate correctly.
+const manualOverridesSchema = z.record(
+  z.string(),
+  z.record(z.string(), styleTokenSchema).optional(),
+);
+
 const v3ViewSchema = v2ViewSchema.extend({
-  formattingRules: z.array(formattingRuleSchema).optional().default([]),
+  // Factory default ensures all six arrays are present when ruleSets is omitted entirely.
+  ruleSets: viewRuleSetsSchema.optional().default(() => emptyViewRuleSets()),
+  manualOverrides: manualOverridesSchema.optional().default({}),
 });
 
 const v3BudaJsonSchema = z.object({
@@ -245,6 +284,8 @@ export async function saveGraph(params: SaveParams): Promise<void> {
       layout: buildLayout(graph),
       collapsed: buildCollapsedKeys(graph, collapsed),
       viewport: vp,
+      ruleSets: view.ruleSets,
+      manualOverrides: view.manualOverrides,
     };
   });
 
@@ -421,18 +462,34 @@ export async function loadGraph(file: File): Promise<LoadResult> {
     separator: firstViewProj.edge_rule.separator,
   };
 
-  const views: View[] = parsed.views.map((vd) => {
+  function restoreView(vd: { id: string; name: string; projection: typeof firstViewProj; layout: Record<string, { x: number; y: number }>; collapsed: string[]; viewport: { x: number; y: number; zoom: number } }): View {
     const graph = buildGraphFromProjection(rawData, vd.projection.hierarchy);
     const restoredGraph = restoreGraphPositions(graph, vd.layout);
     const savedCollapsed = restoreCollapsed(graph, vd.collapsed);
-
     const view = createView(vd.name, vd.projection.hierarchy, restoredGraph);
-    // Overwrite the auto-generated id with the saved one so activeViewId stays valid.
     (view as { id: string }).id = vd.id;
     view.savedCollapsed = savedCollapsed;
     view.viewport = vd.viewport;
     return view;
-  });
+  }
+
+  let views: View[];
+  if (parsed.version === 3) {
+    views = parsed.views.map((vd) => {
+      const view = restoreView(vd);
+      // Zod has already applied defaults for missing arrays within ruleSets.
+      view.ruleSets = vd.ruleSets as View["ruleSets"];
+      view.manualOverrides = (vd.manualOverrides ?? {}) as View["manualOverrides"];
+      return view;
+    });
+  } else {
+    views = parsed.views.map((vd) => {
+      const view = restoreView(vd);
+      view.ruleSets = emptyViewRuleSets();
+      view.manualOverrides = {};
+      return view;
+    });
+  }
 
   // v3 restores schema overrides and derived columns; v2 returns empty defaults.
   const schemaOverrides = parsed.version === 3 ? parsed.schema : {};

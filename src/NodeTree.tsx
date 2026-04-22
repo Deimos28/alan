@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import type { BudaNode } from "./graph";
+import { DEFAULT_NODE_COLOUR } from "./styling";
 
 interface Props {
   nodes: BudaNode[];
@@ -159,7 +160,7 @@ function TreeRow({
           width: 8,
           height: 8,
           borderRadius: 2,
-          background: node.color,
+          background: DEFAULT_NODE_COLOUR,
           flexShrink: 0,
         }} />
         {isEditing ? (

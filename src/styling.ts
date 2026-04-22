@@ -1,0 +1,143 @@
+// ---------------------------------------------------------------------------
+// Styling type system — used by the rule-based render pipeline.
+//
+// Phase 0: type definitions and empty rule sets only.
+// Phase 1+: rule evaluation, aggregation, and pipeline wiring.
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Palette — 16 named colours.
+// Hex values mirror Tailwind 500-shade tokens for visual consistency.
+// ---------------------------------------------------------------------------
+
+export const PALETTE = {
+  slate:  "#64748b",
+  grey:   "#6b7280",
+  red:    "#ef4444",
+  orange: "#f97316",
+  amber:  "#f59e0b",
+  yellow: "#eab308",
+  lime:   "#84cc16",
+  green:  "#22c55e",
+  teal:   "#14b8a6",
+  cyan:   "#06b6d4",
+  blue:   "#3b82f6",
+  indigo: "#6366f1",
+  violet: "#8b5cf6",
+  purple: "#a855f7",
+  pink:   "#ec4899",
+  white:  "#ffffff",
+} as const;
+
+export type ColourToken = keyof typeof PALETTE;
+
+/** Fallback node background used when no style rule or manual override applies. */
+export const DEFAULT_NODE_COLOUR: string = PALETTE["slate"]; // #64748b
+
+// ---------------------------------------------------------------------------
+// Discrete style token sets
+// ---------------------------------------------------------------------------
+
+export type SizeToken      = "xs" | "s" | "m" | "l" | "xl";
+export type WidthToken     = "hairline" | "thin" | "medium" | "thick" | "heavy";
+export type VisibilityToken = "visible" | "hidden";
+
+export type StyleToken =
+  | ColourToken
+  | SizeToken
+  | WidthToken
+  | VisibilityToken;
+
+// ---------------------------------------------------------------------------
+// Target properties — which visual attribute a rule controls.
+// ---------------------------------------------------------------------------
+
+export type NodeTargetProperty =
+  | "nodeColour"
+  | "nodeSize"
+  | "nodeVisibility";
+
+export type EdgeTargetProperty =
+  | "edgeColour"
+  | "edgeWidth"
+  | "edgeVisibility";
+
+export type TargetProperty = NodeTargetProperty | EdgeTargetProperty;
+
+// ---------------------------------------------------------------------------
+// StyleRule — one entry in an ordered rule set.
+// Evaluation is last-match-wins top-to-bottom.
+// ---------------------------------------------------------------------------
+
+export interface StyleRule {
+  id: string;
+  /** Boolean expression evaluated against the EvaluationContext. Empty string = always true. */
+  predicate: string;
+  property: TargetProperty;
+  value: StyleToken;
+}
+
+// ---------------------------------------------------------------------------
+// ViewRuleSets — six ordered arrays of rules, one per target property.
+// Stored per view; never shared across views.
+// ---------------------------------------------------------------------------
+
+export interface ViewRuleSets {
+  nodeColour:     StyleRule[];
+  nodeSize:       StyleRule[];
+  nodeVisibility: StyleRule[];
+  edgeColour:     StyleRule[];
+  edgeWidth:      StyleRule[];
+  edgeVisibility: StyleRule[];
+}
+
+export function emptyViewRuleSets(): ViewRuleSets {
+  return {
+    nodeColour:     [],
+    nodeSize:       [],
+    nodeVisibility: [],
+    edgeColour:     [],
+    edgeWidth:      [],
+    edgeVisibility: [],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// EvaluationContext — flat record of values available to rule predicates.
+//
+// Keys follow these conventions:
+//   - Plain column name: "owner", "team"        (current node's own value)
+//   - Prefixed with "a." / "b.": "a.owner"      (source/target of an edge)
+//   - Leading "@": "@is_leaf", "@depth"          (graph-structure properties)
+//   - Aggregate prefix: "SUM(calls)", "COUNT()"  (rolled-up metrics)
+// ---------------------------------------------------------------------------
+
+export type RuntimeValue = string | number | boolean | null;
+export type EvaluationContext = Record<string, RuntimeValue>;
+
+// ---------------------------------------------------------------------------
+// RuntimeRenderState — volatile singleton populated by the style pipeline.
+//
+// Cleared at the start of each pipeline run (Step 1).
+// Never persisted. Read by the renderer as the source of computed styles.
+// Phase 0: always empty — renderer falls back to DEFAULT_NODE_COLOUR.
+// ---------------------------------------------------------------------------
+
+export interface CachedNodeStyle {
+  colour?: string;
+  /** Pixel dimensions (width × height) derived from SizeToken. */
+  size?: { width: number; height: number };
+}
+
+export type RuntimeRenderState = Map<string, CachedNodeStyle>;
+
+/** Module-level singleton — the only mutable state outside React/Zustand. */
+export const runtimeRenderState: RuntimeRenderState = new Map();
+
+// ---------------------------------------------------------------------------
+// manualOverrides — per-element per-view style overrides set by the user
+// directly (not via rule sets). Applied after rule evaluation.
+// Keyed by node-id or edge-id.
+// ---------------------------------------------------------------------------
+
+export type ManualOverrides = Record<string, Partial<Record<TargetProperty, StyleToken>>>;

@@ -11,9 +11,9 @@ import { useDragDrop } from "./useDragDrop";
 function makeGraph(): Graph {
   return {
     nodes: [
-      { id: "n1", label: "One", parent: null, sourceRowId: null, color: "#999", position: { x: 0, y: 0 }, annotation: true },
-      { id: "n2", label: "Two", parent: null, sourceRowId: null, color: "#999", position: { x: 200, y: 0 }, annotation: true },
-      { id: "n3", label: "Three", parent: null, sourceRowId: null, color: "#999", position: { x: 0, y: 120 }, annotation: true },
+      { id: "n1", label: "One", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true },
+      { id: "n2", label: "Two", parent: null, sourceRowId: null, position: { x: 200, y: 0 }, annotation: true },
+      { id: "n3", label: "Three", parent: null, sourceRowId: null, position: { x: 0, y: 120 }, annotation: true },
     ],
     edges: [],
     nextId: 4,

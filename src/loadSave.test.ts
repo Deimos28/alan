@@ -2,11 +2,23 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import JSZip from "jszip";
-import { addEdge, addNode, emptyGraph } from "./graph";
+import { addEdge, addNode, emptyGraph, type View } from "./graph";
 import { loadGraph, saveGraph } from "./loadSave";
 import { graphToRawData } from "./projection";
 import { MAX_COLS, MAX_CSV_BYTES, MAX_JSON_BYTES, MAX_ROWS, MAX_ZIP_BYTES } from "./fileLimits";
+import { emptyViewRuleSets } from "./styling";
 import Papa from "papaparse";
+
+/** Minimal View fixture with required styling fields initialised to empty. */
+function testView(overrides: Pick<View, "id" | "name" | "projection" | "graph"> & Partial<View>): View {
+  return {
+    savedCollapsed: new Set(),
+    viewport: { x: 0, y: 0, zoom: 1 },
+    ruleSets: emptyViewRuleSets(),
+    manualOverrides: {},
+    ...overrides,
+  };
+}
 
 async function makeZipFile(dataCsv: string, budaJson: object): Promise<File> {
   const zip = new JSZip();
@@ -45,7 +57,7 @@ describe("saveGraph", () => {
 
     await saveGraph({
       rawData: null,
-      views: [{ id: "v1", name: "Default", projection: [], graph, savedCollapsed: new Set([a]), viewport: { x: 0, y: 0, zoom: 1 } }],
+      views: [testView({ id: "v1", name: "Default", projection: [], graph, savedCollapsed: new Set([a]) })],
       activeViewId: "v1",
       activeGraph: graph,
       activeCollapsed: collapsed,
@@ -107,7 +119,7 @@ describe("saveGraph", () => {
 
     await saveGraph({
       rawData,
-      views: [{ id: "v1", name: "Default", projection: ["level_1"], graph, savedCollapsed: new Set(), viewport: { x: 0, y: 0, zoom: 1 } }],
+      views: [testView({ id: "v1", name: "Default", projection: ["level_1"], graph })],
       activeViewId: "v1",
       activeGraph: graph,
       activeCollapsed: new Set(),
@@ -134,8 +146,8 @@ describe("saveGraph", () => {
     await saveGraph({
       rawData,
       views: [
-        { id: "v1", name: "View 1", projection: [], graph, savedCollapsed: new Set(), viewport: { x: 10, y: 20, zoom: 1.5 } },
-        { id: "v2", name: "View 2", projection: [], graph, savedCollapsed: new Set(), viewport: { x: 99, y: 99, zoom: 2 } },
+        testView({ id: "v1", name: "View 1", projection: [], graph, viewport: { x: 10, y: 20, zoom: 1.5 } }),
+        testView({ id: "v2", name: "View 2", projection: [], graph, viewport: { x: 99, y: 99, zoom: 2 } }),
       ],
       activeViewId: "v1",
       activeGraph: graph,
@@ -460,7 +472,6 @@ describe("loadGraph", () => {
             layout: {},
             collapsed: [],
             viewport: { x: 0, y: 0, zoom: 1 },
-            formattingRules: [],
           },
         ],
       },
@@ -474,6 +485,134 @@ describe("loadGraph", () => {
     expect(result.derivedColumns[1]).toEqual({ name: "label", expression: "level_1" });
     expect(result.views).toHaveLength(1);
     expect(result.activeViewId).toBe("v1");
+  });
+
+  it("v3 round-trip: ruleSets are preserved per view", async () => {
+    const rule = { id: "r1", predicate: "", property: "nodeColour", value: "blue" };
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 3,
+        activeViewId: "v1",
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+            ruleSets: { nodeColour: [rule], nodeSize: [], nodeVisibility: [], edgeColour: [], edgeWidth: [], edgeVisibility: [] },
+          },
+        ],
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.views[0].ruleSets.nodeColour).toHaveLength(1);
+    expect(result.views[0].ruleSets.nodeColour[0]).toEqual(rule);
+    expect(result.views[0].ruleSets.nodeSize).toHaveLength(0);
+  });
+
+  it("v3 round-trip: manualOverrides are preserved per view", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 3,
+        activeViewId: "v1",
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+            manualOverrides: { "some-node-id": { nodeColour: "red" } },
+          },
+        ],
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.views[0].manualOverrides).toEqual({ "some-node-id": { nodeColour: "red" } });
+  });
+
+  it("v3: missing ruleSets and manualOverrides default to empty", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 3,
+        activeViewId: "v1",
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+          },
+        ],
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.views[0].ruleSets).toEqual(emptyViewRuleSets());
+    expect(result.views[0].manualOverrides).toEqual({});
+  });
+
+  it("v2 backward compat: views get empty ruleSets and manualOverrides", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 2,
+        activeViewId: "v1",
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+          },
+        ],
+      },
+    );
+
+    const result = await loadGraph(file);
+
+    expect(result.views[0].ruleSets).toEqual(emptyViewRuleSets());
+    expect(result.views[0].manualOverrides).toEqual({});
+  });
+
+  it("v3: rejects an unknown style token in a rule", async () => {
+    const file = await makeZipFile(
+      "__rowId,level_1,connected\nrow-1,A,",
+      {
+        version: 3,
+        activeViewId: "v1",
+        views: [
+          {
+            id: "v1",
+            name: "Default",
+            projection: { hierarchy: ["level_1"], edge_rule: { type: "column", col: "connected", separator: ";" } },
+            layout: {},
+            collapsed: [],
+            viewport: { x: 0, y: 0, zoom: 1 },
+            ruleSets: {
+              nodeColour: [{ id: "r1", predicate: "", property: "nodeColour", value: "neon-pink" }],
+            },
+          },
+        ],
+      },
+    );
+
+    await expect(loadGraph(file)).rejects.toThrow(/Invalid BuDa file/);
   });
 
   it("v3: missing schema and derivedColumns fields default to empty", async () => {
@@ -536,7 +675,7 @@ describe("loadGraph", () => {
 
     await saveGraph({
       rawData,
-      views: [{ id: "v1", name: "Default", projection: [], graph, savedCollapsed: new Set(), viewport: { x: 0, y: 0, zoom: 1 } }],
+      views: [testView({ id: "v1", name: "Default", projection: [], graph })],
       activeViewId: "v1",
       activeGraph: graph,
       activeCollapsed: new Set(),

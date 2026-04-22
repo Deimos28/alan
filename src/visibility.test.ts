@@ -7,7 +7,7 @@ import type { BudaNode, BudaEdge } from "./graph";
 // ---------------------------------------------------------------------------
 
 function node(id: string, parent: string | null = null): BudaNode {
-  return { id, label: id, parent, sourceRowId: null, color: "#000", position: { x: 0, y: 0 }, annotation: true };
+  return { id, label: id, parent, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
 }
 
 function edge(id: string, source: string, target: string): BudaEdge {

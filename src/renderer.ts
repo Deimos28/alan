@@ -11,6 +11,7 @@ import cytoscape from "cytoscape";
 import type { Core, StylesheetCSS } from "cytoscape";
 import type { Graph, AppState } from "./graph";
 import { computeVisibility } from "./visibility";
+import { DEFAULT_NODE_COLOUR, runtimeRenderState } from "./styling";
 
 // ---------------------------------------------------------------------------
 // Stylesheet
@@ -177,14 +178,14 @@ export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
           data: {
             id: node.id,
             label: node.label,
-            color: node.color,
+            color: runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_COLOUR,
             parent: node.parent ?? undefined,
           },
           position: { ...node.position },
         });
       } else {
         cyNode.data("label", node.label);
-        cyNode.data("color", node.color);
+        cyNode.data("color", runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_COLOUR);
         // Only set position for leaf nodes. Compound parents are auto-sized by
         // Cytoscape from their children — overriding their position causes snapping.
         if (!cyNode.isParent()) {
@@ -198,7 +199,7 @@ export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
         data: {
           id: node.id,
           label: node.label,
-          color: node.color,
+          color: runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_COLOUR,
           parent: node.parent ?? undefined,
         },
         position: { ...node.position },

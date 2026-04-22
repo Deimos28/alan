@@ -86,11 +86,6 @@ describe("addNode", () => {
     expect(graph.nodes[0].label).toMatch(/^Node n\d+$/);
   });
 
-  it("sets the default color to grey", () => {
-    const { graph } = addNode(emptyGraph(), { x: 0, y: 0 });
-    expect(graph.nodes[0].color).toBe("#9ca3af");
-  });
-
   it("marks the node as an annotation", () => {
     const { graph } = addNode(emptyGraph(), { x: 0, y: 0 });
     expect(graph.nodes[0].annotation).toBe(true);

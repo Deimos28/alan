@@ -243,7 +243,6 @@ export function buildGraphFromProjection(
         label: nonEmpty[i],
         parent: parentId,
         sourceRowId: isLeaf ? rowId : null,
-        color: "#9ca3af",
         position: posMap.get(stableKey) ?? {
           x: 150 + i * 200,
           y: 100 + nodes.length * 80,

@@ -11,8 +11,8 @@ import { useKeyboard } from "./useKeyboard";
 function makeGraph(): Graph {
   return {
     nodes: [
-      { id: "n1", label: "One", parent: null, sourceRowId: null, color: "#999", position: { x: 0, y: 0 }, annotation: true },
-      { id: "n2", label: "Two", parent: null, sourceRowId: null, color: "#999", position: { x: 120, y: 0 }, annotation: true },
+      { id: "n1", label: "One", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true },
+      { id: "n2", label: "Two", parent: null, sourceRowId: null, position: { x: 120, y: 0 }, annotation: true },
     ],
     edges: [{ id: "n3", source: "n1", target: "n2" }],
     nextId: 4,
