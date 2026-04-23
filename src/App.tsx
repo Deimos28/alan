@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Core } from "cytoscape";
 import { initCytoscape, renderGraph } from "./renderer";
 import {
-  emptyGraph,
   defaultAppState,
   addNode,
   addEdge,
@@ -25,7 +24,6 @@ import ProjectionPanel from "./ProjectionPanel";
 import CsvImportDialog from "./CsvImportDialog";
 import type { CsvImportOptions } from "./CsvImportDialog";
 import { buildGraphFromProjection, buildStableNodeKeyMap, graphToRawData, withRowIds, RAW_ROW_ID_COL, type RawRow, type InMemoryDataSource } from "./projection";
-import type { RawData } from "./projection";
 import { useSelection } from "./useSelection";
 import { useDragDrop } from "./useDragDrop";
 import { useKeyboard } from "./useKeyboard";
@@ -36,6 +34,7 @@ import { toSchema } from "./expr/types";
 import { evaluateDerivedColumns } from "./expr/evalDerivedColumns";
 import type { DerivedColumnDef } from "./expr/evalDerivedColumns";
 import type { ExprType } from "./expr/types";
+import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
 
 // ---------------------------------------------------------------------------
 // ViewTabBar — tab strip above the canvas for switching / managing views
@@ -181,67 +180,59 @@ export default function App() {
   const [sidebarTab, setSidebarTab] = useState<"data" | "views">("views");
   const [sidebarWidth, setSidebarWidth] = useState(320);
   const [isResizing, setIsResizing] = useState(false);
-  const [rawData, setRawData] = useState<RawData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [schemaOverrides, setSchemaOverrides] = useState<Record<string, ExprType>>({});
-  const [derivedColumns, setDerivedColumns] = useState<DerivedColumnDef[]>([]);
   const [pendingCsv, setPendingCsv] = useState<{ rows: Record<string, string>[]; columns: string[] } | null>(null);
   const pendingCsvRef = useRef(pendingCsv);
   useEffect(() => { pendingCsvRef.current = pendingCsv; }, [pendingCsv]);
 
   // -----------------------------------------------------------------------
-  // Multi-view state
+  // Store — persistent/semantic state
   // -----------------------------------------------------------------------
 
-  const initialView = createView("Default", [], emptyGraph());
-  const [views, setViews] = useState<View[]>([initialView]);
-  const [activeViewId, setActiveViewId] = useState<string>(initialView.id);
+  const mutate          = useBudaStore((s) => s.mutate);
+  const undo            = useBudaStore((s) => s.undo);
+  const redo            = useBudaStore((s) => s.redo);
+  const storeSetRawData = useBudaStore((s) => s.setRawData);
+  const replaceAll      = useBudaStore((s) => s.replaceAll);
+  const views           = useBudaStore((s) => s.views);
+  const activeViewId    = useBudaStore((s) => s.activeViewId);
+  const rawData         = useBudaStore((s) => s.rawData);
+  const schemaOverrides = useBudaStore((s) => s.schemaOverrides);
+  const derivedColumns  = useBudaStore((s) => s.derivedColumnDefs);
+  const activeView      = useBudaStore(selectActiveView);
+  const graph           = activeView.graph;
+  const projection      = activeView.projection;
 
-  // Ephemeral UI state — not saved per-view (selected clears on switch)
+  // -----------------------------------------------------------------------
+  // Ephemeral UI state — not persisted
+  // -----------------------------------------------------------------------
+
   const [appState, setAppState] = useState<AppState>(defaultAppState());
-
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; modelX: number; modelY: number } | null>(null);
 
   // -----------------------------------------------------------------------
   // Refs for stable callbacks (avoid stale closures in event handlers)
   // -----------------------------------------------------------------------
 
-  const activeViewIdRef = useRef<string>(activeViewId);
-  const viewsRef = useRef<View[]>(views);
-  const graphRef = useRef<Graph>(emptyGraph());
+  const graphRef    = useRef<Graph>(graph);
   const appStateRef = useRef<AppState>(appState);
-  const rawDataRef = useRef<RawData | null>(rawData);
-  const schemaOverridesRef = useRef<Record<string, ExprType>>(schemaOverrides);
-  const derivedColumnsRef = useRef<DerivedColumnDef[]>(derivedColumns);
-
-  useEffect(() => { activeViewIdRef.current = activeViewId; }, [activeViewId]);
-  useEffect(() => { viewsRef.current = views; }, [views]);
-  useEffect(() => { appStateRef.current = appState; }, [appState]);
-  useEffect(() => { rawDataRef.current = rawData; }, [rawData]);
-  useEffect(() => { schemaOverridesRef.current = schemaOverrides; }, [schemaOverrides]);
-  useEffect(() => { derivedColumnsRef.current = derivedColumns; }, [derivedColumns]);
-
-  // graphRef must track the active view's graph
-  const activeView = views.find((v) => v.id === activeViewId) ?? views[0];
-  const graph = activeView.graph;
-  const projection = activeView.projection;
+  const rawDataRef  = useRef<InMemoryDataSource | null>(rawData);
 
   useEffect(() => { graphRef.current = graph; }, [graph]);
+  useEffect(() => { appStateRef.current = appState; }, [appState]);
+  useEffect(() => { rawDataRef.current = rawData; }, [rawData]);
 
   // -----------------------------------------------------------------------
-  // Stable setGraph — always targets the active view (reads ref, no deps)
+  // Stable setGraph — always targets the active view; always undoable.
   // -----------------------------------------------------------------------
 
   const setGraph = useCallback((updater: Graph | ((g: Graph) => Graph)) => {
-    setViews((prev) => {
-      const vid = activeViewIdRef.current;
-      return prev.map((v) => {
-        if (v.id !== vid) return v;
-        const next = typeof updater === "function" ? updater(v.graph) : updater;
-        return { ...v, graph: next };
-      });
+    mutate((draft) => {
+      const view = draft.views.find((v) => v.id === draft.activeViewId);
+      if (!view) return;
+      view.graph = typeof updater === "function" ? updater(view.graph) : updater;
     });
-  }, []); // stable — reads via ref
+  }, [mutate]);
 
   // -----------------------------------------------------------------------
   // Hook wiring
@@ -263,19 +254,23 @@ export default function App() {
     fileInputRef,
     setGraph,
     setAppState,
+    onUndo: undo,
+    onRedo: redo,
     onSave: useCallback(() => {
       const c = cyRef.current;
       if (!c) return;
       const pan = c.pan();
+      const { views: v, activeViewId: avid, rawData: rd, schemaOverrides: so, derivedColumnDefs: dcd } =
+        useBudaStore.getState();
       void saveGraph({
-        rawData: rawDataRef.current,
-        views: viewsRef.current,
-        activeViewId: activeViewIdRef.current,
+        rawData: rd,
+        views: v,
+        activeViewId: avid,
         activeGraph: graphRef.current,
         activeCollapsed: appStateRef.current.collapsed,
         viewport: { x: pan.x, y: pan.y, zoom: c.zoom() },
-        schemaOverrides: schemaOverridesRef.current,
-        derivedColumns: derivedColumnsRef.current,
+        schemaOverrides: so,
+        derivedColumns: dcd,
       });
     }, []),
   });
@@ -305,25 +300,22 @@ export default function App() {
   // -----------------------------------------------------------------------
 
   const handleSwitchView = useCallback((newViewId: string) => {
-    const currentViewId = activeViewIdRef.current;
+    const { activeViewId: currentViewId } = useBudaStore.getState();
     if (newViewId === currentViewId) return;
 
     const pan = cyRef.current?.pan() ?? { x: 0, y: 0 };
     const zoom = cyRef.current?.zoom() ?? 1;
 
-    // Save current view's ephemeral state
-    setViews((prev) =>
-      prev.map((v) =>
-        v.id === currentViewId
-          ? { ...v, savedCollapsed: appStateRef.current.collapsed, viewport: { x: pan.x, y: pan.y, zoom } }
-          : v,
-      ),
-    );
+    mutate((draft) => {
+      const current = draft.views.find((v) => v.id === draft.activeViewId);
+      if (current) {
+        current.savedCollapsed = appStateRef.current.collapsed;
+        current.viewport = { x: pan.x, y: pan.y, zoom };
+      }
+      draft.activeViewId = newViewId;
+    });
 
-    setActiveViewId(newViewId);
-
-    // Restore new view's state (read from ref — already up to date)
-    const newView = viewsRef.current.find((v) => v.id === newViewId);
+    const newView = useBudaStore.getState().views.find((v) => v.id === newViewId);
     if (newView) {
       setAppState((prev) => ({
         ...prev,
@@ -336,7 +328,7 @@ export default function App() {
         pan: { x: newView.viewport.x, y: newView.viewport.y },
       });
     }
-  }, []);
+  }, [mutate]);
 
   // -----------------------------------------------------------------------
   // View CRUD
@@ -346,21 +338,16 @@ export default function App() {
     const pan = cyRef.current?.pan() ?? { x: 0, y: 0 };
     const zoom = cyRef.current?.zoom() ?? 1;
 
-    // Snapshot current view before duplicating
-    const currentViewId = activeViewIdRef.current;
-    setViews((prev) => {
-      const current = prev.find((v) => v.id === currentViewId);
-      if (!current) return prev;
+    mutate((draft) => {
+      const current = draft.views.find((v) => v.id === draft.activeViewId);
+      if (!current) return;
 
-      const snapshotCurrent = prev.map((v) =>
-        v.id === currentViewId
-          ? { ...v, savedCollapsed: appStateRef.current.collapsed, viewport: { x: pan.x, y: pan.y, zoom } }
-          : v,
-      );
+      // Snapshot current viewport into the current view before duplicating.
+      current.savedCollapsed = appStateRef.current.collapsed;
+      current.viewport = { x: pan.x, y: pan.y, zoom };
 
-      // Duplicate: same projection + graph (positions), fresh name
       const baseName = current.name;
-      const existingNames = new Set(prev.map((v) => v.name));
+      const existingNames = new Set(draft.views.map((v) => v.name));
       let newName = `${baseName} (2)`;
       let counter = 2;
       while (existingNames.has(newName)) {
@@ -372,37 +359,43 @@ export default function App() {
       newView.savedCollapsed = new Set(appStateRef.current.collapsed);
       newView.viewport = { x: pan.x, y: pan.y, zoom };
 
-      return [...snapshotCurrent, newView];
+      // Append but do NOT switch — user must click the tab to switch.
+      draft.views.push(newView);
     });
-  }, []);
+  }, [mutate]);
 
   const handleDeleteView = useCallback((id: string) => {
-    setViews((prev) => {
-      if (prev.length <= 1) return prev;
-      const remaining = prev.filter((v) => v.id !== id);
-      // If we deleted the active view, switch to the previous one
-      if (id === activeViewIdRef.current) {
-        const idx = prev.findIndex((v) => v.id === id);
-        const nextView = remaining[Math.max(0, idx - 1)];
-        setActiveViewId(nextView.id);
-        setAppState((s) => ({
-          ...s,
-          selected: new Set(),
-          hoveredId: null,
-          collapsed: nextView.savedCollapsed,
-        }));
-        cyRef.current?.viewport({
-          zoom: nextView.viewport.zoom,
-          pan: { x: nextView.viewport.x, y: nextView.viewport.y },
-        });
+    const { views: currentViews } = useBudaStore.getState();
+    if (currentViews.length <= 1) return;
+
+    const idx = currentViews.findIndex((v) => v.id === id);
+    const deletingActive = id === useBudaStore.getState().activeViewId;
+    const nextView = deletingActive
+      ? currentViews[idx > 0 ? idx - 1 : 1]
+      : null;
+
+    mutate((draft) => {
+      draft.views.splice(idx, 1);
+      if (deletingActive && nextView) {
+        draft.activeViewId = nextView.id;
       }
-      return remaining;
     });
-  }, []);
+
+    if (deletingActive && nextView) {
+      const v = useBudaStore.getState().views.find((vv) => vv.id === nextView.id);
+      if (v) {
+        setAppState((s) => ({ ...s, selected: new Set(), hoveredId: null, collapsed: v.savedCollapsed }));
+        cyRef.current?.viewport({ zoom: v.viewport.zoom, pan: { x: v.viewport.x, y: v.viewport.y } });
+      }
+    }
+  }, [mutate]);
 
   const handleRenameView = useCallback((id: string, name: string) => {
-    setViews((prev) => prev.map((v) => (v.id === id ? { ...v, name } : v)));
-  }, []);
+    mutate((draft) => {
+      const view = draft.views.find((v) => v.id === id);
+      if (view) view.name = name;
+    });
+  }, [mutate]);
 
   // -----------------------------------------------------------------------
   // Load
@@ -410,22 +403,10 @@ export default function App() {
 
   const handleLoad = useCallback(async (file: File) => {
     try {
-      const {
-        views: loadedViews,
-        activeViewId: loadedActiveViewId,
-        rawData: rd,
-        schemaOverrides: loadedOverrides,
-        derivedColumns: loadedDerived,
-      } = await loadGraph(file);
-      setViews(loadedViews);
-      setActiveViewId(loadedActiveViewId);
-      setRawData(rd);
-      setSchemaOverrides(loadedOverrides as Record<string, ExprType>);
-      setDerivedColumns(
-        loadedDerived.map((d) => ({ id: crypto.randomUUID(), name: d.name, expression: d.expression })),
-      );
+      const result = await loadGraph(file);
+      replaceAll(loadResultToStoreState(result));
       setLoadError(null);
-      const loadedActiveView = loadedViews.find((v) => v.id === loadedActiveViewId) ?? loadedViews[0];
+      const loadedActiveView = result.views.find((v) => v.id === result.activeViewId) ?? result.views[0];
       setAppState({ selected: new Set(), collapsed: loadedActiveView.savedCollapsed, hoveredId: null });
       cyRef.current?.viewport({
         zoom: loadedActiveView.viewport.zoom,
@@ -435,7 +416,7 @@ export default function App() {
       const message = err instanceof Error ? err.message : "Unknown error";
       setLoadError(`Failed to load BuDa file: ${message}`);
     }
-  }, []);
+  }, [replaceAll]);
 
   // -----------------------------------------------------------------------
   // Projection
@@ -445,7 +426,7 @@ export default function App() {
     const currentGraph = graphRef.current;
     const currentAppState = appStateRef.current;
     const effectiveRawData = rawDataRef.current ?? graphToRawData(currentGraph);
-    if (!rawDataRef.current) setRawData(effectiveRawData);
+    if (!rawDataRef.current) storeSetRawData(effectiveRawData);
 
     const oldStableKeyMap = buildStableNodeKeyMap(currentGraph.nodes);
     const collapsedKeys = new Set(
@@ -463,35 +444,28 @@ export default function App() {
         .map((n) => n.id),
     );
 
-    setViews((prev) =>
-      prev.map((v) =>
-        v.id === activeViewIdRef.current
-          ? { ...v, projection: newProjection, graph: newGraph }
-          : v,
-      ),
-    );
+    mutate((draft) => {
+      const view = draft.views.find((v) => v.id === draft.activeViewId);
+      if (!view) return;
+      view.projection = newProjection;
+      view.graph = newGraph;
+    });
     setAppState((prev) => ({ ...prev, collapsed: newCollapsed, selected: new Set() }));
-  }, []);
+  }, [mutate, storeSetRawData]);
 
   // -----------------------------------------------------------------------
   // Table mutations (edit cell, add row, delete row)
-  //
-  // All three share the same "rebuild every view's graph from new rawData
-  // while translating collapsed state through stable keys" pattern, so the
-  // logic lives in applyRawDataUpdate and the three handlers just prepare
-  // the updated RawData and delegate.
   // -----------------------------------------------------------------------
 
   const applyRawDataUpdate = useCallback((
-    newRawData: RawData,
+    newRawData: InMemoryDataSource,
     updateProjection?: (p: string[]) => string[],
   ) => {
-    const activeVid = activeViewIdRef.current;
+    const { activeViewId: activeVid, views: currentViews } = useBudaStore.getState();
     const currentAppState = appStateRef.current;
     let newActiveCollapsed = currentAppState.collapsed;
 
-    const newViews = viewsRef.current.map((view) => {
-      // Empty projection means "use all columns" (keeps graphs stable during data edits).
+    const updatedViews = currentViews.map((view) => {
       const baseProjection = view.projection.length > 0 ? view.projection : newRawData.allColumns;
       const newProjection = updateProjection ? updateProjection(baseProjection) : baseProjection;
       const newGraph = buildGraphFromProjection(newRawData, newProjection, view.graph);
@@ -513,13 +487,11 @@ export default function App() {
       return { ...view, projection: newProjection, graph: newGraph, savedCollapsed: isActive ? view.savedCollapsed : newCollapsed };
     });
 
-    setRawData(newRawData);
-    setViews(newViews);
+    storeSetRawData(newRawData);
+    mutate((draft) => { draft.views = updatedViews; });
     setAppState((s) => ({ ...s, collapsed: newActiveCollapsed }));
-  }, []);
+  }, [mutate, storeSetRawData]);
 
-  // Resolve the working rawData: use the explicit imported data when available,
-  // otherwise crystallise a derived snapshot from the current graph on first edit.
   const effectiveRd = useCallback(
     () => rawDataRef.current ?? graphToRawData(graphRef.current),
     [],
@@ -540,10 +512,8 @@ export default function App() {
     for (const col of [...rd.allColumns, ...(rd.connectedCol ? [rd.connectedCol] : [])]) {
       emptyRow[col] = "";
     }
-    // Empty row produces no nodes — skip the full graph rebuild and just
-    // append to rawData so the row is visible for immediate editing.
-    setRawData({ ...rd, rows: [...rd.rows, emptyRow] });
-  }, [effectiveRd]);
+    storeSetRawData({ ...rd, rows: [...rd.rows, emptyRow] });
+  }, [effectiveRd, storeSetRawData]);
 
   const handleDeleteRow = useCallback((rowId: string) => {
     const rd = effectiveRd();
@@ -558,14 +528,12 @@ export default function App() {
     while (existing.has(`column_${n}`)) n++;
     const newCol = `column_${n}`;
     const newRows = rd.rows.map((row: RawRow) => ({ ...row, [newCol]: "" }));
-    // Empty column adds no nodes — skip graph rebuild, just append to allColumns.
-    setRawData({ ...rd, allColumns: [...rd.allColumns, newCol], rows: newRows });
-  }, [effectiveRd]);
+    storeSetRawData({ ...rd, allColumns: [...rd.allColumns, newCol], rows: newRows });
+  }, [effectiveRd, storeSetRawData]);
 
   const handleRenameColumn = useCallback((oldName: string, newName: string) => {
     const rd = effectiveRd();
     if (!newName.trim() || newName === oldName) return;
-    // Prevent collisions with existing column names.
     const existing = new Set([...rd.allColumns, rd.connectedCol]);
     existing.delete(oldName);
     if (existing.has(newName)) return;
@@ -603,8 +571,6 @@ export default function App() {
   // -----------------------------------------------------------------------
 
   const handleCsvFile = useCallback((file: File) => {
-    // Prefer a Worker to keep the UI responsive on large CSVs, but fall back to
-    // main-thread parsing in test environments (no Worker) and older browsers.
     if (typeof Worker !== "undefined") {
       const worker = new Worker(new URL("./csvParse.worker.ts", import.meta.url), {
         type: "module",
@@ -651,12 +617,14 @@ export default function App() {
     };
     const newGraph = buildGraphFromProjection(rawDataNew, opts.hierarchy);
     const newView = createView("Default", opts.hierarchy, newGraph);
-    setViews([newView]);
-    setActiveViewId(newView.id);
-    setRawData(rawDataNew);
+    replaceAll({
+      views: [newView],
+      activeViewId: newView.id,
+      rawData: rawDataNew,
+    });
     setAppState({ selected: new Set(), collapsed: new Set(), hoveredId: null });
     setPendingCsv(null);
-  }, []);
+  }, [replaceAll]);
 
   // -----------------------------------------------------------------------
   // Misc handlers
@@ -742,10 +710,10 @@ export default function App() {
 
   const effectiveRawData = rawData ?? graphToRawData(graph);
   const effectiveProjection = projection.length > 0 ? projection : effectiveRawData.allColumns;
-  const projectionPanelKey = `${effectiveRawData.allColumns.join("\u0000")}::${effectiveProjection.join("\u0000")}`;
+  const projectionPanelKey = `${effectiveRawData.allColumns.join(" ")}::${effectiveProjection.join(" ")}`;
 
   // -----------------------------------------------------------------------
-  // Schema inference + derived column evaluation (Phase E)
+  // Schema inference + derived column evaluation
   // -----------------------------------------------------------------------
 
   const inferredSchema = useMemo(() => inferSchema(effectiveRawData), [effectiveRawData]);
@@ -770,24 +738,37 @@ export default function App() {
 
   // Derived column handlers
   const handleAddDerivedColumn = useCallback(() => {
-    setDerivedColumns(prev => [
-      ...prev,
-      { id: crypto.randomUUID(), name: `col_${prev.length + 1}`, expression: "" },
-    ]);
-  }, []);
+    mutate((draft) => {
+      draft.derivedColumnDefs.push({
+        id: crypto.randomUUID(),
+        name: `col_${draft.derivedColumnDefs.length + 1}`,
+        expression: "",
+      });
+    });
+  }, [mutate]);
 
   const handleUpdateDerivedColumn = useCallback(
     (id: string, changes: Partial<Pick<DerivedColumnDef, "name" | "expression">>) => {
-      setDerivedColumns(prev =>
-        prev.map(c => (c.id === id ? { ...c, ...changes } : c)),
-      );
+      mutate((draft) => {
+        const col = draft.derivedColumnDefs.find((c) => c.id === id);
+        if (col) Object.assign(col, changes);
+      });
     },
-    [],
+    [mutate],
   );
 
   const handleDeleteDerivedColumn = useCallback((id: string) => {
-    setDerivedColumns(prev => prev.filter(c => c.id !== id));
-  }, []);
+    mutate((draft) => {
+      const idx = draft.derivedColumnDefs.findIndex((c) => c.id === id);
+      if (idx !== -1) draft.derivedColumnDefs.splice(idx, 1);
+    });
+  }, [mutate]);
+
+  const handleSetSchemaOverride = useCallback((col: string, type: ExprType) => {
+    mutate((draft) => {
+      draft.schemaOverrides = { ...draft.schemaOverrides, [col]: type };
+    });
+  }, [mutate]);
 
   // -----------------------------------------------------------------------
   // Render
@@ -816,15 +797,17 @@ export default function App() {
               const c = cyRef.current;
               if (!c) return;
               const pan = c.pan();
+              const { views: v, activeViewId: avid, rawData: rd, schemaOverrides: so, derivedColumnDefs: dcd } =
+                useBudaStore.getState();
               void saveGraph({
-                rawData,
-                views,
-                activeViewId,
+                rawData: rd,
+                views: v,
+                activeViewId: avid,
                 activeGraph: graphRef.current,
                 activeCollapsed: appStateRef.current.collapsed,
                 viewport: { x: pan.x, y: pan.y, zoom: c.zoom() },
-                schemaOverrides,
-                derivedColumns,
+                schemaOverrides: so,
+                derivedColumns: dcd,
               });
             }}
             className="toolbar-btn"
@@ -913,9 +896,7 @@ export default function App() {
                 schema={inferredSchema}
                 columns={effectiveRawData.allColumns}
                 overrides={schemaOverrides}
-                onOverride={(col, type) =>
-                  setSchemaOverrides(prev => ({ ...prev, [col]: type }))
-                }
+                onOverride={handleSetSchemaOverride}
               />
               <DerivedColumnsPanel
                 columns={derivedColumns}
@@ -1081,7 +1062,7 @@ export default function App() {
               : appState.selected.size === 1
               ? "Click on node in list to rename · ⌘/Ctrl+click to add a child · Delete to remove"
               : appState.selected.size === 2
-              ? "Click \u201cConnect nodes\u201d to link them"
+              ? "Click “Connect nodes” to link them"
               : "⌘C copy · ⌘X cut · Delete to remove"}
           </div>
         </div>

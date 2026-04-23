@@ -10,6 +10,7 @@ import { render, screen, act, cleanup, fireEvent } from "@testing-library/react"
 import App from "./App";
 import { MockCy, MockElement, type MockEvent } from "./test-utils/mockCy";
 import JSZip from "jszip";
+import { resetStoreForTesting } from "./store";
 
 // ---------------------------------------------------------------------------
 // Module mocks — must be at top level (vi.mock is hoisted)
@@ -22,7 +23,7 @@ vi.mock("./renderer", () => ({
   renderGraph: vi.fn(),
 }));
 
-beforeEach(() => { mockCy = new MockCy(); });
+beforeEach(() => { mockCy = new MockCy(); resetStoreForTesting(); });
 afterEach(() => { cleanup(); });
 
 // ---------------------------------------------------------------------------

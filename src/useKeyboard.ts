@@ -19,6 +19,10 @@ interface UseKeyboardOptions {
   setAppState: Dispatch<SetStateAction<AppState>>;
   /** Called when Cmd/Ctrl+S is pressed. App owns the save logic. */
   onSave?: () => void;
+  /** Called when Cmd/Ctrl+Z is pressed. */
+  onUndo?: () => void;
+  /** Called when Cmd/Ctrl+Shift+Z is pressed. */
+  onRedo?: () => void;
 }
 
 export function useKeyboard({
@@ -29,6 +33,8 @@ export function useKeyboard({
   setGraph,
   setAppState,
   onSave,
+  onUndo,
+  onRedo,
 }: UseKeyboardOptions): void {
   const clipboardRef = useRef<Clipboard | null>(null);
 
@@ -74,10 +80,22 @@ export function useKeyboard({
       if (mod && e.key === "s") {
         e.preventDefault();
         onSave?.();
+        return;
+      }
+
+      if (mod && !e.shiftKey && e.key === "z") {
+        e.preventDefault();
+        onUndo?.();
+        return;
+      }
+
+      if (mod && e.shiftKey && e.key === "z") {
+        e.preventDefault();
+        onRedo?.();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [appStateRef, cyRef, fileInputRef, graphRef, onSave, setAppState, setGraph]);
+  }, [appStateRef, cyRef, fileInputRef, graphRef, onRedo, onSave, onUndo, setAppState, setGraph]);
 }
