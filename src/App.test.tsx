@@ -532,6 +532,113 @@ describe("App — CSV import", () => {
 });
 
 // ---------------------------------------------------------------------------
+// CSV worker fallback — guards the main-thread recovery path
+//
+// jsdom has no Worker global, so the "normal" CSV tests above already take
+// the main-thread path. These tests install a mock Worker that simulates
+// browser failure modes (Vite 8 CJS→ESM interop can trip module-worker
+// onerror on some environments) to confirm that `handleCsvFile`:
+//   1. falls back when the Worker constructor throws
+//   2. falls back when the worker emits onerror before settling a result
+//   3. does NOT double-fire the fallback when onerror arrives after a
+//      successful message (the `settled` flag)
+// ---------------------------------------------------------------------------
+
+describe("App — CSV worker fallback", () => {
+  afterEach(() => {
+    // Clean up the mock Worker after each test.
+    delete (globalThis as unknown as { Worker?: unknown }).Worker;
+  });
+
+  function installWorker(impl: new (...args: unknown[]) => unknown) {
+    (globalThis as unknown as { Worker: unknown }).Worker = impl;
+  }
+
+  it("falls back to main-thread parsing when the Worker constructor throws", async () => {
+    class ThrowingWorker {
+      constructor() { throw new Error("cannot create worker"); }
+    }
+    installWorker(ThrowingWorker);
+
+    const { getByTestId } = render(<App />);
+    const csv = new File(["a,b\n1,2\n"], "x.csv", { type: "text/csv" });
+    await act(async () => {
+      fireEvent.drop(getByTestId("graph-canvas"), { dataTransfer: { files: [csv] } });
+    });
+    await act(async () => {});
+
+    // Import dialog appears (main-thread path succeeded)
+    expect(screen.getByRole("dialog", { name: "Import CSV" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add a to hierarchy" })).toBeTruthy();
+    // No error banner surfaced
+    expect(screen.queryByText(/Failed to parse CSV/)).toBeNull();
+  });
+
+  it("falls back silently when worker.onerror fires before any message", async () => {
+    class FailingWorker {
+      onmessage: ((e: unknown) => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      constructor() {
+        // Fire onerror asynchronously so the caller has time to attach handlers.
+        queueMicrotask(() => this.onerror?.(new Event("error")));
+      }
+      postMessage() { /* no-op — error fires first */ }
+      terminate() { /* no-op */ }
+    }
+    installWorker(FailingWorker);
+
+    const { getByTestId } = render(<App />);
+    const csv = new File(["col1,col2\nx,y\n"], "x.csv", { type: "text/csv" });
+    await act(async () => {
+      fireEvent.drop(getByTestId("graph-canvas"), { dataTransfer: { files: [csv] } });
+    });
+    // One extra tick for queueMicrotask + file.text() resolution
+    await act(async () => {});
+    await act(async () => {});
+
+    expect(screen.getByRole("dialog", { name: "Import CSV" })).toBeTruthy();
+    expect(screen.queryByText(/Failed to parse CSV/)).toBeNull();
+  });
+
+  it("does NOT double-fire the fallback when onerror arrives after a successful message", async () => {
+    // A late onerror (e.g. from terminate()) must not re-parse. If it did,
+    // the dialog would be dismissed and re-opened, or we'd see a duplicate
+    // set of columns because setPendingCsv would fire twice.
+    class LateErrorWorker {
+      onmessage: ((e: unknown) => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      postMessage(_msg: unknown) {
+        // Reply with a successful parse first…
+        queueMicrotask(() => {
+          this.onmessage?.({
+            data: { type: "ok", rows: [{ fromWorker: "1" }], columns: ["fromWorker"] },
+          });
+          // …then fire onerror as if the worker died afterwards.
+          queueMicrotask(() => this.onerror?.(new Event("error")));
+        });
+      }
+      terminate() { /* no-op */ }
+    }
+    installWorker(LateErrorWorker);
+
+    const { getByTestId } = render(<App />);
+    const csv = new File(["fallbackCol\nx\n"], "x.csv", { type: "text/csv" });
+    await act(async () => {
+      fireEvent.drop(getByTestId("graph-canvas"), { dataTransfer: { files: [csv] } });
+    });
+    // Let queueMicrotask chain and file.text() resolve
+    await act(async () => {});
+    await act(async () => {});
+    await act(async () => {});
+
+    // The worker's "fromWorker" column wins. If the late onerror had
+    // re-parsed on the main thread, we'd instead see "fallbackCol".
+    expect(screen.getByRole("button", { name: "Add fromWorker to hierarchy" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add fallbackCol to hierarchy" })).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Load errors
 // ---------------------------------------------------------------------------
 
