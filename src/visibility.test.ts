@@ -177,3 +177,69 @@ describe("computeVisibility", () => {
     expect(liftedEdges[0].target).toBe("p2");
   });
 });
+
+// ---------------------------------------------------------------------------
+// computeVisibility — ruleHiddenIds (Phase 3)
+// ---------------------------------------------------------------------------
+
+describe("computeVisibility — ruleHiddenIds", () => {
+  it("rule-hidden node is in hiddenIds", () => {
+    const nodes = [node("a"), node("b")];
+    const graph = { nodes, edges: [], nextId: 3 };
+    const { hiddenIds } = computeVisibility(graph, new Set(), new Set(["a"]));
+    expect(hiddenIds.has("a")).toBe(true);
+    expect(hiddenIds.has("b")).toBe(false);
+  });
+
+  it("edge to rule-hidden node is in hiddenEdgeIds", () => {
+    const nodes = [node("a"), node("b")];
+    const edges = [edge("e1", "a", "b")];
+    const graph = { nodes, edges, nextId: 3 };
+    const { hiddenEdgeIds } = computeVisibility(graph, new Set(), new Set(["a"]));
+    expect(hiddenEdgeIds.has("e1")).toBe(true);
+  });
+
+  it("rule-hidden endpoint does NOT produce a lifted edge (removed, not lifted)", () => {
+    // parent has child b (rule-hidden); edge b→c should be removed, not lifted to parent
+    const nodes = [node("parent"), node("b", "parent"), node("c")];
+    const edges = [edge("e1", "b", "c")];
+    const graph = { nodes, edges, nextId: 4 };
+    const { liftedEdges } = computeVisibility(graph, new Set(), new Set(["b"]));
+    expect(liftedEdges).toHaveLength(0);
+  });
+
+  it("collapse-hidden child still lifts when rule-hidden is a different node", () => {
+    // parent collapsed → child is collapse-hidden; child→other should lift
+    // unrelated node x is rule-hidden but does not affect this edge
+    const nodes = [node("parent"), node("child", "parent"), node("other"), node("x")];
+    const edges = [edge("e1", "child", "other")];
+    const graph = { nodes, edges, nextId: 5 };
+    const { liftedEdges } = computeVisibility(graph, new Set(["parent"]), new Set(["x"]));
+    expect(liftedEdges).toHaveLength(1);
+    expect(liftedEdges[0].source).toBe("parent");
+    expect(liftedEdges[0].target).toBe("other");
+  });
+
+  it("collapse-hidden + rule-hidden on same node: edge is removed not lifted", () => {
+    // parent collapsed → child is collapse-hidden; child is ALSO rule-hidden
+    // The rule-hidden status means the edge should be removed, not lifted
+    const nodes = [node("parent"), node("child", "parent"), node("other")];
+    const edges = [edge("e1", "child", "other")];
+    const graph = { nodes, edges, nextId: 4 };
+    const { liftedEdges, hiddenEdgeIds } = computeVisibility(
+      graph, new Set(["parent"]), new Set(["child"]),
+    );
+    expect(hiddenEdgeIds.has("e1")).toBe(true);
+    expect(liftedEdges).toHaveLength(0);
+  });
+
+  it("rule-hidden + collapse-hidden are both included in hiddenIds", () => {
+    // parent collapsed → child is collapse-hidden; x is rule-hidden
+    const nodes = [node("parent"), node("child", "parent"), node("x")];
+    const graph = { nodes, edges: [], nextId: 4 };
+    const { hiddenIds } = computeVisibility(graph, new Set(["parent"]), new Set(["x"]));
+    expect(hiddenIds.has("child")).toBe(true);  // collapse-hidden
+    expect(hiddenIds.has("x")).toBe(true);      // rule-hidden
+    expect(hiddenIds.has("parent")).toBe(false); // collapsed but still visible
+  });
+});

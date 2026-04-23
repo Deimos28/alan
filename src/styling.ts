@@ -132,7 +132,18 @@ export interface CachedNodeStyle {
   colour?: string;
   /** Pixel dimensions (width × height) derived from SizeToken. */
   size?: { width: number; height: number };
+  /** True when a nodeVisibility rule (or override) evaluates to 'hidden'. */
+  hidden?: boolean;
 }
+
+/** SizeToken → pixel dimensions. Actual values are a rendering decision per spec §7.2. */
+export const SIZE_PX: Record<SizeToken, { width: number; height: number }> = {
+  xs: { width:  60, height: 24 },
+  s:  { width:  80, height: 32 },
+  m:  { width: 120, height: 48 },
+  l:  { width: 160, height: 64 },
+  xl: { width: 200, height: 80 },
+};
 
 export type RuntimeRenderState = Map<string, CachedNodeStyle>;
 

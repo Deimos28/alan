@@ -198,3 +198,150 @@ describe("renderGraph — collapse", () => {
     expect(cy.getElementById(liftedId).length).toBe(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Phase 3 — rule-based styling via runtimeRenderState
+// ---------------------------------------------------------------------------
+
+import { runtimeRenderState, PALETTE, SIZE_PX, DEFAULT_NODE_COLOUR } from "./styling";
+
+describe("renderGraph — rule-hidden nodes (ruleHiddenIds)", () => {
+  let cy: Core;
+  let graph: Graph;
+  let aId: string, bId: string;
+
+  beforeEach(() => {
+    cy = headless();
+    const r1 = addNode(emptyGraph(), { x: 0,   y: 0 }, null, "A");
+    aId = r1.nodeId;
+    const r2 = addNode(r1.graph, { x: 100, y: 0 }, null, "B");
+    bId = r2.nodeId;
+    graph = r2.graph;
+  });
+
+  it("rule-hidden node gets display:none", () => {
+    renderGraph(cy, graph, defaultAppState(), new Set([aId]));
+    expect(cy.getElementById(aId).style("display")).toBe("none");
+  });
+
+  it("non-hidden node remains visible", () => {
+    renderGraph(cy, graph, defaultAppState(), new Set([aId]));
+    expect(cy.getElementById(bId).style("display")).toBe("element");
+  });
+
+  it("edge between rule-hidden node and visible node is suppressed (not lifted)", () => {
+    const { graph: g2 } = addEdge(graph, aId, bId);
+    renderGraph(cy, g2, defaultAppState(), new Set([aId]));
+    // Canonical edge hidden
+    expect(cy.getElementById(g2.edges[0].id).style("display")).toBe("none");
+    // No lifted edge created — rule-hidden endpoints are removed, not lifted
+    const liftedId = `lifted:${g2.edges[0].id}`;
+    expect(cy.getElementById(liftedId).length).toBe(0);
+  });
+
+  it("toggling rule-hidden off restores display:element", () => {
+    renderGraph(cy, graph, defaultAppState(), new Set([aId]));
+    renderGraph(cy, graph, defaultAppState(), new Set()); // no longer hidden
+    expect(cy.getElementById(aId).style("display")).toBe("element");
+  });
+});
+
+describe("renderGraph — colour from runtimeRenderState", () => {
+  let cy: Core;
+
+  beforeEach(() => {
+    cy = headless();
+    runtimeRenderState.clear();
+  });
+
+  it("reads node colour from runtimeRenderState", () => {
+    const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    runtimeRenderState.set(nodeId, { colour: PALETTE["red"] });
+    renderGraph(cy, graph, defaultAppState());
+    expect(cy.getElementById(nodeId).data("color")).toBe(PALETTE["red"]);
+  });
+
+  it("falls back to DEFAULT_NODE_COLOUR when runtimeRenderState has no entry", () => {
+    const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    renderGraph(cy, graph, defaultAppState());
+    expect(cy.getElementById(nodeId).data("color")).toBe(DEFAULT_NODE_COLOUR);
+  });
+});
+
+describe("renderGraph — size from runtimeRenderState", () => {
+  let cy: Core;
+
+  beforeEach(() => {
+    cy = headless();
+    runtimeRenderState.clear();
+  });
+
+  it("applies xl size style to a leaf node", () => {
+    const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    runtimeRenderState.set(nodeId, { size: SIZE_PX["xl"] });
+    renderGraph(cy, graph, defaultAppState());
+    expect(parseFloat(cy.getElementById(nodeId).style("width") as string)).toBe(SIZE_PX["xl"].width);
+    expect(parseFloat(cy.getElementById(nodeId).style("height") as string)).toBe(SIZE_PX["xl"].height);
+  });
+});
+
+describe("renderGraph — hidden-before-lifting (spec §4.2-4.4)", () => {
+  let cy: Core;
+
+  beforeEach(() => { cy = headless(); });
+
+  it("collapse lifts edge through visible ancestor when child is collapse-hidden", () => {
+    //   parent (collapsed)
+    //   └── child ─── other
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
+    const r2 = addNode(r1.graph, { x: 10, y: 10 }, r1.nodeId, "Child");
+    const r3 = addNode(r2.graph, { x: 100, y: 0 }, null, "Other");
+    const { graph } = addEdge(r3.graph, r2.nodeId, r3.nodeId);
+    const appState: AppState = { ...defaultAppState(), collapsed: new Set([r1.nodeId]) };
+    renderGraph(cy, graph, appState, new Set());
+    const liftedId = `lifted:${graph.edges[0].id}`;
+    expect(cy.getElementById(liftedId).length).toBe(1);
+  });
+
+  it("rule-hidden child does NOT produce a lifted edge (removed, not lifted)", () => {
+    //   parent ─── other
+    //   └── child (rule-hidden)  ─── other
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
+    const r2 = addNode(r1.graph, { x: 10, y: 10 }, r1.nodeId, "Child");
+    const r3 = addNode(r2.graph, { x: 100, y: 0 }, null, "Other");
+    const { graph } = addEdge(r3.graph, r2.nodeId, r3.nodeId);
+    // Child is rule-hidden; parent is NOT collapsed
+    renderGraph(cy, graph, defaultAppState(), new Set([r2.nodeId]));
+    const liftedId = `lifted:${graph.edges[0].id}`;
+    expect(cy.getElementById(liftedId).length).toBe(0);
+  });
+
+  it("collapsing node with rule-hidden descendant: edge is absent (not lifted)", () => {
+    //   parent (collapsed)
+    //   └── child (rule-hidden) ─── other
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
+    const r2 = addNode(r1.graph, { x: 10, y: 10 }, r1.nodeId, "Child");
+    const r3 = addNode(r2.graph, { x: 100, y: 0 }, null, "Other");
+    const { graph } = addEdge(r3.graph, r2.nodeId, r3.nodeId);
+    const appState: AppState = { ...defaultAppState(), collapsed: new Set([r1.nodeId]) };
+    // Child is both collapse-hidden AND rule-hidden
+    renderGraph(cy, graph, appState, new Set([r2.nodeId]));
+    const liftedId = `lifted:${graph.edges[0].id}`;
+    // Rule-hidden child: edge was culled before lifting step → no lifted edge
+    expect(cy.getElementById(liftedId).length).toBe(0);
+  });
+
+  it("position of visible node unchanged after rule-hiding an unrelated node", () => {
+    const r1 = addNode(emptyGraph(), { x: 50, y: 75 }, null, "A");
+    const r2 = addNode(r1.graph, { x: 200, y: 75 }, null, "B");
+    renderGraph(cy, r2.graph, defaultAppState(), new Set()); // baseline
+    const posBefore = cy.getElementById(r1.nodeId).position();
+
+    renderGraph(cy, r2.graph, defaultAppState(), new Set([r2.nodeId])); // hide B
+    const posAfter = cy.getElementById(r1.nodeId).position();
+
+    // A's position must not shift when B is hidden (display:none semantics)
+    expect(posAfter.x).toBeCloseTo(posBefore.x, 5);
+    expect(posAfter.y).toBeCloseTo(posBefore.y, 5);
+  });
+});

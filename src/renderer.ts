@@ -125,7 +125,12 @@ export function initCytoscape(container: HTMLElement): Core {
 // We do NOT batch-destroy and recreate because that would lose viewport state.
 // ---------------------------------------------------------------------------
 
-export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
+export function renderGraph(
+  cy: Core,
+  graph: Graph,
+  appState: AppState,
+  ruleHiddenIds: Set<string> = new Set(),
+): void {
   const nodeMap = new Map(graph.nodes.map((node) => [node.id, node]));
   const depthCache = new Map<string, number>();
   const getDepth = (id: string): number => {
@@ -186,15 +191,18 @@ export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
       } else {
         cyNode.data("label", node.label);
         cyNode.data("color", runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_COLOUR);
-        // Only set position for leaf nodes. Compound parents are auto-sized by
-        // Cytoscape from their children — overriding their position causes snapping.
+        // Only set position / size for non-compound nodes. Compound parents are
+        // auto-sized by Cytoscape from their children.
         if (!cyNode.isParent()) {
           cyNode.position(node.position);
+          const sz = runtimeRenderState.get(node.id)?.size;
+          if (sz) { cyNode.style("width", sz.width); cyNode.style("height", sz.height); }
+          else { cyNode.style("width", ""); cyNode.style("height", ""); }
         }
       }
     } else {
       // Add new node.
-      cy.add({
+      const added = cy.add({
         group: "nodes",
         data: {
           id: node.id,
@@ -204,6 +212,12 @@ export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
         },
         position: { ...node.position },
       });
+      // Apply computed size on add (same as on update).
+      const szNew = runtimeRenderState.get(node.id)?.size;
+      if (szNew && !added.isParent()) {
+        added.style("width", szNew.width);
+        added.style("height", szNew.height);
+      }
     }
   }
 
@@ -233,8 +247,12 @@ export function renderGraph(cy: Core, graph: Graph, appState: AppState): void {
 
   // ---------------------------------------------------------------------------
   // Collapse + lifted edges — computed by pure functions in visibility.ts.
+  // ruleHiddenIds (from runStylePipeline) are merged here: rule-hidden nodes
+  // get display:none and their edges are culled rather than lifted (spec §4.2).
   // ---------------------------------------------------------------------------
-  const { hiddenIds, liftedEdges, hiddenEdgeIds } = computeVisibility(graph, appState.collapsed);
+  const { hiddenIds, liftedEdges, hiddenEdgeIds } = computeVisibility(
+    graph, appState.collapsed, ruleHiddenIds,
+  );
 
   for (const node of graph.nodes) {
     cy.getElementById(node.id).style("display", hiddenIds.has(node.id) ? "none" : "element");

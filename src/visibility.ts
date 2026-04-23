@@ -113,14 +113,30 @@ export interface VisibilityResult {
 export function computeVisibility(
   graph: Graph,
   collapsed: Set<string>,
+  ruleHiddenIds: Set<string> = new Set(),
 ): VisibilityResult {
-  const hiddenIds = computeHiddenIds(graph.nodes, collapsed);
+  // Collapse-hidden: descendants of collapsed nodes.
+  const collapseHidden = computeHiddenIds(graph.nodes, collapsed);
+
+  // All hidden for display: collapse-hidden ∪ rule-hidden (spec §4.1-4.2).
+  const hiddenIds = new Set([...collapseHidden, ...ruleHiddenIds]);
+
   const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
-  const liftedEdges = computeLiftedEdges(graph.edges, nodeMap, hiddenIds);
+
+  // Edge lifting only applies to collapse-hidden nodes.
+  // Edges where either endpoint is rule-hidden are REMOVED, not lifted
+  // (spec §4.2: "Hidden nodes do not participate in edge lifting").
+  const eligibleForLift = graph.edges.filter(
+    (e) => !ruleHiddenIds.has(e.source) && !ruleHiddenIds.has(e.target),
+  );
+  const liftedEdges = computeLiftedEdges(eligibleForLift, nodeMap, collapseHidden);
+
+  // Canonical edge hidden if either endpoint is in the combined hidden set.
   const hiddenEdgeIds = new Set(
     graph.edges
       .filter((e) => hiddenIds.has(e.source) || hiddenIds.has(e.target))
       .map((e) => e.id),
   );
+
   return { hiddenIds, liftedEdges, hiddenEdgeIds };
 }

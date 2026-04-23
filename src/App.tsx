@@ -35,6 +35,7 @@ import { evaluateDerivedColumns } from "./expr/evalDerivedColumns";
 import type { DerivedColumnDef } from "./expr/evalDerivedColumns";
 import type { ExprType } from "./expr/types";
 import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
+import { runStylePipeline } from "./pipeline";
 
 // ---------------------------------------------------------------------------
 // ViewTabBar — tab strip above the canvas for switching / managing views
@@ -290,10 +291,49 @@ export default function App() {
     };
   }, []);
 
+
+  const effectiveRawData = rawData ?? graphToRawData(graph);
+  const effectiveProjection = projection.length > 0 ? projection : effectiveRawData.allColumns;
+  const projectionPanelKey = `${effectiveRawData.allColumns.join(" ")}::${effectiveProjection.join(" ")}`;
+
+  // -----------------------------------------------------------------------
+  // Schema inference + derived column evaluation
+  // -----------------------------------------------------------------------
+
+  const inferredSchema = useMemo(() => inferSchema(effectiveRawData), [effectiveRawData]);
+
+  const baseSchema = useMemo(() => {
+    const s = toSchema(inferredSchema);
+    for (const [col, type] of Object.entries(schemaOverrides)) {
+      if (col in s) s[col] = type;
+    }
+    return s;
+  }, [inferredSchema, schemaOverrides]);
+
+  const { augmentedData, errors: derivedErrors, effectiveSchema } = useMemo(
+    () => evaluateDerivedColumns(effectiveRawData, baseSchema, derivedColumns),
+    [effectiveRawData, baseSchema, derivedColumns],
+  );
+
+  const derivedColumnNames = useMemo(
+    () => new Set(derivedColumns.map(d => d.name)),
+    [derivedColumns],
+  );
+
   useEffect(() => {
     if (!cyRef.current) return;
-    renderGraph(cyRef.current, graph, appState);
-  }, [graph, appState]);
+    // Step 4 — Style: evaluate rule sets and populate runtimeRenderState.
+    const ruleHiddenIds = runStylePipeline(
+      graph,
+      activeView.ruleSets,
+      activeView.manualOverrides,
+      augmentedData.rows,
+      effectiveSchema,
+      augmentedData.separator,
+    );
+    // Steps 5-7 — Cull / Lift / Render.
+    renderGraph(cyRef.current, graph, appState, ruleHiddenIds);
+  }, [graph, appState, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema]);
 
   // -----------------------------------------------------------------------
   // View switching — snapshot current state, restore new view's state
@@ -708,33 +748,6 @@ export default function App() {
     return new Set(topLevelSelected.map((node) => node.parent)).size === 1;
   })();
 
-  const effectiveRawData = rawData ?? graphToRawData(graph);
-  const effectiveProjection = projection.length > 0 ? projection : effectiveRawData.allColumns;
-  const projectionPanelKey = `${effectiveRawData.allColumns.join(" ")}::${effectiveProjection.join(" ")}`;
-
-  // -----------------------------------------------------------------------
-  // Schema inference + derived column evaluation
-  // -----------------------------------------------------------------------
-
-  const inferredSchema = useMemo(() => inferSchema(effectiveRawData), [effectiveRawData]);
-
-  const baseSchema = useMemo(() => {
-    const s = toSchema(inferredSchema);
-    for (const [col, type] of Object.entries(schemaOverrides)) {
-      if (col in s) s[col] = type;
-    }
-    return s;
-  }, [inferredSchema, schemaOverrides]);
-
-  const { augmentedData, errors: derivedErrors, effectiveSchema } = useMemo(
-    () => evaluateDerivedColumns(effectiveRawData, baseSchema, derivedColumns),
-    [effectiveRawData, baseSchema, derivedColumns],
-  );
-
-  const derivedColumnNames = useMemo(
-    () => new Set(derivedColumns.map(d => d.name)),
-    [derivedColumns],
-  );
 
   // Derived column handlers
   const handleAddDerivedColumn = useCallback(() => {
