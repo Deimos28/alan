@@ -116,6 +116,22 @@ function lex(input: string): Token[] {
       continue;
     }
 
+    // @-prefixed system variable (@is_leaf, @depth, …).
+    // The @ is included in the token value so the evaluator can look it up
+    // in the context under its full name.
+    if (ch === '@') {
+      i++;
+      while (
+        i < input.length &&
+        ((input[i] >= 'A' && input[i] <= 'Z') ||
+          (input[i] >= 'a' && input[i] <= 'z') ||
+          (input[i] >= '0' && input[i] <= '9') ||
+          input[i] === '_')
+      ) i++;
+      tokens.push({ kind: 'IDENT', value: input.slice(start, i), start, end: i });
+      continue;
+    }
+
     // Identifier or keyword.
     if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '_') {
       while (

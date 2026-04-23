@@ -112,8 +112,13 @@ export function emptyViewRuleSets(): ViewRuleSets {
 //   - Aggregate prefix: "SUM(calls)", "COUNT()"  (rolled-up metrics)
 // ---------------------------------------------------------------------------
 
-export type RuntimeValue = string | number | boolean | null;
-export type EvaluationContext = Record<string, RuntimeValue>;
+export type { RuntimeValue } from './expr/eval';
+// EvaluationContext keys follow these conventions:
+//   plain column name        "owner", "team"      (node's own value)
+//   "a." / "b." prefix       "a.owner"            (edge endpoint — Phase 5)
+//   "@" prefix               "@is_leaf", "@depth" (system variables)
+//   aggregate form           "SUM(calls)"         (Phase 2+)
+export type EvaluationContext = Record<string, import('./expr/eval').RuntimeValue>;
 
 // ---------------------------------------------------------------------------
 // RuntimeRenderState — volatile singleton populated by the style pipeline.
