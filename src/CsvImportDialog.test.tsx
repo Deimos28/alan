@@ -52,6 +52,20 @@ describe("CsvImportDialog", () => {
     expect(spans[1].textContent).toBe("dept");
   });
 
+  it("moves a column down in the hierarchy", () => {
+    render(<CsvImportDialog columns={COLUMNS} onImport={vi.fn()} onCancel={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add dept to hierarchy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add name to hierarchy" }));
+
+    // dept is at index 0 — the ↓ button is enabled; clicking it swaps dept↔name
+    fireEvent.click(screen.getByRole("button", { name: "Move dept down" }));
+
+    const spans = screen.getAllByText(/^(dept|name)$/);
+    expect(spans[0].textContent).toBe("name");
+    expect(spans[1].textContent).toBe("dept");
+  });
+
   it("move up is disabled for the first item, move down is disabled for the last", () => {
     render(<CsvImportDialog columns={COLUMNS} onImport={vi.fn()} onCancel={vi.fn()} />);
 
@@ -102,5 +116,27 @@ describe("CsvImportDialog", () => {
 
     const importBtn = screen.getByRole<HTMLButtonElement>("button", { name: "Import" });
     expect(importBtn.disabled).toBe(true);
+  });
+
+  it("shows 'All columns selected' when every column is in the hierarchy", () => {
+    render(<CsvImportDialog columns={COLUMNS} onImport={vi.fn()} onCancel={vi.fn()} />);
+
+    for (const col of COLUMNS) {
+      fireEvent.click(screen.getByRole("button", { name: `Add ${col} to hierarchy` }));
+    }
+
+    expect(screen.getByText("All columns selected")).toBeTruthy();
+  });
+
+  it("moveUp is a no-op when called on the first item (guard branch)", () => {
+    render(<CsvImportDialog columns={COLUMNS} onImport={vi.fn()} onCancel={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add dept to hierarchy" }));
+
+    // dept is the only item — both up and down are disabled, but fireEvent bypasses that.
+    // Clicking Move up on the first item should leave the order unchanged.
+    fireEvent.click(screen.getByRole("button", { name: "Move dept up" }));
+
+    expect(screen.getByRole("button", { name: "Remove dept from hierarchy" })).toBeTruthy();
   });
 });

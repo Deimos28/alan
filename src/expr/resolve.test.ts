@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolveDependencies } from './resolve';
 import type { ColumnDefinition } from './resolve';
-import type { ColumnRef, BinaryOp, Expr } from './ast';
+import type { ColumnRef, BinaryOp, CastExpr, CaseExpr, UnaryOp, IsNullExpr, LikeExpr, Expr } from './ast';
 import * as fc from 'fast-check';
 
 // ---------------------------------------------------------------------------
@@ -109,6 +109,94 @@ describe('resolveDependencies', () => {
     const result = resolveDependencies([], new Set(['X']));
     expect(result.order).toEqual([]);
     expect(result.error).toBeUndefined();
+  });
+
+  it('tracks column references inside a unary / IS NULL expression', () => {
+    const unaryExpr: UnaryOp = {
+      kind: 'unary', op: '-', operand: col('A'), span: { start: 0, end: 0 },
+    };
+    const isNullExpr: IsNullExpr = {
+      kind: 'isnull', negated: false, operand: col('A'), span: { start: 0, end: 0 },
+    };
+    for (const expr of [unaryExpr, isNullExpr] as Expr[]) {
+      const result = resolveDependencies([{ name: 'B', expr }], new Set(['A']));
+      expect(result.error).toBeUndefined();
+      expect(result.order).toEqual(['B']);
+    }
+  });
+
+  it('tracks column references inside a LIKE expression', () => {
+    const likeExpr: LikeExpr = {
+      kind: 'like',
+      negated: false,
+      subject: col('A'),
+      pattern: col('B'),
+      span: { start: 0, end: 0 },
+    };
+    const result = resolveDependencies([{ name: 'C', expr: likeExpr }], new Set(['A', 'B']));
+    expect(result.error).toBeUndefined();
+    expect(result.order).toEqual(['C']);
+  });
+
+  it('tracks column references inside a CAST expression', () => {
+    const castExpr: CastExpr = {
+      kind: 'cast',
+      operand: col('A'),
+      targetType: 'TEXT',
+      span: { start: 0, end: 0 },
+    };
+    const result = resolveDependencies(
+      [{ name: 'B', expr: castExpr }],
+      new Set(['A']),
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.order).toEqual(['B']);
+  });
+
+  it('tracks column references inside a CASE expression (with ELSE)', () => {
+    const caseExpr: CaseExpr = {
+      kind: 'case',
+      whens: [{ condition: col('A', 0, 1), result: col('B', 5, 6) }],
+      else_: col('C', 10, 11),
+      span: { start: 0, end: 0 },
+    };
+    const result = resolveDependencies(
+      [{ name: 'D', expr: caseExpr }],
+      new Set(['A', 'B', 'C']),
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.order).toEqual(['D']);
+  });
+
+  it('tracks column references inside a CASE expression (no ELSE)', () => {
+    const caseExpr: CaseExpr = {
+      kind: 'case',
+      whens: [{ condition: col('A', 0, 1), result: col('B', 5, 6) }],
+      else_: null,
+      span: { start: 0, end: 0 },
+    };
+    const result = resolveDependencies(
+      [{ name: 'D', expr: caseExpr }],
+      new Set(['A', 'B']),
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.order).toEqual(['D']);
+  });
+
+  it('detects a cycle when a cycle node also has a non-cycle dependency (DFS backtrack)', () => {
+    // x depends only on a source column — it is NOT in the cycle.
+    // a depends on x first, then b. b depends on a → a ↔ b is the cycle.
+    // The DFS explores x first, finds a dead end (return false), then finds
+    // the cycle through b. This exercises the findCyclePath backtrack path.
+    const derived: ColumnDefinition[] = [
+      { name: 'x', expr: col('src') },
+      { name: 'a', expr: add(col('x'), col('b', 5, 6)) },
+      { name: 'b', expr: col('a', 10, 11) },
+    ];
+    const result = resolveDependencies(derived, new Set(['src']));
+    expect(result.error).toContain('Circular dependency detected');
+    expect(result.error).toContain('a');
+    expect(result.error).toContain('b');
   });
 });
 

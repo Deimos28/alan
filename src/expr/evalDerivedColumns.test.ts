@@ -143,6 +143,16 @@ describe('evaluateDerivedColumns', () => {
     expect(augmentedData.rows[0]['good']).toBe('40');
   });
 
+  it('formats datetime values as ISO datetime string', () => {
+    const raw = makeRaw([{ ts: '2024-06-01T14:30:00' }]);
+    const schema = { ts: 'datetime' as const };
+    const { augmentedData, errors } = evaluateDerivedColumns(raw, schema, [
+      def('ts_copy', 'ts'),  // pass-through — evaluate returns RtDatetime
+    ]);
+    expect(errors.size).toBe(0);
+    expect(augmentedData.rows[0]['ts_copy']).toBe('2024-06-01T14:30:00');
+  });
+
   it('formats date values as YYYY-MM-DD', () => {
     const raw = makeRaw([{ d: '2024-03-15' }]);
     const schema = { d: 'date' as const };
