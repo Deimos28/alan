@@ -103,6 +103,18 @@ export interface NodeSystemVars {
   "@depth":            number;
 }
 
+/**
+ * Schema fragment describing the types of the built-in system variables.
+ * Merge into the user-facing data schema before passing to typecheck(), so
+ * predicates like `@is_leaf AND @depth > 0` validate without "Unknown column".
+ */
+export const SYSTEM_VARS_SCHEMA: Record<string, "boolean" | "number"> = {
+  "@is_leaf":          "boolean",
+  "@child_count":      "number",
+  "@descendant_count": "number",
+  "@depth":            "number",
+};
+
 // ---------------------------------------------------------------------------
 // Public cache types.
 // ---------------------------------------------------------------------------

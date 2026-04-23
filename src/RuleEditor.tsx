@@ -15,6 +15,7 @@ import { PALETTE } from "./styling";
 import type { Schema } from "./expr/types";
 import { parse, ParseError } from "./expr/parser";
 import { typecheck } from "./expr/typecheck";
+import { SYSTEM_VARS_SCHEMA } from "./aggregate";
 
 // ---------------------------------------------------------------------------
 // Token sets
@@ -151,7 +152,10 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
     if (!text.trim()) return null; // empty = always-false, not an error
     try {
       const expr = parse(text);
-      const result = typecheck(expr, schema);
+      // Merge the data schema with the system-variable schema so predicates
+      // like `@depth = 0` or `@is_leaf AND SUM(calls) > 0` validate.
+      const fullSchema: Schema = { ...schema, ...SYSTEM_VARS_SCHEMA };
+      const result = typecheck(expr, fullSchema);
       if (result.errors.length > 0) return result.errors[0].message;
       if (result.type !== "boolean") return `Expected boolean, got ${result.type}`;
       return null;

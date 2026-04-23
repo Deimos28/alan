@@ -192,6 +192,18 @@ const FN: Record<string, FnCheck> = {
     return { type: 'boolean', error: errors[0] };
   },
 
+  // --- Aggregates (Phase 2) ---
+  // Values are precomputed by the rollup engine and looked up via the
+  // environment at evaluation time (keys like "SUM(calls)"). Here we
+  // only validate the call shape: exactly one argument that references a
+  // numeric column.
+  SUM:    aggCheck(),
+  COUNT:  aggCheck(/*count accepts any column*/ true),
+  AVG:    aggCheck(),
+  MIN:    aggCheck(),
+  MAX:    aggCheck(),
+  MEDIAN: aggCheck(),
+
   // --- Date/datetime ---
   TODAY(_args, _span) { return { type: 'date' }; },
   NOW(_args, _span)   { return { type: 'datetime' }; },
@@ -239,6 +251,25 @@ function requireArgs(expected: ExprType[], returns: ExprType): FnCheck {
       }
     }
     return { type: returns };
+  };
+}
+
+/**
+ * Signature for SUM/COUNT/AVG/MIN/MAX/MEDIAN.
+ * Accepts one argument: a numeric column (or any column if `anyType` is true
+ * for COUNT). Returns number. Actual values are precomputed by the rollup
+ * engine and injected into the runtime env under "SUM(col)" style keys.
+ */
+function aggCheck(anyType = false): FnCheck {
+  return (args, span) => {
+    if (args.length !== 1) {
+      return { type: 'number', error: { message: `Aggregate functions take exactly one argument — got ${args.length}`, span } };
+    }
+    const [t] = args;
+    if (!anyType && !isSilent(t) && t !== 'number') {
+      return { type: 'number', error: { message: `Aggregate expects a number column — got ${t}`, span } };
+    }
+    return { type: 'number' };
   };
 }
 

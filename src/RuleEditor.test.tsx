@@ -186,6 +186,75 @@ describe("RuleEditor", () => {
     expect(screen.getByText(/Unterminated string literal/i)).toBeTruthy();
   });
 
+  // ----- System variables and aggregates in predicates -----
+
+  it("predicate using @depth and @child_count type-checks without 'Unknown column'", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="nodeColour" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
+    fireEvent.change(textarea, { target: { value: "@depth = 0 AND @child_count > 1" } });
+    fireEvent.blur(textarea);
+    // No "Unknown column" error surfaced
+    expect(screen.queryByText(/Unknown column/)).toBeNull();
+    fireEvent.click(screen.getByText("Apply"));
+    expect(onApply).toHaveBeenCalled();
+  });
+
+  it("predicate using @is_leaf is accepted as boolean", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="nodeColour" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
+    fireEvent.change(textarea, { target: { value: "@is_leaf" } });
+    fireEvent.click(screen.getByText("Apply"));
+    expect(onApply).toHaveBeenCalled();
+  });
+
+  it("predicate using SUM(col) type-checks as number and compares to a threshold", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="nodeColour" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
+    fireEvent.change(textarea, { target: { value: "SUM(calls) > 1000" } });
+    fireEvent.blur(textarea);
+    expect(screen.queryByText(/Unknown function/)).toBeNull();
+    expect(screen.queryByText(/Expected boolean/)).toBeNull();
+    fireEvent.click(screen.getByText("Apply"));
+    expect(onApply).toHaveBeenCalled();
+  });
+
+  it("COUNT accepts any column type (not only numeric)", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="nodeColour" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
+    fireEvent.change(textarea, { target: { value: "COUNT(owner) > 0" } });
+    fireEvent.blur(textarea);
+    expect(screen.queryByText(/Aggregate expects a number/)).toBeNull();
+    fireEvent.click(screen.getByText("Apply"));
+    expect(onApply).toHaveBeenCalled();
+  });
+
+  it("SUM of a string column is a type error", () => {
+    render(
+      <RuleEditor rule={null} property="nodeColour" schema={schema}
+        onApply={vi.fn()} onCancel={vi.fn()} />,
+    );
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
+    fireEvent.change(textarea, { target: { value: "SUM(owner) > 0" } });
+    fireEvent.blur(textarea);
+    expect(screen.getByText(/Aggregate expects a number column/)).toBeTruthy();
+  });
+
   it("editing the predicate after a blur-error clears the visible error on change", () => {
     render(
       <RuleEditor rule={null} property="nodeColour" schema={schema}
