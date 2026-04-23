@@ -540,6 +540,22 @@ export function evaluate(
       case 'call': {
         const name = e.name.toUpperCase();
 
+        // Aggregate functions: SUM/COUNT/AVG/MIN/MAX/MEDIAN are pre-computed
+        // by the rollup engine and stored in the environment under keys like
+        // "SUM(calls)". Intercept here before evaluating args so we can
+        // construct the key from the original column name, not the resolved value.
+        if (
+          (name === 'SUM' || name === 'COUNT' || name === 'AVG' ||
+           name === 'MIN' || name === 'MAX'   || name === 'MEDIAN') &&
+          e.args.length === 1 &&
+          e.args[0].kind === 'column'
+        ) {
+          const colName = e.args[0].name;
+          const key = `${name}(${colName})`;
+          const precomputed = env[key];
+          return precomputed !== undefined ? precomputed : null;
+        }
+
         // Short-circuiting: IF and COALESCE need lazy arg evaluation.
         if (name === 'IF') {
           const cond = ev(e.args[0]);
