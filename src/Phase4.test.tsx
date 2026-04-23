@@ -98,10 +98,16 @@ describe("Phase 4 — rule CRUD", () => {
   it("deleting a rule removes it from the view", async () => {
     render(<App />);
 
-    // Add a rule
-    const addSelect = screen.getByLabelText("Add rule");
-    await act(async () => { fireEvent.change(addSelect, { target: { value: "nodeColour" } }); });
+    // Add a rule. The click drills into the RuleEditor (left-panel master-detail),
+    // so we must navigate back to the list before locating the row.
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Add rule"), { target: { value: "nodeColour" } });
+    });
     const ruleId = getActiveView().ruleSets.nodeColour[0].id;
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Back to Rules" }));
+    });
 
     // Click the delete × inside that row
     const row = screen.getByTestId(`rule-row-${ruleId}`);
@@ -115,17 +121,21 @@ describe("Phase 4 — rule CRUD", () => {
   it("move up reorders rules within a property", async () => {
     render(<App />);
 
-    // Add two rules so there's something to reorder
-    const addSelect = screen.getByLabelText("Add rule");
-    await act(async () => { fireEvent.change(addSelect, { target: { value: "nodeColour" } }); });
-    await act(async () => { fireEvent.click(screen.getByText("Cancel")); });
-
-    await act(async () => { fireEvent.change(addSelect, { target: { value: "nodeColour" } }); });
-    await act(async () => { fireEvent.click(screen.getByText("Cancel")); });
+    // Each Add drills into the editor; Cancel or Back returns to the list.
+    // RulesPanel unmounts during drill-down, so re-query "Add rule" each time.
+    const addOne = async () => {
+      await act(async () => {
+        fireEvent.change(screen.getByLabelText("Add rule"), { target: { value: "nodeColour" } });
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Back to Rules" }));
+      });
+    };
+    await addOne();
+    await addOne();
 
     const [first, second] = getActiveView().ruleSets.nodeColour;
 
-    // Click Move up on the second rule
     const row2 = screen.getByTestId(`rule-row-${second.id}`);
     await act(async () => {
       fireEvent.click(row2.querySelector("button[aria-label='Move rule up']") as HTMLButtonElement);
@@ -142,41 +152,42 @@ describe("Phase 4 — rule CRUD", () => {
 // ---------------------------------------------------------------------------
 
 describe("Phase 4 — rule isolation across views", () => {
-  it("rules added to view A do not appear in view B", async () => {
+  it("rules added to projection A do not appear in a new projection B", async () => {
     render(<App />);
 
-    // View A: add a rule
-    const addSelect = screen.getByLabelText("Add rule");
-    await act(async () => { fireEvent.change(addSelect, { target: { value: "nodeColour" } }); });
-    await act(async () => { fireEvent.click(screen.getByText("Cancel")); });
+    // Projection A: add a rule and return to the list
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Add rule"), { target: { value: "nodeColour" } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Back to Rules" }));
+    });
 
     const viewA = getActiveView();
     expect(viewA.ruleSets.nodeColour).toHaveLength(1);
 
-    // Create a second view via the duplicate button ("+" in the view tab bar)
+    // Add Projection — creates a blank projection B and switches to it.
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
-    });
-
-    // A duplicated view DOES copy rules — verify copy, then delete it from B
-    await act(async () => {
-      fireEvent.click(screen.getByText("Default (2)"));
+      fireEvent.click(screen.getByRole("button", { name: "Add Projection" }));
     });
     const viewB = getActiveView();
     expect(viewB.id).not.toBe(viewA.id);
-    expect(viewB.ruleSets.nodeColour).toHaveLength(1); // copied on duplicate
+    // Blank: no rules copied.
+    expect(viewB.ruleSets.nodeColour).toHaveLength(0);
 
-    const bRuleId = viewB.ruleSets.nodeColour[0].id;
-    const bRow = screen.getByTestId(`rule-row-${bRuleId}`);
+    // Add a rule to B (distinct from A's rule).
     await act(async () => {
-      fireEvent.click(bRow.querySelector("button[aria-label='Delete rule']") as HTMLButtonElement);
+      fireEvent.change(screen.getByLabelText("Add rule"), { target: { value: "nodeColour" } });
     });
+    const bRules = getActiveView().ruleSets.nodeColour;
+    expect(bRules).toHaveLength(1);
+    expect(bRules[0].id).not.toBe(viewA.ruleSets.nodeColour[0].id);
 
-    // B has no rule now; A still does
-    expect(getActiveView().ruleSets.nodeColour).toHaveLength(0);
+    // A still has its own single rule.
     const { views } = useBudaStore.getState();
     const stillViewA = views.find(v => v.id === viewA.id)!;
     expect(stillViewA.ruleSets.nodeColour).toHaveLength(1);
+    expect(stillViewA.ruleSets.nodeColour[0].id).not.toBe(bRules[0].id);
   });
 });
 

@@ -10,6 +10,7 @@
 import type { ViewRuleSets, TargetProperty, StyleToken } from "./styling";
 import type { StyleRule } from "./styling";
 import { PALETTE } from "./styling";
+import SectionHeader from "./ui/SectionHeader";
 
 // ---------------------------------------------------------------------------
 // Property icon helpers
@@ -91,31 +92,25 @@ export default function RulesPanel({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
-      <div style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "8px 12px 4px",
-        borderTop: "1px solid #f3f4f6",
-      }}>
-        <span style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "#9ca3af" }}>
-          Rules
-        </span>
-        <select
-          aria-label="Add rule"
-          style={{ fontSize: 11, padding: "1px 4px", border: "1px solid #d1d5db", borderRadius: 4, cursor: "pointer" }}
-          value=""
-          onChange={(e) => {
-            if (e.target.value) onAddRule(e.target.value as TargetProperty);
-            e.target.value = "";
-          }}
-        >
-          <option value="">+ Add…</option>
-          {PROP_ORDER.filter(p => !p.startsWith("edge")).map(p => (
-            <option key={p} value={p}>{PROP_LABEL[p]}</option>
-          ))}
-        </select>
-      </div>
+      <SectionHeader
+        label="Formatting Rules"
+        trailing={
+          <select
+            aria-label="Add rule"
+            style={{ fontSize: 11, padding: "1px 4px", border: "1px solid #d1d5db", borderRadius: 4, cursor: "pointer" }}
+            value=""
+            onChange={(e) => {
+              if (e.target.value) onAddRule(e.target.value as TargetProperty);
+              e.target.value = "";
+            }}
+          >
+            <option value="">+ Add…</option>
+            {PROP_ORDER.filter(p => !p.startsWith("edge")).map(p => (
+              <option key={p} value={p}>{PROP_LABEL[p]}</option>
+            ))}
+          </select>
+        }
+      />
 
       {allRules.length === 0 && (
         <div style={{ padding: "8px 12px", fontSize: 11, color: "#9ca3af" }}>

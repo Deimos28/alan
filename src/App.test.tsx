@@ -10,7 +10,7 @@ import { render, screen, act, cleanup, fireEvent } from "@testing-library/react"
 import App from "./App";
 import { MockCy, MockElement, type MockEvent } from "./test-utils/mockCy";
 import JSZip from "jszip";
-import { resetStoreForTesting } from "./store";
+import { resetStoreForTesting, useBudaStore } from "./store";
 
 // ---------------------------------------------------------------------------
 // Module mocks — must be at top level (vi.mock is hoisted)
@@ -298,134 +298,143 @@ describe("App — data source / views split", () => {
 // Multi-view
 // ---------------------------------------------------------------------------
 
+// Helpers scoped to the multi-projection tests.
+function getProjectionDropdown(): HTMLSelectElement {
+  return screen.getByLabelText<HTMLSelectElement>("Current Projection");
+}
+function clickAddProjection() {
+  fireEvent.click(screen.getByRole("button", { name: "Add Projection" }));
+}
+function switchToProjection(name: string) {
+  const select = getProjectionDropdown();
+  const option = Array.from(select.options).find(o => o.text === name);
+  if (!option) throw new Error(`No projection named "${name}"`);
+  fireEvent.change(select, { target: { value: option.value } });
+}
+
 describe("App — multiple views", () => {
-  it("renders a single 'Default' tab on first load", () => {
+  it("renders a single 'Default' projection in the dropdown on first load", () => {
     render(<App />);
-    expect(screen.getByText("Default")).toBeTruthy();
+    const select = getProjectionDropdown();
+    expect(select.options).toHaveLength(1);
+    expect(select.options[0].text).toBe("Default");
   });
 
-  it("duplicates the active view when '+' is clicked", async () => {
+  it("Add Projection appends a new blank projection named 'Default (2)'", async () => {
     render(<App />);
-    expect(screen.queryByText("Default (2)")).toBeNull();
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
-    });
-
-    expect(screen.getByText("Default (2)")).toBeTruthy();
+    await act(async () => { clickAddProjection(); });
+    const select = getProjectionDropdown();
+    const names = Array.from(select.options).map(o => o.text);
+    expect(names).toContain("Default (2)");
   });
 
-  it("switching to the duplicate starts with the same node state", async () => {
+  it("new projections start with the same nodes (same canonical graph) but blank rules", async () => {
     render(<App />);
 
-    // Add a node in the Default view
+    // Add a node in Default
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
     });
     expect(screen.getByText("Node n1")).toBeTruthy();
 
-    // Duplicate
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
-    });
+    // Add Projection creates a blank-rules projection and switches to it
+    await act(async () => { clickAddProjection(); });
 
-    // Switch to the duplicate
-    await act(async () => {
-      fireEvent.click(screen.getByText("Default (2)"));
-    });
-
-    // Duplicate has the same node
+    // Same canonical graph → n1 is still visible
     expect(screen.getByText("Node n1")).toBeTruthy();
+
+    // But the ruleSets must be empty in the new projection
+    const { views, activeViewId } = useBudaStore.getState();
+    const active = views.find(v => v.id === activeViewId)!;
+    expect(active.ruleSets.nodeColour).toHaveLength(0);
+    expect(active.manualOverrides).toEqual({});
   });
 
-  it("nodes added in one view are independent from other views", async () => {
+  it("graph edits in one projection do not propagate to the other (per-view graph)", async () => {
     render(<App />);
 
-    // Add node in Default
+    // n1 in Default
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
     });
 
-    // Duplicate
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
-    });
-
-    // Switch to duplicate and add another node
-    await act(async () => {
-      fireEvent.click(screen.getByText("Default (2)"));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
-    });
-
-    // Duplicate has n1 + n2
+    // Add Projection — switches to Default (2). At this instant both views
+    // reference the same graph snapshot, so n1 is visible.
+    await act(async () => { clickAddProjection(); });
     expect(screen.getByText("Node n1")).toBeTruthy();
+
+    // Add a second node from the new projection — only its view.graph mutates.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
     expect(screen.getByText("Node n2")).toBeTruthy();
 
-    // Switch back to Default — n2 must NOT be there
-    await act(async () => {
-      fireEvent.click(screen.getByText("Default"));
-    });
-
+    // Switch back to Default — n2 is NOT there.
+    await act(async () => { switchToProjection("Default"); });
     expect(screen.getByText("Node n1")).toBeTruthy();
     expect(screen.queryByText("Node n2")).toBeNull();
   });
 
-  it("deletes a view and switches to the preceding one", async () => {
+  it("deletes a projection via ⋯ menu > Delete and switches to the preceding one", async () => {
     render(<App />);
 
+    await act(async () => { clickAddProjection(); });
+    // Active projection is now "Default (2)"
+    expect(getProjectionDropdown().value).toBe(
+      Array.from(getProjectionDropdown().options).find(o => o.text === "Default (2)")!.value,
+    );
+
+    // Confirm the confirm() dialog
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
+      fireEvent.click(screen.getByRole("button", { name: "Projection menu" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     });
 
-    // Both tabs visible; delete the second
-    expect(screen.getByText("Default (2)")).toBeTruthy();
-
-    await act(async () => {
-      // The × button for "Default (2)" is the second delete button
-      const deleteButtons = screen.getAllByTitle("Delete view");
-      fireEvent.click(deleteButtons[1]);
-    });
-
-    expect(screen.queryByText("Default (2)")).toBeNull();
-    expect(screen.getByText("Default")).toBeTruthy();
+    const names = Array.from(getProjectionDropdown().options).map(o => o.text);
+    expect(names).toEqual(["Default"]);
+    confirmSpy.mockRestore();
   });
 
-  it("renames a view by double-clicking the tab label", async () => {
+  it("renames a projection via ⋯ menu > Rename", async () => {
     render(<App />);
 
-    const tab = screen.getByText("Default");
     await act(async () => {
-      fireEvent.dblClick(tab);
+      fireEvent.click(screen.getByRole("button", { name: "Projection menu" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
     });
 
-    const input = screen.getByDisplayValue("Default");
+    const input = screen.getByLabelText<HTMLInputElement>("Rename projection");
     await act(async () => {
       fireEvent.change(input, { target: { value: "My View" } });
       fireEvent.keyDown(input, { key: "Enter" });
     });
 
-    expect(screen.getByText("My View")).toBeTruthy();
-    expect(screen.queryByText("Default")).toBeNull();
+    const names = Array.from(getProjectionDropdown().options).map(o => o.text);
+    expect(names).toContain("My View");
+    expect(names).not.toContain("Default");
   });
 
-  it("does not show a delete button when only one view exists", () => {
+  it("Delete menuitem is disabled when only one projection exists", () => {
     render(<App />);
-    expect(screen.queryByTitle("Delete view")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Projection menu" }));
+    const deleteBtn = screen.getByRole<HTMLButtonElement>("menuitem", { name: "Delete" });
+    expect(deleteBtn.disabled).toBe(true);
   });
 
-  it("selection is cleared when switching views", async () => {
+  it("selection is cleared when switching projections", async () => {
     render(<App />);
     await act(async () => { mockCy.trigger("tap", nodeTap("n1")); });
     expect(screen.getByText(/Click on node in list to rename/)).toBeTruthy();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByText("Default (2)"));
-    });
+    await act(async () => { clickAddProjection(); });
+    // Active projection is now blank Default (2) — switch back to Default
+    await act(async () => { switchToProjection("Default"); });
 
     // After switching, selection is cleared → no rename hint
     expect(screen.queryByText(/Click on node in list to rename/)).toBeNull();

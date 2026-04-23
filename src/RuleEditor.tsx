@@ -46,6 +46,11 @@ interface Props {
   schema: Schema;
   onApply: (rule: StyleRule) => void;
   onCancel: () => void;
+  /**
+   * If provided, renders a "< Back to Rules" button at the top of the editor
+   * body. Used by the master-detail drill-down in the left panel.
+   */
+  onBack?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -135,7 +140,7 @@ function VisPicker({ value, onChange }: { value: VisibilityToken; onChange: (v: 
 // RuleEditor
 // ---------------------------------------------------------------------------
 
-export default function RuleEditor({ rule, property: initialProp, schema, onApply, onCancel }: Props) {
+export default function RuleEditor({ rule, property: initialProp, schema, onApply, onCancel, onBack }: Props) {
   const [property, setProperty] = useState<TargetProperty>(initialProp);
   const [predicate, setPredicate] = useState(rule?.predicate ?? "");
   const [value, setValue] = useState<StyleToken>(
@@ -191,6 +196,24 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
 
   return (
     <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to Rules"
+          style={{
+            alignSelf: "flex-start",
+            fontSize: 11,
+            color: "#6b7280",
+            background: "none",
+            border: "none",
+            padding: "0 0 2px 0",
+            cursor: "pointer",
+          }}
+        >
+          ← Back to Rules
+        </button>
+      )}
       <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>
         {rule ? "Edit Rule" : "New Rule"}
       </div>

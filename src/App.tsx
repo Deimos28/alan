@@ -12,7 +12,6 @@ import {
   renameNode,
   type AppState,
   type Graph,
-  type View,
 } from "./graph";
 import SidePanel from "./SidePanel";
 import "./App.css";
@@ -35,6 +34,8 @@ import { evaluateDerivedColumns } from "./expr/evalDerivedColumns";
 import type { DerivedColumnDef } from "./expr/evalDerivedColumns";
 import type { ExprType } from "./expr/types";
 import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
+import ViewSwitcher from "./ViewSwitcher";
+import SectionHeader from "./ui/SectionHeader";
 import { runStylePipeline } from "./pipeline";
 import { computeRollup } from "./aggregate";
 import { runtimeRenderState } from "./styling";
@@ -42,137 +43,6 @@ import type { TargetProperty, StyleToken, StyleRule } from "./styling";
 import RulesPanel from "./RulesPanel";
 import RuleEditor from "./RuleEditor";
 import NodeInspector from "./NodeInspector";
-
-// ---------------------------------------------------------------------------
-// ViewTabBar — tab strip above the canvas for switching / managing views
-// ---------------------------------------------------------------------------
-
-interface ViewTabBarProps {
-  views: View[];
-  activeViewId: string;
-  onSwitch: (id: string) => void;
-  onAdd: () => void;
-  onDelete: (id: string) => void;
-  onRename: (id: string, name: string) => void;
-}
-
-function ViewTabBar({ views, activeViewId, onSwitch, onAdd, onDelete, onRename }: ViewTabBarProps) {
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState("");
-
-  const commitRename = (id: string) => {
-    const trimmed = editValue.trim();
-    if (trimmed) onRename(id, trimmed);
-    setEditingId(null);
-  };
-
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 2,
-        padding: "4px 8px",
-        borderBottom: "1px solid #e5e7eb",
-        background: "#f9fafb",
-        overflowX: "auto",
-        flexShrink: 0,
-      }}
-    >
-      {views.map((view) => (
-        <div
-          key={view.id}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 3,
-            padding: "3px 8px",
-            borderRadius: 5,
-            fontSize: 12,
-            fontWeight: view.id === activeViewId ? 600 : 400,
-            color: view.id === activeViewId ? "#111827" : "#6b7280",
-            background: view.id === activeViewId ? "#fff" : "transparent",
-            boxShadow: view.id === activeViewId ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
-            cursor: "pointer",
-            userSelect: "none",
-            border: view.id === activeViewId ? "1px solid #e5e7eb" : "1px solid transparent",
-          }}
-          onClick={() => onSwitch(view.id)}
-        >
-          {editingId === view.id ? (
-            <input
-              autoFocus
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onBlur={() => commitRename(view.id)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitRename(view.id);
-                if (e.key === "Escape") setEditingId(null);
-              }}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                border: "1px solid #3b82f6",
-                borderRadius: 3,
-                padding: "0 4px",
-                outline: "none",
-                width: Math.max(60, editValue.length * 8),
-              }}
-            />
-          ) : (
-            <span
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                setEditingId(view.id);
-                setEditValue(view.name);
-              }}
-            >
-              {view.name}
-            </span>
-          )}
-          {views.length > 1 && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(view.id);
-              }}
-              style={{
-                marginLeft: 2,
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                fontSize: 11,
-                color: "#9ca3af",
-                padding: "0 1px",
-                lineHeight: 1,
-              }}
-              title="Delete view"
-            >
-              ×
-            </button>
-          )}
-        </div>
-      ))}
-      <button
-        onClick={onAdd}
-        title="Duplicate view"
-        aria-label="Duplicate view"
-        style={{
-          background: "none",
-          border: "1px dashed #d1d5db",
-          borderRadius: 5,
-          padding: "3px 8px",
-          fontSize: 12,
-          color: "#6b7280",
-          cursor: "pointer",
-        }}
-      >
-        +
-      </button>
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // App
@@ -217,9 +87,11 @@ export default function App() {
   const [appState, setAppState] = useState<AppState>(defaultAppState());
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; modelX: number; modelY: number } | null>(null);
 
-  // ---- Inspection: what the middle-panel inspector is showing ----
-  type InspectionState = { kind: "rule"; id: string; property: TargetProperty } | null;
-  const [inspectionState, setInspectionState] = useState<InspectionState>(null);
+  // ---- Left-panel mode: list of formatting rules, or drilled-down editor ----
+  type LeftPanelMode =
+    | { kind: "list" }
+    | { kind: "rule"; id: string; property: TargetProperty };
+  const [leftPanelMode, setLeftPanelMode] = useState<LeftPanelMode>({ kind: "list" });
 
   // ---- Pipeline version: incremented after each style pipeline run ----
   // Used to re-snapshot computedColours from runtimeRenderState without
@@ -402,7 +274,11 @@ export default function App() {
   // View CRUD
   // -----------------------------------------------------------------------
 
-  const handleAddView = useCallback(() => {
+  // Add a NEW BLANK projection: same projection columns and current layout
+  // (so the user has a familiar starting point), but empty rule sets and
+  // overrides. "Duplicate" semantics are intentionally not exposed — users
+  // who want a fork can add rules manually after Add Projection.
+  const handleAddBlankView = useCallback(() => {
     const pan = cyRef.current?.pan() ?? { x: 0, y: 0 };
     const zoom = cyRef.current?.zoom() ?? 1;
 
@@ -410,7 +286,7 @@ export default function App() {
       const current = draft.views.find((v) => v.id === draft.activeViewId);
       if (!current) return;
 
-      // Snapshot current viewport into the current view before duplicating.
+      // Snapshot current viewport into the current view before branching.
       current.savedCollapsed = appStateRef.current.collapsed;
       current.viewport = { x: pan.x, y: pan.y, zoom };
 
@@ -426,22 +302,11 @@ export default function App() {
       const newView = createView(newName, current.projection, graphRef.current);
       newView.savedCollapsed = new Set(appStateRef.current.collapsed);
       newView.viewport = { x: pan.x, y: pan.y, zoom };
-      // Duplicate — copy rule sets and manual overrides from the source view
-      // so the new view starts as an independent fork (spec §11.2.2).
-      newView.ruleSets = {
-        nodeColour:     [...current.ruleSets.nodeColour],
-        nodeSize:       [...current.ruleSets.nodeSize],
-        nodeVisibility: [...current.ruleSets.nodeVisibility],
-        edgeColour:     [...current.ruleSets.edgeColour],
-        edgeWidth:      [...current.ruleSets.edgeWidth],
-        edgeVisibility: [...current.ruleSets.edgeVisibility],
-      };
-      newView.manualOverrides = Object.fromEntries(
-        Object.entries(current.manualOverrides).map(([k, v]) => [k, { ...v }]),
-      );
+      // Blank rule sets + blank overrides — `createView` already sets these.
 
-      // Append but do NOT switch — user must click the tab to switch.
       draft.views.push(newView);
+      // Switch to the new projection so the user can start editing it.
+      draft.activeViewId = newView.id;
     });
   }, [mutate]);
 
@@ -901,7 +766,7 @@ export default function App() {
       const view = draft.views.find(v => v.id === draft.activeViewId);
       if (view) view.ruleSets[property].push(newRule);
     });
-    setInspectionState({ kind: "rule", id: newRule.id, property });
+    setLeftPanelMode({ kind: "rule", id: newRule.id, property });
   }, [mutate]);
 
   const handleApplyRule = useCallback((rule: StyleRule) => {
@@ -913,7 +778,7 @@ export default function App() {
       if (idx >= 0) arr[idx] = rule;
       else arr.push(rule); // newly created rule
     });
-    setInspectionState(null);
+    setLeftPanelMode({ kind: "list" });
   }, [mutate]);
 
   const handleDeleteRule = useCallback((id: string, property: TargetProperty) => {
@@ -924,7 +789,7 @@ export default function App() {
       const idx = arr.findIndex(r => r.id === id);
       if (idx >= 0) arr.splice(idx, 1);
     });
-    setInspectionState(prev => prev?.kind === "rule" && prev.id === id ? null : prev);
+    setLeftPanelMode(prev => (prev.kind === "rule" && prev.id === id ? { kind: "list" } : prev));
   }, [mutate]);
 
   const handleMoveRule = useCallback((id: string, property: TargetProperty, direction: "up" | "down") => {
@@ -1119,15 +984,59 @@ export default function App() {
             </>
           ) : (
             <>
-              <ProjectionPanel key={projectionPanelKey} rawData={effectiveRawData} projection={effectiveProjection} onApply={handleApplyProjection} embedded />
-              <RulesPanel
-                ruleSets={activeView.ruleSets}
-                selectedRuleId={inspectionState?.kind === "rule" ? inspectionState.id : null}
-                onSelectRule={(id, property) => setInspectionState({ kind: "rule", id, property })}
-                onAddRule={handleAddRule}
-                onDeleteRule={handleDeleteRule}
-                onMoveRule={handleMoveRule}
+              {/* Projection switcher sits at the very top of the Graph tab.
+                  ProjectionPanel below owns its own "Projection" section header,
+                  so we don't add another one here. */}
+              <ViewSwitcher
+                views={views}
+                activeViewId={activeViewId}
+                onSwitch={handleSwitchView}
+                onAdd={handleAddBlankView}
+                onRename={handleRenameView}
+                onDelete={handleDeleteView}
               />
+              <ProjectionPanel
+                key={projectionPanelKey}
+                rawData={effectiveRawData}
+                projection={effectiveProjection}
+                onApply={handleApplyProjection}
+                embedded
+              />
+
+              {/* FORMATTING RULES section — master-detail drill-down */}
+              {leftPanelMode.kind === "list" ? (
+                <RulesPanel
+                  ruleSets={activeView.ruleSets}
+                  selectedRuleId={null}
+                  onSelectRule={(id, property) => setLeftPanelMode({ kind: "rule", id, property })}
+                  onAddRule={handleAddRule}
+                  onDeleteRule={handleDeleteRule}
+                  onMoveRule={handleMoveRule}
+                />
+              ) : (() => {
+                const allRules = [
+                  ...activeView.ruleSets.nodeColour,
+                  ...activeView.ruleSets.nodeSize,
+                  ...activeView.ruleSets.nodeVisibility,
+                  ...activeView.ruleSets.edgeColour,
+                  ...activeView.ruleSets.edgeWidth,
+                  ...activeView.ruleSets.edgeVisibility,
+                ];
+                const rule = allRules.find(r => r.id === leftPanelMode.id) ?? null;
+                return (
+                  <>
+                    <SectionHeader label="Formatting Rules" />
+                    <RuleEditor
+                      rule={rule}
+                      property={leftPanelMode.property}
+                      schema={effectiveSchema}
+                      onApply={handleApplyRule}
+                      onCancel={() => setLeftPanelMode({ kind: "list" })}
+                      onBack={() => setLeftPanelMode({ kind: "list" })}
+                    />
+                  </>
+                );
+              })()}
             </>
           )}
         </div>
@@ -1195,49 +1104,28 @@ export default function App() {
                   ...prev,
                   selected: additive ? new Set([...prev.selected, id]) : new Set([id]),
                 }));
-                setInspectionState(null);
               }}
             />
           </div>
 
-          {/* Inspector — appears below tree when a node or rule is selected */}
-          {(selectedNode !== null || inspectionState?.kind === "rule") && (
+          {/* Inspector — appears below tree only when a single node is selected.
+              Rule editing lives in the left panel's master-detail flow. */}
+          {selectedNode !== null && (
             <>
               <div style={{ height: 1, background: "#e5e7eb", flexShrink: 0 }} />
               <div style={{ height: 280, flexShrink: 0, overflow: "auto", borderTop: "1px solid #f3f4f6" }}>
-                {inspectionState?.kind === "rule" ? (() => {
-                  const allRules = [
-                    ...activeView.ruleSets.nodeColour,
-                    ...activeView.ruleSets.nodeSize,
-                    ...activeView.ruleSets.nodeVisibility,
-                    ...activeView.ruleSets.edgeColour,
-                    ...activeView.ruleSets.edgeWidth,
-                    ...activeView.ruleSets.edgeVisibility,
-                  ];
-                  const rule = allRules.find(r => r.id === inspectionState.id) ?? null;
-                  return (
-                    <RuleEditor
-                      rule={rule}
-                      property={inspectionState.property}
-                      schema={effectiveSchema}
-                      onApply={handleApplyRule}
-                      onCancel={() => setInspectionState(null)}
-                    />
-                  );
-                })() : selectedNode ? (
-                  <NodeInspector
-                    node={selectedNode}
-                    augRows={augmentedData.rows}
-                    nodeAggs={rollupData.rollup.get(selectedNode.id)}
-                    sysVars={rollupData.sysVars.get(selectedNode.id)}
-                    schema={effectiveSchema}
-                    overrides={activeView.manualOverrides[selectedNode.id] ?? {}}
-                    hasAnyOverride={overriddenIds.has(selectedNode.id)}
-                    onSetOverride={(property, value) => handleSetOverride(selectedNode.id, property, value)}
-                    onClearOverride={(property) => handleClearOverride(selectedNode.id, property)}
-                    onClearAllOverrides={() => handleClearAllOverrides(selectedNode.id)}
-                  />
-                ) : null}
+                <NodeInspector
+                  node={selectedNode}
+                  augRows={augmentedData.rows}
+                  nodeAggs={rollupData.rollup.get(selectedNode.id)}
+                  sysVars={rollupData.sysVars.get(selectedNode.id)}
+                  schema={effectiveSchema}
+                  overrides={activeView.manualOverrides[selectedNode.id] ?? {}}
+                  hasAnyOverride={overriddenIds.has(selectedNode.id)}
+                  onSetOverride={(property, value) => handleSetOverride(selectedNode.id, property, value)}
+                  onClearOverride={(property) => handleClearOverride(selectedNode.id, property)}
+                  onClearAllOverrides={() => handleClearAllOverrides(selectedNode.id)}
+                />
               </div>
             </>
           )}
@@ -1257,7 +1145,7 @@ export default function App() {
 
         {/* Canvas area */}
         <div style={{ flex: 1, position: "relative", display: "flex", flexDirection: "column", pointerEvents: (isResizing || isMiddleResizing) ? "none" : undefined }}>
-          <ViewTabBar views={views} activeViewId={activeViewId} onSwitch={handleSwitchView} onAdd={handleAddView} onDelete={handleDeleteView} onRename={handleRenameView} />
+          {/* View switching lives in the left-panel ViewSwitcher. */}
           <input
             ref={fileInputRef}
             type="file"
