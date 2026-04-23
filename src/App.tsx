@@ -652,37 +652,60 @@ export default function App() {
   // -----------------------------------------------------------------------
 
   const handleCsvFile = useCallback((file: File) => {
-    if (typeof Worker !== "undefined") {
-      const worker = new Worker(new URL("./csvParse.worker.ts", import.meta.url), {
-        type: "module",
+    // Main-thread fallback shared by: jsdom tests (no Worker global), older
+    // browsers, and the worker-onerror recovery path below. Parsing small-to-
+    // medium CSVs here is fine; only large files benefit from the worker.
+    const parseMainThread = () => {
+      void file.text().then((text) => {
+        const { data, meta } = Papa.parse<Record<string, string>>(text, {
+          header: true,
+          skipEmptyLines: true,
+        });
+        const allCols = (meta.fields ?? []).filter((f) => f !== RAW_ROW_ID_COL);
+        setPendingCsv({ rows: data, columns: allCols });
       });
-      worker.onmessage = (e: MessageEvent<
-        | { type: "ok"; rows: Record<string, string>[]; columns: string[] }
-        | { type: "error"; message: string }
-      >) => {
-        if (e.data?.type === "ok") {
-          setPendingCsv({ rows: e.data.rows, columns: e.data.columns });
-        } else if (e.data?.type === "error") {
-          setLoadError(`Failed to parse CSV: ${e.data.message}`);
-        }
-        worker.terminate();
-      };
-      worker.onerror = () => {
-        setLoadError("Failed to parse CSV: worker error.");
-        worker.terminate();
-      };
-      void file.text().then((text) => worker.postMessage({ type: "parse", text }));
+    };
+
+    if (typeof Worker === "undefined") {
+      parseMainThread();
       return;
     }
 
-    void file.text().then((text) => {
-      const { data, meta } = Papa.parse<Record<string, string>>(text, {
-        header: true,
-        skipEmptyLines: true,
+    // Try the worker path. If the worker fails to instantiate or emits an
+    // ErrorEvent (can happen with Vite 8's CJS→ESM interop for module
+    // workers on some environments), silently fall back to main-thread
+    // parsing rather than surfacing a confusing "worker error" to the user.
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./csvParse.worker.ts", import.meta.url), {
+        type: "module",
       });
-      const allCols = (meta.fields ?? []).filter((f) => f !== RAW_ROW_ID_COL);
-      setPendingCsv({ rows: data, columns: allCols });
-    });
+    } catch {
+      parseMainThread();
+      return;
+    }
+
+    let settled = false;
+    worker.onmessage = (e: MessageEvent<
+      | { type: "ok"; rows: Record<string, string>[]; columns: string[] }
+      | { type: "error"; message: string }
+    >) => {
+      settled = true;
+      if (e.data?.type === "ok") {
+        setPendingCsv({ rows: e.data.rows, columns: e.data.columns });
+      } else if (e.data?.type === "error") {
+        setLoadError(`Failed to parse CSV: ${e.data.message}`);
+      }
+      worker.terminate();
+    };
+    worker.onerror = () => {
+      if (settled) return;
+      settled = true;
+      worker.terminate();
+      // Worker died before we got a result — fall back transparently.
+      parseMainThread();
+    };
+    void file.text().then((text) => worker.postMessage({ type: "parse", text }));
   }, []);
 
   const handleCsvImport = useCallback((opts: CsvImportOptions) => {
