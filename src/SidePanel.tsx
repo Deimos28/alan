@@ -8,6 +8,8 @@ interface Props {
   hoveredId: string | null;
   title?: string;
   embedded?: boolean;
+  computedColours?: Map<string, string>;
+  overriddenIds?: Set<string>;
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
   onToggleCollapse: (id: string) => void;
@@ -35,7 +37,7 @@ function SectionHeader({ label, embedded = false }: { label: string; embedded?: 
   );
 }
 
-export default function SidePanel({ selectedIds, collapsedIds, hoveredId, title = "Tree", embedded = false, onHoverNode, onUnhoverNode, onToggleCollapse, nodes, onAddNode, onAddChild, onReparent, onSelectNode, onRename }: Props) {
+export default function SidePanel({ selectedIds, collapsedIds, hoveredId, title = "Tree", embedded = false, computedColours, overriddenIds, onHoverNode, onUnhoverNode, onToggleCollapse, nodes, onAddNode, onAddChild, onReparent, onSelectNode, onRename }: Props) {
   return (
     <div style={{
       width: embedded ? "100%" : 220,
@@ -48,7 +50,7 @@ export default function SidePanel({ selectedIds, collapsedIds, hoveredId, title 
     }}>
       <SectionHeader label={title} embedded={embedded} />
       <div style={{ flex: 1, overflowY: "auto" }}>
-        <NodeTree nodes={nodes} selectedIds={selectedIds} collapsedIds={collapsedIds} hoveredId={hoveredId} onAddRoot={onAddNode} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onToggleCollapse={onToggleCollapse} onAddChild={onAddChild} onReparent={onReparent} onSelectNode={onSelectNode} onRename={onRename} />
+        <NodeTree nodes={nodes} selectedIds={selectedIds} collapsedIds={collapsedIds} hoveredId={hoveredId} computedColours={computedColours} overriddenIds={overriddenIds} onAddRoot={onAddNode} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onToggleCollapse={onToggleCollapse} onAddChild={onAddChild} onReparent={onReparent} onSelectNode={onSelectNode} onRename={onRename} />
       </div>
     </div>
   );

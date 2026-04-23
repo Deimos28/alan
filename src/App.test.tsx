@@ -266,10 +266,12 @@ describe("App — data source / views split", () => {
       fireEvent.click(screen.getByRole("button", { name: "Data" }));
     });
 
-    // Edit the first row's first data cell (was '—').
-    const row = screen.getByText("Node n1").closest("tr");
-    expect(row).toBeTruthy();
-    const emptyCell = row!.querySelector("td.table-view__cell--editable");
+    // "Node n1" now appears in both the tree (always-visible middle panel)
+    // and the TableView — scope the search to the TableView's <tbody>.
+    const tableRow = Array.from(document.querySelectorAll("tbody tr"))
+      .find(tr => tr.textContent?.includes("Node n1"));
+    expect(tableRow).toBeTruthy();
+    const emptyCell = tableRow!.querySelector("td.table-view__cell--editable");
     expect(emptyCell).toBeTruthy();
 
     await act(async () => {
@@ -282,12 +284,13 @@ describe("App — data source / views split", () => {
       fireEvent.keyDown(input, { key: "Enter" });
     });
 
-    // Switch back to Views tab; graph should still exist and show edited label.
+    // Switch back to Graph tab; graph should still exist and show edited label.
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Views" }));
+      fireEvent.click(screen.getByRole("button", { name: "Graph" }));
     });
 
-    expect(screen.getByText("eee")).toBeTruthy();
+    // The edited label appears in the tree (always visible).
+    expect(screen.getAllByText("eee").length).toBeGreaterThan(0);
   });
 });
 

@@ -7,6 +7,10 @@ interface Props {
   selectedIds: Set<string>;
   collapsedIds: Set<string>;
   hoveredId: string | null;
+  /** Computed colour (hex) per node from runtimeRenderState. */
+  computedColours?: Map<string, string>;
+  /** Node IDs that have at least one manual override in the active view. */
+  overriddenIds?: Set<string>;
   onAddRoot: () => void;
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
@@ -70,6 +74,8 @@ function TreeRow({
   hoveredId,
   draggingId,
   dropTarget,
+  computedColours,
+  overriddenIds,
   onToggle,
   onHoverNode,
   onUnhoverNode,
@@ -89,6 +95,8 @@ function TreeRow({
   hoveredId: string | null;
   draggingId: string | null;
   dropTarget: DropTarget | null;
+  computedColours?: Map<string, string>;
+  overriddenIds?: Set<string>;
   onToggle: (id: string) => void;
   onHoverNode: (id: string) => void;
   onUnhoverNode: () => void;
@@ -160,7 +168,7 @@ function TreeRow({
           width: 8,
           height: 8,
           borderRadius: 2,
-          background: DEFAULT_NODE_COLOUR,
+          background: computedColours?.get(node.id) ?? DEFAULT_NODE_COLOUR,
           flexShrink: 0,
         }} />
         {isEditing ? (
@@ -177,6 +185,9 @@ function TreeRow({
           />
         ) : (
           <span style={{ flex: 1 }}>{node.label}</span>
+        )}
+        {overriddenIds?.has(node.id) && (
+          <span title="Manual override active" style={{ fontSize: 10, color: "#7c3aed", lineHeight: 1 }}>◆</span>
         )}
         {isHovered && !isEditing && (
           <span
@@ -198,6 +209,8 @@ function TreeRow({
           hoveredId={hoveredId}
           draggingId={draggingId}
           dropTarget={dropTarget}
+          computedColours={computedColours}
+          overriddenIds={overriddenIds}
           onToggle={onToggle}
           onHoverNode={onHoverNode}
           onUnhoverNode={onUnhoverNode}
@@ -216,7 +229,7 @@ function TreeRow({
   );
 }
 
-export default function NodeTree({ nodes, selectedIds, collapsedIds, hoveredId, onAddRoot, onHoverNode, onUnhoverNode, onToggleCollapse, onAddChild, onReparent, onSelectNode, onRename }: Props) {
+export default function NodeTree({ nodes, selectedIds, collapsedIds, hoveredId, computedColours, overriddenIds, onAddRoot, onHoverNode, onUnhoverNode, onToggleCollapse, onAddChild, onReparent, onSelectNode, onRename }: Props) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -299,6 +312,8 @@ export default function NodeTree({ nodes, selectedIds, collapsedIds, hoveredId, 
           hoveredId={hoveredId}
           draggingId={draggingId}
           dropTarget={dropTarget}
+          computedColours={computedColours}
+          overriddenIds={overriddenIds}
           onToggle={onToggleCollapse}
           onHoverNode={onHoverNode}
           onUnhoverNode={onUnhoverNode}

@@ -36,6 +36,12 @@ import type { DerivedColumnDef } from "./expr/evalDerivedColumns";
 import type { ExprType } from "./expr/types";
 import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
 import { runStylePipeline } from "./pipeline";
+import { computeRollup } from "./aggregate";
+import { runtimeRenderState } from "./styling";
+import type { TargetProperty, StyleToken, StyleRule } from "./styling";
+import RulesPanel from "./RulesPanel";
+import RuleEditor from "./RuleEditor";
+import NodeInspector from "./NodeInspector";
 
 // ---------------------------------------------------------------------------
 // ViewTabBar — tab strip above the canvas for switching / managing views
@@ -211,6 +217,19 @@ export default function App() {
   const [appState, setAppState] = useState<AppState>(defaultAppState());
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; modelX: number; modelY: number } | null>(null);
 
+  // ---- Inspection: what the middle-panel inspector is showing ----
+  type InspectionState = { kind: "rule"; id: string; property: TargetProperty } | null;
+  const [inspectionState, setInspectionState] = useState<InspectionState>(null);
+
+  // ---- Pipeline version: incremented after each style pipeline run ----
+  // Used to re-snapshot computedColours from runtimeRenderState without
+  // adding runtimeRenderState (a mutable singleton) to a useMemo dep.
+  const [pipelineVersion, setPipelineVersion] = useState(0);
+
+  // ---- Middle panel width (tree + inspector) ----
+  const [middleWidth, setMiddleWidth] = useState(280);
+  const [isMiddleResizing, setIsMiddleResizing] = useState(false);
+
   // -----------------------------------------------------------------------
   // Refs for stable callbacks (avoid stale closures in event handlers)
   // -----------------------------------------------------------------------
@@ -292,7 +311,14 @@ export default function App() {
   }, []);
 
 
-  const effectiveRawData = rawData ?? graphToRawData(graph);
+  // Memoize so graphToRawData() is not called with a fresh object every render,
+  // which would cascade through augmentedData (useMemo dep) and cause the
+  // render effect to fire on every render — an infinite loop when the effect
+  // calls setPipelineVersion.
+  const effectiveRawData = useMemo(
+    () => rawData ?? graphToRawData(graph),
+    [rawData, graph],
+  );
   const effectiveProjection = projection.length > 0 ? projection : effectiveRawData.allColumns;
   const projectionPanelKey = `${effectiveRawData.allColumns.join(" ")}::${effectiveProjection.join(" ")}`;
 
@@ -333,6 +359,8 @@ export default function App() {
     );
     // Steps 5-7 — Cull / Lift / Render.
     renderGraph(cyRef.current, graph, appState, ruleHiddenIds);
+    // Bump version so computedColours useMemo re-snapshots runtimeRenderState.
+    setPipelineVersion(v => v + 1);
   }, [graph, appState, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema]);
 
   // -----------------------------------------------------------------------
@@ -398,6 +426,19 @@ export default function App() {
       const newView = createView(newName, current.projection, graphRef.current);
       newView.savedCollapsed = new Set(appStateRef.current.collapsed);
       newView.viewport = { x: pan.x, y: pan.y, zoom };
+      // Duplicate — copy rule sets and manual overrides from the source view
+      // so the new view starts as an independent fork (spec §11.2.2).
+      newView.ruleSets = {
+        nodeColour:     [...current.ruleSets.nodeColour],
+        nodeSize:       [...current.ruleSets.nodeSize],
+        nodeVisibility: [...current.ruleSets.nodeVisibility],
+        edgeColour:     [...current.ruleSets.edgeColour],
+        edgeWidth:      [...current.ruleSets.edgeWidth],
+        edgeVisibility: [...current.ruleSets.edgeVisibility],
+      };
+      newView.manualOverrides = Object.fromEntries(
+        Object.entries(current.manualOverrides).map(([k, v]) => [k, { ...v }]),
+      );
 
       // Append but do NOT switch — user must click the tab to switch.
       draft.views.push(newView);
@@ -784,6 +825,155 @@ export default function App() {
   }, [mutate]);
 
   // -----------------------------------------------------------------------
+  // Rollup data — for the node inspector (recomputed when graph/data changes)
+  // -----------------------------------------------------------------------
+
+  const rollupData = useMemo(
+    () => computeRollup(graph, augmentedData.rows, effectiveSchema, augmentedData.separator),
+    [graph, augmentedData, effectiveSchema],
+  );
+
+  // -----------------------------------------------------------------------
+  // Computed colours / overriddenIds — for tree colour dots and ◆ markers
+  // -----------------------------------------------------------------------
+
+  const computedColours = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const node of graph.nodes) {
+      const colour = runtimeRenderState.get(node.id)?.colour;
+      if (colour) map.set(node.id, colour);
+    }
+    return map;
+  // pipelineVersion is the reactive signal that runtimeRenderState was updated.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [graph, pipelineVersion]);
+
+  const overriddenIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const [nodeId, overrideMap] of Object.entries(activeView.manualOverrides)) {
+      if (Object.keys(overrideMap).length > 0) ids.add(nodeId);
+    }
+    return ids;
+  }, [activeView.manualOverrides]);
+
+  // The single selected node (for the inspector) — only when exactly 1 selected.
+  const selectedNode = useMemo(() => {
+    if (appState.selected.size !== 1) return null;
+    const [id] = appState.selected;
+    return graph.nodes.find(n => n.id === id) ?? null;
+  }, [appState.selected, graph.nodes]);
+
+  // -----------------------------------------------------------------------
+  // Rule CRUD handlers
+  // -----------------------------------------------------------------------
+
+  const handleAddRule = useCallback((property: TargetProperty) => {
+    const newRule: StyleRule = {
+      id: crypto.randomUUID(),
+      predicate: "",
+      property,
+      value: property === "nodeSize" ? "m" : property === "nodeVisibility" ? "visible" : "slate",
+    };
+    mutate((draft) => {
+      const view = draft.views.find(v => v.id === draft.activeViewId);
+      if (view) view.ruleSets[property].push(newRule);
+    });
+    setInspectionState({ kind: "rule", id: newRule.id, property });
+  }, [mutate]);
+
+  const handleApplyRule = useCallback((rule: StyleRule) => {
+    mutate((draft) => {
+      const view = draft.views.find(v => v.id === draft.activeViewId);
+      if (!view) return;
+      const arr = view.ruleSets[rule.property];
+      const idx = arr.findIndex(r => r.id === rule.id);
+      if (idx >= 0) arr[idx] = rule;
+      else arr.push(rule); // newly created rule
+    });
+    setInspectionState(null);
+  }, [mutate]);
+
+  const handleDeleteRule = useCallback((id: string, property: TargetProperty) => {
+    mutate((draft) => {
+      const view = draft.views.find(v => v.id === draft.activeViewId);
+      if (!view) return;
+      const arr = view.ruleSets[property];
+      const idx = arr.findIndex(r => r.id === id);
+      if (idx >= 0) arr.splice(idx, 1);
+    });
+    setInspectionState(prev => prev?.kind === "rule" && prev.id === id ? null : prev);
+  }, [mutate]);
+
+  const handleMoveRule = useCallback((id: string, property: TargetProperty, direction: "up" | "down") => {
+    mutate((draft) => {
+      const view = draft.views.find(v => v.id === draft.activeViewId);
+      if (!view) return;
+      const arr = view.ruleSets[property];
+      const idx = arr.findIndex(r => r.id === id);
+      if (idx < 0) return;
+      if (direction === "up" && idx > 0)
+        [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+      else if (direction === "down" && idx < arr.length - 1)
+        [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+    });
+  }, [mutate]);
+
+  // -----------------------------------------------------------------------
+  // Manual override handlers
+  // -----------------------------------------------------------------------
+
+  const handleSetOverride = useCallback((nodeId: string, property: TargetProperty, value: StyleToken) => {
+    mutate((draft) => {
+      const view = draft.views.find(v => v.id === draft.activeViewId);
+      if (!view) return;
+      if (!view.manualOverrides[nodeId]) view.manualOverrides[nodeId] = {};
+      view.manualOverrides[nodeId][property] = value;
+    });
+  }, [mutate]);
+
+  const handleClearOverride = useCallback((nodeId: string, property: TargetProperty) => {
+    mutate((draft) => {
+      const view = draft.views.find(v => v.id === draft.activeViewId);
+      if (!view || !view.manualOverrides[nodeId]) return;
+      delete view.manualOverrides[nodeId][property];
+      if (Object.keys(view.manualOverrides[nodeId]).length === 0)
+        delete view.manualOverrides[nodeId];
+    });
+  }, [mutate]);
+
+  const handleClearAllOverrides = useCallback((nodeId: string) => {
+    mutate((draft) => {
+      const view = draft.views.find(v => v.id === draft.activeViewId);
+      if (view) delete view.manualOverrides[nodeId];
+    });
+  }, [mutate]);
+
+  // -----------------------------------------------------------------------
+  // Middle panel resize handler
+  // -----------------------------------------------------------------------
+
+  const handleMiddleResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsMiddleResizing(true);
+    const startX = e.clientX;
+    const startWidth = middleWidth;
+    const onMove = (ev: MouseEvent) => {
+      setMiddleWidth(Math.max(200, Math.min(500, startWidth + ev.clientX - startX)));
+    };
+    const onUp = () => {
+      setIsMiddleResizing(false);
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+  }, [middleWidth]);
+
+  // -----------------------------------------------------------------------
   // Render
   // -----------------------------------------------------------------------
 
@@ -857,7 +1047,7 @@ export default function App() {
       )}
 
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
-        {/* Sidebar */}
+        {/* Left panel */}
         <div style={{
           width: sidebarWidth,
           flexShrink: 0,
@@ -865,28 +1055,25 @@ export default function App() {
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
+          borderRight: "1px solid #e5e7eb",
         }}>
           <div style={{ padding: 12, borderBottom: "1px solid #f3f4f6" }}>
             <div style={{ display: "flex", gap: 2, background: "#f3f4f6", borderRadius: 8, padding: 2 }}>
-              {(["data", "views"] as const).map((tab) => (
+              {(["data", "graph"] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"
-                  onClick={() => setSidebarTab(tab)}
+                  onClick={() => setSidebarTab(tab as "data" | "views")}
                   style={{
-                    flex: 1,
-                    padding: "6px 12px",
-                    fontSize: 12,
-                    border: "none",
-                    borderRadius: 6,
+                    flex: 1, padding: "6px 12px", fontSize: 12, border: "none", borderRadius: 6,
                     cursor: "pointer",
-                    background: sidebarTab === tab ? "#fff" : "transparent",
-                    color: sidebarTab === tab ? "#374151" : "#6b7280",
-                    fontWeight: sidebarTab === tab ? 600 : 500,
-                    boxShadow: sidebarTab === tab ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
+                    background: sidebarTab === (tab === "graph" ? "views" : "data") ? "#fff" : "transparent",
+                    color: sidebarTab === (tab === "graph" ? "views" : "data") ? "#374151" : "#6b7280",
+                    fontWeight: sidebarTab === (tab === "graph" ? "views" : "data") ? 600 : 500,
+                    boxShadow: sidebarTab === (tab === "graph" ? "views" : "data") ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
                   }}
                 >
-                  {tab === "data" ? "Data" : "Views"}
+                  {tab === "data" ? "Data" : "Graph"}
                 </button>
               ))}
             </div>
@@ -897,136 +1084,157 @@ export default function App() {
               <div style={{ padding: 12, borderBottom: "1px solid #f3f4f6", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Data source</div>
-                  <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2 }}>
-                    Import a `.csv` or `.buda.zip` file.
-                  </div>
+                  <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2 }}>Import a `.csv` or `.buda.zip` file.</div>
                 </div>
                 <button onClick={handleOpenClick} className="toolbar-btn">
                   {rawData ? "Re-import…" : "Import…"}
                 </button>
               </div>
-              <SchemaPanel
-                schema={inferredSchema}
-                columns={effectiveRawData.allColumns}
-                overrides={schemaOverrides}
-                onOverride={handleSetSchemaOverride}
-              />
-              <DerivedColumnsPanel
-                columns={derivedColumns}
-                schema={effectiveSchema}
-                externalErrors={derivedErrors}
-                onAdd={handleAddDerivedColumn}
-                onUpdate={handleUpdateDerivedColumn}
-                onDelete={handleDeleteDerivedColumn}
-              />
-              <TableView
-                graph={graph}
-                rawData={augmentedData}
-                readOnlyColumns={derivedColumnNames}
-                onEditCell={handleEditCell}
-                onAddRow={handleAddRow}
-                onDeleteRow={handleDeleteRow}
-                onAddColumn={handleAddColumn}
-                onRenameColumn={handleRenameColumn}
-                onDeleteColumn={handleDeleteColumn}
-              />
+              <SchemaPanel schema={inferredSchema} columns={effectiveRawData.allColumns} overrides={schemaOverrides} onOverride={handleSetSchemaOverride} />
+              <DerivedColumnsPanel columns={derivedColumns} schema={effectiveSchema} externalErrors={derivedErrors} onAdd={handleAddDerivedColumn} onUpdate={handleUpdateDerivedColumn} onDelete={handleDeleteDerivedColumn} />
+              <TableView graph={graph} rawData={augmentedData} readOnlyColumns={derivedColumnNames} onEditCell={handleEditCell} onAddRow={handleAddRow} onDeleteRow={handleDeleteRow} onAddColumn={handleAddColumn} onRenameColumn={handleRenameColumn} onDeleteColumn={handleDeleteColumn} />
             </>
           ) : (
             <>
-              <ProjectionPanel
-                key={projectionPanelKey}
-                rawData={effectiveRawData}
-                projection={effectiveProjection}
-                onApply={handleApplyProjection}
-                embedded
+              <ProjectionPanel key={projectionPanelKey} rawData={effectiveRawData} projection={effectiveProjection} onApply={handleApplyProjection} embedded />
+              <RulesPanel
+                ruleSets={activeView.ruleSets}
+                selectedRuleId={inspectionState?.kind === "rule" ? inspectionState.id : null}
+                onSelectRule={(id, property) => setInspectionState({ kind: "rule", id, property })}
+                onAddRule={handleAddRule}
+                onDeleteRule={handleDeleteRule}
+                onMoveRule={handleMoveRule}
               />
-              <div style={{ flex: 1, minHeight: 0 }}>
-                <SidePanel
-                  title="Tree"
-                  embedded
-                  selectedIds={appState.selected}
-                  hoveredId={appState.hoveredId}
-                  onHoverNode={(id) => setAppState((prev) => ({ ...prev, hoveredId: id }))}
-                  onUnhoverNode={() => setAppState((prev) => ({ ...prev, hoveredId: null }))}
-                  nodes={graph.nodes}
-                  onAddNode={() => {
-                    const c = cyRef.current;
-                    if (!c) return;
-                    const ext = c.extent();
-                    setGraph((prev) => {
-                      const { graph: next } = addNode(prev, {
-                        x: (ext.x1 + ext.x2) / 2,
-                        y: (ext.y1 + ext.y2) / 2,
-                      });
-                      return next;
-                    });
-                  }}
-                  onAddChild={(parentId) => {
-                    setGraph((prev) => {
-                      const parent = prev.nodes.find((n) => n.id === parentId);
-                      const pos = parent
-                        ? { x: parent.position.x + 40, y: parent.position.y + 60 }
-                        : { x: 0, y: 0 };
-                      const { graph: next } = addNode(prev, pos, parentId);
-                      return next;
-                    });
-                  }}
-                  collapsedIds={appState.collapsed}
-                  onToggleCollapse={(id) =>
-                    setAppState((prev) => {
-                      const next = new Set(prev.collapsed);
-                      if (next.has(id)) next.delete(id);
-                      else next.add(id);
-                      return { ...prev, collapsed: next };
-                    })
-                  }
-                  onReparent={(nodeId, newParentId) => {
-                    setGraph((prev) => reparentNode(prev, nodeId, newParentId));
-                  }}
-                  onRename={(id, label) => {
-                    setGraph((prev) => renameNode(prev, id, label));
-                  }}
-                  onSelectNode={(id, additive) => {
-                    setAppState((prev) => ({
-                      ...prev,
-                      selected: additive ? new Set([...prev.selected, id]) : new Set([id]),
-                    }));
-                  }}
-                />
-              </div>
             </>
           )}
         </div>
 
-        {/* Resize handle */}
+        {/* Left resize handle */}
         <div
           onMouseDown={handleResizeStart}
           style={{
-            width: 5,
-            flexShrink: 0,
-            cursor: "col-resize",
+            width: 5, flexShrink: 0, cursor: "col-resize", zIndex: 10,
             background: isResizing ? "#3b82f6" : "#e5e7eb",
             transition: isResizing ? "none" : "background 0.15s",
-            zIndex: 10,
           }}
           onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#3b82f6"; }}
           onMouseLeave={e => { if (!isResizing) (e.currentTarget as HTMLElement).style.background = "#e5e7eb"; }}
         />
 
-        {/* Canvas area */}
-        <div
-          style={{ flex: 1, position: "relative", display: "flex", flexDirection: "column", pointerEvents: isResizing ? "none" : undefined }}
-        >
-          {/* View tab bar */}
-          <ViewTabBar
-            views={views}
-            activeViewId={activeViewId}
-            onSwitch={handleSwitchView}
-            onAdd={handleAddView}
-            onDelete={handleDeleteView}
-            onRename={handleRenameView}
-          />
+        {/* Middle panel — tree + inspector */}
+        <div style={{
+          width: middleWidth,
+          flexShrink: 0,
+          background: "#fff",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          borderRight: "1px solid #e5e7eb",
+        }}>
+          {/* Tree — always visible, takes remaining space above inspector */}
+          <div style={{ flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <SidePanel
+              title="Tree"
+              embedded
+              selectedIds={appState.selected}
+              hoveredId={appState.hoveredId}
+              computedColours={computedColours}
+              overriddenIds={overriddenIds}
+              onHoverNode={(id) => setAppState((prev) => ({ ...prev, hoveredId: id }))}
+              onUnhoverNode={() => setAppState((prev) => ({ ...prev, hoveredId: null }))}
+              nodes={graph.nodes}
+              onAddNode={() => {
+                const c = cyRef.current;
+                if (!c) return;
+                const ext = c.extent();
+                setGraph((prev) => { const { graph: next } = addNode(prev, { x: (ext.x1 + ext.x2) / 2, y: (ext.y1 + ext.y2) / 2 }); return next; });
+              }}
+              onAddChild={(parentId) => {
+                setGraph((prev) => {
+                  const parent = prev.nodes.find((n) => n.id === parentId);
+                  const pos = parent ? { x: parent.position.x + 40, y: parent.position.y + 60 } : { x: 0, y: 0 };
+                  const { graph: next } = addNode(prev, pos, parentId);
+                  return next;
+                });
+              }}
+              collapsedIds={appState.collapsed}
+              onToggleCollapse={(id) =>
+                setAppState((prev) => {
+                  const next = new Set(prev.collapsed);
+                  if (next.has(id)) next.delete(id); else next.add(id);
+                  return { ...prev, collapsed: next };
+                })
+              }
+              onReparent={(nodeId, newParentId) => { setGraph((prev) => reparentNode(prev, nodeId, newParentId)); }}
+              onRename={(id, label) => { setGraph((prev) => renameNode(prev, id, label)); }}
+              onSelectNode={(id, additive) => {
+                setAppState((prev) => ({
+                  ...prev,
+                  selected: additive ? new Set([...prev.selected, id]) : new Set([id]),
+                }));
+                setInspectionState(null);
+              }}
+            />
+          </div>
 
+          {/* Inspector — appears below tree when a node or rule is selected */}
+          {(selectedNode !== null || inspectionState?.kind === "rule") && (
+            <>
+              <div style={{ height: 1, background: "#e5e7eb", flexShrink: 0 }} />
+              <div style={{ height: 280, flexShrink: 0, overflow: "auto", borderTop: "1px solid #f3f4f6" }}>
+                {inspectionState?.kind === "rule" ? (() => {
+                  const allRules = [
+                    ...activeView.ruleSets.nodeColour,
+                    ...activeView.ruleSets.nodeSize,
+                    ...activeView.ruleSets.nodeVisibility,
+                    ...activeView.ruleSets.edgeColour,
+                    ...activeView.ruleSets.edgeWidth,
+                    ...activeView.ruleSets.edgeVisibility,
+                  ];
+                  const rule = allRules.find(r => r.id === inspectionState.id) ?? null;
+                  return (
+                    <RuleEditor
+                      rule={rule}
+                      property={inspectionState.property}
+                      schema={effectiveSchema}
+                      onApply={handleApplyRule}
+                      onCancel={() => setInspectionState(null)}
+                    />
+                  );
+                })() : selectedNode ? (
+                  <NodeInspector
+                    node={selectedNode}
+                    augRows={augmentedData.rows}
+                    nodeAggs={rollupData.rollup.get(selectedNode.id)}
+                    sysVars={rollupData.sysVars.get(selectedNode.id)}
+                    schema={effectiveSchema}
+                    overrides={activeView.manualOverrides[selectedNode.id] ?? {}}
+                    hasAnyOverride={overriddenIds.has(selectedNode.id)}
+                    onSetOverride={(property, value) => handleSetOverride(selectedNode.id, property, value)}
+                    onClearOverride={(property) => handleClearOverride(selectedNode.id, property)}
+                    onClearAllOverrides={() => handleClearAllOverrides(selectedNode.id)}
+                  />
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Middle resize handle */}
+        <div
+          onMouseDown={handleMiddleResizeStart}
+          style={{
+            width: 5, flexShrink: 0, cursor: "col-resize", zIndex: 10,
+            background: isMiddleResizing ? "#3b82f6" : "#e5e7eb",
+            transition: isMiddleResizing ? "none" : "background 0.15s",
+          }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#3b82f6"; }}
+          onMouseLeave={e => { if (!isMiddleResizing) (e.currentTarget as HTMLElement).style.background = "#e5e7eb"; }}
+        />
+
+        {/* Canvas area */}
+        <div style={{ flex: 1, position: "relative", display: "flex", flexDirection: "column", pointerEvents: (isResizing || isMiddleResizing) ? "none" : undefined }}>
+          <ViewTabBar views={views} activeViewId={activeViewId} onSwitch={handleSwitchView} onAdd={handleAddView} onDelete={handleDeleteView} onRename={handleRenameView} />
           <input
             ref={fileInputRef}
             type="file"
@@ -1034,40 +1242,17 @@ export default function App() {
             style={{ display: "none" }}
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) {
-                if (f.name.endsWith(".csv")) {
-                  handleCsvFile(f);
-                } else {
-                  void handleLoad(f);
-                }
-              }
+              if (f) { if (f.name.endsWith(".csv")) { handleCsvFile(f); } else { void handleLoad(f); } }
               e.target.value = "";
             }}
           />
-          <div
-            ref={containerRef}
-            data-testid="graph-canvas"
-            style={{ flex: 1 }}
-            onContextMenu={handleContextMenu}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={handleCanvasDrop}
-          />
-          <div
-            style={{
-              position: "absolute",
-              bottom: 16,
-              left: "50%",
-              transform: "translateX(-50%)",
-              background: "rgba(255,255,255,0.85)",
-              backdropFilter: "blur(4px)",
-              padding: "6px 14px",
-              borderRadius: 8,
-              fontSize: 12,
-              color: "#6b7280",
-              pointerEvents: "none",
-              userSelect: "none",
-            }}
-          >
+          <div ref={containerRef} data-testid="graph-canvas" style={{ flex: 1 }} onContextMenu={handleContextMenu} onDragOver={(e) => e.preventDefault()} onDrop={handleCanvasDrop} />
+          <div style={{
+            position: "absolute", bottom: 16, left: "50%", transform: "translateX(-50%)",
+            background: "rgba(255,255,255,0.85)", backdropFilter: "blur(4px)",
+            padding: "6px 14px", borderRadius: 8, fontSize: 12, color: "#6b7280",
+            pointerEvents: "none", userSelect: "none",
+          }}>
             {isDragging
               ? "Drop onto another node to reparent it"
               : appState.selected.size === 0
