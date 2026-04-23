@@ -135,4 +135,68 @@ describe("RuleEditor", () => {
     expect(onApply).toHaveBeenCalled();
     expect((onApply.mock.calls[0][0] as StyleRule).predicate).toBe("");
   });
+
+  // ----- Value-picker coverage for each property -----
+
+  it("nodeSize: renders the SizePicker and clicking 'l' updates the applied value", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="nodeSize" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    // Default value for nodeSize is 'm' — clicking 'l' selects it
+    fireEvent.click(screen.getByRole("button", { name: "l" }));
+    fireEvent.click(screen.getByText("Apply"));
+    expect((onApply.mock.calls[0][0] as StyleRule).value).toBe("l");
+  });
+
+  it("nodeVisibility: renders the VisPicker and clicking 'hidden' updates the value", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="nodeVisibility" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "hidden" }));
+    fireEvent.click(screen.getByText("Apply"));
+    expect((onApply.mock.calls[0][0] as StyleRule).value).toBe("hidden");
+  });
+
+  it("nodeVisibility default value is 'visible'", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="nodeVisibility" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByText("Apply"));
+    expect((onApply.mock.calls[0][0] as StyleRule).value).toBe("visible");
+  });
+
+  // ----- Predicate validation error paths -----
+
+  it("parse error in predicate is surfaced as an error message on blur", () => {
+    render(
+      <RuleEditor rule={null} property="nodeColour" schema={schema}
+        onApply={vi.fn()} onCancel={vi.fn()} />,
+    );
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
+    // Unterminated string literal — triggers a ParseError
+    fireEvent.change(textarea, { target: { value: "owner = 'plat" } });
+    fireEvent.blur(textarea);
+    // The ParseError message from the expression parser is displayed verbatim.
+    expect(screen.getByText(/Unterminated string literal/i)).toBeTruthy();
+  });
+
+  it("editing the predicate after a blur-error clears the visible error on change", () => {
+    render(
+      <RuleEditor rule={null} property="nodeColour" schema={schema}
+        onApply={vi.fn()} onCancel={vi.fn()} />,
+    );
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
+    fireEvent.change(textarea, { target: { value: "calls + 1" } });
+    fireEvent.blur(textarea);
+    expect(screen.queryByText(/Expected boolean/)).toBeTruthy();
+    fireEvent.change(textarea, { target: { value: "calls > 0" } });
+    // onChange clears predicateError immediately — no longer rendered
+    expect(screen.queryByText(/Expected boolean/)).toBeNull();
+  });
 });

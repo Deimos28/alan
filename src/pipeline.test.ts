@@ -245,3 +245,48 @@ describe("runStylePipeline — manual overrides", () => {
     expect(hidden.has("n1")).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// runStylePipeline — partial ruleSets (missing properties)
+//
+// Guards against persisted-file-format drift: a rule set loaded from an older
+// .buda.zip may not have every property array defined. The pipeline must
+// treat missing arrays as empty (?? []) and not crash.
+// ---------------------------------------------------------------------------
+
+describe("runStylePipeline — partial ruleSets", () => {
+  it("treats missing nodeColour property as empty array", () => {
+    const partial = { ...emptyViewRuleSets() } as Partial<ViewRuleSets> as ViewRuleSets;
+    // Simulate a persisted payload where nodeColour is missing entirely.
+    delete (partial as unknown as Record<string, unknown>).nodeColour;
+    const graph = mkGraph([mkLeaf("n1", "r1")]);
+    expect(() => runStylePipeline(graph, partial, {}, [], {}, SEP)).not.toThrow();
+    expect(runtimeRenderState.get("n1")?.colour).toBeUndefined();
+  });
+
+  it("treats missing nodeSize property as empty array", () => {
+    const partial = { ...emptyViewRuleSets() } as Partial<ViewRuleSets> as ViewRuleSets;
+    delete (partial as unknown as Record<string, unknown>).nodeSize;
+    const graph = mkGraph([mkLeaf("n1", "r1")]);
+    expect(() => runStylePipeline(graph, partial, {}, [], {}, SEP)).not.toThrow();
+  });
+
+  it("treats missing nodeVisibility property as empty array", () => {
+    const partial = { ...emptyViewRuleSets() } as Partial<ViewRuleSets> as ViewRuleSets;
+    delete (partial as unknown as Record<string, unknown>).nodeVisibility;
+    const graph = mkGraph([mkLeaf("n1", "r1")]);
+    const hidden = runStylePipeline(graph, partial, {}, [], {}, SEP);
+    expect(hidden.has("n1")).toBe(false);
+  });
+
+  it("all three node properties missing: pipeline runs without firing any rules", () => {
+    const partial: ViewRuleSets = {
+      edgeColour: [], edgeWidth: [], edgeVisibility: [],
+    } as unknown as ViewRuleSets;
+    const graph = mkGraph([mkLeaf("n1", "r1")]);
+    expect(() => runStylePipeline(graph, partial, {}, [], {}, SEP)).not.toThrow();
+    expect(runtimeRenderState.get("n1")?.colour).toBeUndefined();
+    expect(runtimeRenderState.get("n1")?.size).toBeUndefined();
+    expect(runtimeRenderState.get("n1")?.hidden).toBe(false);
+  });
+});
