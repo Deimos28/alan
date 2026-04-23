@@ -482,6 +482,39 @@ describe("copyElements", () => {
     copyElements(g1, new Set([a]));
     expect(g1.nodes).toHaveLength(1);
   });
+
+  it("captures descendants transitively (cut/paste preserves the subtree)", () => {
+    // parent → child → grandchild; select parent only
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 10, y: 10 }, parent);
+    const { graph: g3, nodeId: grand } = addNode(g2, { x: 20, y: 20 }, child);
+
+    const cb = copyElements(g3, new Set([parent]));
+    const ids = cb.nodes.map(n => n.id).sort();
+    expect(ids).toEqual([parent, child, grand].sort());
+  });
+
+  it("captures edges between descendants of the selected subtree", () => {
+    // parent has two children with an edge between them; select parent only
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: a } = addNode(g1, { x: 10, y: 10 }, parent);
+    const { graph: g3, nodeId: b } = addNode(g2, { x: 20, y: 20 }, parent);
+    const { graph: g4 } = addEdge(g3, a, b);
+
+    const cb = copyElements(g4, new Set([parent]));
+    expect(cb.edges).toHaveLength(1);
+  });
+
+  it("excludes edges that cross outside the selected subtree", () => {
+    // parent → child, and child → outsider (not selected)
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 10, y: 10 }, parent);
+    const { graph: g3, nodeId: outsider } = addNode(g2, { x: 50, y: 50 });
+    const { graph: g4 } = addEdge(g3, child, outsider);
+
+    const cb = copyElements(g4, new Set([parent]));
+    expect(cb.edges).toHaveLength(0);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -530,6 +563,36 @@ describe("pasteElements", () => {
     const pastedChild = g3.nodes[3];
     const pastedParent = g3.nodes[2];
     expect(pastedChild.parent).toBe(pastedParent.id);
+  });
+
+  it("cut/paste round-trip preserves a multi-level subtree", () => {
+    // parent → child → grandchild. Select parent only (cut gesture) and paste.
+    // The pasted subtree must have the same shape: 1 root, 1 mid, 1 leaf.
+    const { graph: g1, nodeId: parent } = addNode(emptyGraph(), { x: 0, y: 0 });
+    const { graph: g2, nodeId: child } = addNode(g1, { x: 10, y: 10 }, parent);
+    const { graph: g3 } = addNode(g2, { x: 20, y: 20 }, child);
+
+    const cb = copyElements(g3, new Set([parent]));
+    const g4 = pasteElements(g3, cb);
+
+    // Three new nodes appended after the original three.
+    expect(g4.nodes).toHaveLength(6);
+    const pasted = g4.nodes.slice(3);
+    const pastedIds = new Set(pasted.map((n) => n.id));
+
+    const pastedRoots = pasted.filter((n) => n.parent === null);
+    expect(pastedRoots).toHaveLength(1);
+    // Every non-root pasted node's parent is another pasted node.
+    for (const n of pasted) {
+      if (n.parent !== null) {
+        expect(pastedIds.has(n.parent)).toBe(true);
+      }
+    }
+    // Parent chain walks 3 levels deep.
+    const pastedParent = pastedRoots[0];
+    const pastedChild = pasted.find((n) => n.parent === pastedParent.id)!;
+    const pastedGrand = pasted.find((n) => n.parent === pastedChild.id)!;
+    expect(pastedGrand).toBeDefined();
   });
 
   it("sets parent to null when the parent is outside the clipboard", () => {

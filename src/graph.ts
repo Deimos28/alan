@@ -282,14 +282,30 @@ export interface Clipboard {
 const PASTE_OFFSET = 20; // px
 
 /**
- * Capture the selected nodes and any edges between them.
- * Edges that cross outside the selection are not included.
+ * Capture the selected nodes, their entire subtrees (transitive descendants),
+ * and any edges whose endpoints are both within the captured set.
+ *
+ * Subtree expansion mirrors `deleteElements`: cut (copy + delete) is now
+ * symmetric — whatever delete would remove is exactly what copy captures.
+ * Without this, cutting a parent loses its children on paste.
  */
 export function copyElements(graph: Graph, selectedIds: Set<string>): Clipboard {
-  const nodes = graph.nodes.filter((n) => selectedIds.has(n.id));
-  const nodeIdSet = new Set(nodes.map((n) => n.id));
+  const captured = new Set(
+    graph.nodes.filter((n) => selectedIds.has(n.id)).map((n) => n.id),
+  );
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const node of graph.nodes) {
+      if (node.parent !== null && captured.has(node.parent) && !captured.has(node.id)) {
+        captured.add(node.id);
+        changed = true;
+      }
+    }
+  }
+  const nodes = graph.nodes.filter((n) => captured.has(n.id));
   const edges = graph.edges.filter(
-    (e) => nodeIdSet.has(e.source) && nodeIdSet.has(e.target)
+    (e) => captured.has(e.source) && captured.has(e.target),
   );
   return { nodes, edges };
 }
