@@ -113,28 +113,42 @@ export interface VisibilityResult {
 export function computeVisibility(
   graph: Graph,
   collapsed: Set<string>,
-  ruleHiddenIds: Set<string> = new Set(),
+  ruleHiddenNodeIds: Set<string> = new Set(),
+  ruleHiddenEdgeIds: Set<string> = new Set(),
 ): VisibilityResult {
   // Collapse-hidden: descendants of collapsed nodes.
   const collapseHidden = computeHiddenIds(graph.nodes, collapsed);
 
   // All hidden for display: collapse-hidden ∪ rule-hidden (spec §4.1-4.2).
-  const hiddenIds = new Set([...collapseHidden, ...ruleHiddenIds]);
+  const hiddenIds = new Set([...collapseHidden, ...ruleHiddenNodeIds]);
 
   const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
 
-  // Edge lifting only applies to collapse-hidden nodes.
-  // Edges where either endpoint is rule-hidden are REMOVED, not lifted
-  // (spec §4.2: "Hidden nodes do not participate in edge lifting").
+  // Edge lifting only applies to collapse-hidden endpoints.
+  // Edges ineligible for lifting (spec §4.2–4.4):
+  //   - either endpoint is rule-hidden (node rule), OR
+  //   - the edge itself is rule-hidden (edgeVisibility rule).
+  // Such edges are REMOVED from the rendered output, not lifted through an
+  // ancestor. This matches "hidden overrides collapsed" — if you explicitly
+  // said an edge is hidden, a collapsed ancestor should not resurrect it.
   const eligibleForLift = graph.edges.filter(
-    (e) => !ruleHiddenIds.has(e.source) && !ruleHiddenIds.has(e.target),
+    (e) =>
+      !ruleHiddenNodeIds.has(e.source) &&
+      !ruleHiddenNodeIds.has(e.target) &&
+      !ruleHiddenEdgeIds.has(e.id),
   );
   const liftedEdges = computeLiftedEdges(eligibleForLift, nodeMap, collapseHidden);
 
-  // Canonical edge hidden if either endpoint is in the combined hidden set.
+  // Canonical edge hidden if either endpoint is in the combined hidden set,
+  // OR the edge is itself rule-hidden by an edgeVisibility rule / override.
   const hiddenEdgeIds = new Set(
     graph.edges
-      .filter((e) => hiddenIds.has(e.source) || hiddenIds.has(e.target))
+      .filter(
+        (e) =>
+          hiddenIds.has(e.source) ||
+          hiddenIds.has(e.target) ||
+          ruleHiddenEdgeIds.has(e.id),
+      )
       .map((e) => e.id),
   );
 

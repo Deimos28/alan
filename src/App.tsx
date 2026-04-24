@@ -221,7 +221,7 @@ export default function App() {
   useEffect(() => {
     if (!cyRef.current) return;
     // Step 4 — Style: evaluate rule sets and populate runtimeRenderState.
-    const { ruleHiddenNodeIds } = runStylePipeline(
+    const { ruleHiddenNodeIds, ruleHiddenEdgeIds } = runStylePipeline(
       graph,
       activeView.ruleSets,
       activeView.manualOverrides,
@@ -230,11 +230,7 @@ export default function App() {
       augmentedData.separator,
     );
     // Steps 5-7 — Cull / Lift / Render.
-    // Edge-rule-hidden IDs arrive via runtimeRenderState (consumed inside
-    // renderGraph as each canonical edge's `hidden` flag). Only the node
-    // hidden set feeds visibility/lifting for now; commit 6 wires the edge
-    // cull path.
-    renderGraph(cyRef.current, graph, appState, ruleHiddenNodeIds);
+    renderGraph(cyRef.current, graph, appState, ruleHiddenNodeIds, ruleHiddenEdgeIds);
     // Bump version so computedColours useMemo re-snapshots runtimeRenderState.
     setPipelineVersion(v => v + 1);
   }, [graph, appState, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema]);

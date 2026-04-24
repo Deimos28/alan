@@ -243,3 +243,44 @@ describe("computeVisibility — ruleHiddenIds", () => {
     expect(hiddenIds.has("parent")).toBe(false); // collapsed but still visible
   });
 });
+
+// ---------------------------------------------------------------------------
+// computeVisibility — ruleHiddenEdgeIds (Phase 5)
+// ---------------------------------------------------------------------------
+
+describe("computeVisibility — ruleHiddenEdgeIds", () => {
+  it("rule-hidden edge is in hiddenEdgeIds even when both endpoints are visible", () => {
+    const nodes = [node("a"), node("b")];
+    const edges = [edge("e1", "a", "b")];
+    const graph = { nodes, edges, nextId: 3 };
+    const { hiddenEdgeIds } = computeVisibility(
+      graph, new Set(), new Set(), new Set(["e1"]),
+    );
+    expect(hiddenEdgeIds.has("e1")).toBe(true);
+  });
+
+  it("rule-hidden edge is NOT lifted through a collapsed ancestor", () => {
+    // parent collapsed → child hidden; child→other edge would normally
+    // lift to parent→other, but the edge is explicitly rule-hidden.
+    const nodes = [node("parent"), node("child", "parent"), node("other")];
+    const edges = [edge("e1", "child", "other")];
+    const graph = { nodes, edges, nextId: 4 };
+    const { liftedEdges } = computeVisibility(
+      graph, new Set(["parent"]), new Set(), new Set(["e1"]),
+    );
+    expect(liftedEdges).toHaveLength(0);
+  });
+
+  it("other edges still lift when only one edge is rule-hidden", () => {
+    // parent collapsed → child hidden; two edges from child to two visible
+    // targets. Rule-hide one of them; the other still lifts.
+    const nodes = [node("parent"), node("child", "parent"), node("t1"), node("t2")];
+    const edges = [edge("e1", "child", "t1"), edge("e2", "child", "t2")];
+    const graph = { nodes, edges, nextId: 5 };
+    const { liftedEdges } = computeVisibility(
+      graph, new Set(["parent"]), new Set(), new Set(["e1"]),
+    );
+    expect(liftedEdges).toHaveLength(1);
+    expect(liftedEdges[0].canonicalEdgeId).toBe("e2");
+  });
+});

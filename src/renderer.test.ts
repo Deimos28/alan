@@ -345,3 +345,83 @@ describe("renderGraph — hidden-before-lifting (spec §4.2-4.4)", () => {
     expect(posAfter.y).toBeCloseTo(posBefore.y, 5);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Phase 5 — edge styling via runtimeRenderState
+// ---------------------------------------------------------------------------
+
+describe("renderGraph — edge colour and width from runtimeRenderState", () => {
+  let cy: Core;
+  beforeEach(() => { cy = headless(); runtimeRenderState.clear(); });
+
+  function twoNodesOneEdge(): { graph: Graph; edgeId: string } {
+    const r1 = addNode(emptyGraph(),   { x: 0,   y: 0 }, null, "A");
+    const r2 = addNode(r1.graph,       { x: 100, y: 0 }, null, "B");
+    const r3 = addEdge(r2.graph, r1.nodeId, r2.nodeId);
+    return { graph: r3.graph, edgeId: r3.graph.edges[0].id };
+  }
+
+  it("applies cached edge colour inline on the rendered edge", () => {
+    const { graph, edgeId } = twoNodesOneEdge();
+    runtimeRenderState.set(edgeId, { colour: PALETTE["red"] });
+    renderGraph(cy, graph, defaultAppState());
+    expect(cy.getElementById(edgeId).style("line-color")).toContain("239"); // red
+  });
+
+  it("applies cached edge width inline", () => {
+    const { graph, edgeId } = twoNodesOneEdge();
+    runtimeRenderState.set(edgeId, { width: 5 });
+    renderGraph(cy, graph, defaultAppState());
+    expect(parseFloat(cy.getElementById(edgeId).style("width") as string)).toBe(5);
+  });
+
+  it("falls back to stylesheet defaults when no cached entry exists", () => {
+    const { graph, edgeId } = twoNodesOneEdge();
+    renderGraph(cy, graph, defaultAppState());
+    // With no cached entry, line-color resolves from the edge stylesheet rule.
+    const colour = cy.getElementById(edgeId).style("line-color") as string;
+    expect(colour).toBeTruthy();
+  });
+
+  it("clears inline colour when the cached entry is removed on a subsequent render", () => {
+    const { graph, edgeId } = twoNodesOneEdge();
+    runtimeRenderState.set(edgeId, { colour: PALETTE["red"] });
+    renderGraph(cy, graph, defaultAppState());
+    runtimeRenderState.clear();
+    renderGraph(cy, graph, defaultAppState());
+    // Inline colour cleared → stylesheet default colour applies.
+    const colour = cy.getElementById(edgeId).style("line-color") as string;
+    expect(colour).not.toContain("239"); // not red anymore
+  });
+});
+
+describe("renderGraph — rule-hidden edges are culled before lifting", () => {
+  let cy: Core;
+  beforeEach(() => { cy = headless(); runtimeRenderState.clear(); });
+
+  it("rule-hidden edge gets display:none when both endpoints visible", () => {
+    const r1 = addNode(emptyGraph(),   { x: 0,   y: 0 }, null, "A");
+    const r2 = addNode(r1.graph,       { x: 100, y: 0 }, null, "B");
+    const { graph } = addEdge(r2.graph, r1.nodeId, r2.nodeId);
+    const edgeId = graph.edges[0].id;
+
+    renderGraph(cy, graph, defaultAppState(), new Set(), new Set([edgeId]));
+    expect(cy.getElementById(edgeId).style("display")).toBe("none");
+  });
+
+  it("rule-hidden edge does NOT lift through a collapsed ancestor", () => {
+    //   parent (collapsed)
+    //   └── child ── other
+    //   The canonical edge is rule-hidden → should not produce a lifted edge.
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
+    const r2 = addNode(r1.graph,     { x: 10, y: 10 }, r1.nodeId, "Child");
+    const r3 = addNode(r2.graph,     { x: 100, y: 0 }, null, "Other");
+    const { graph } = addEdge(r3.graph, r2.nodeId, r3.nodeId);
+    const edgeId = graph.edges[0].id;
+    const appState: AppState = { ...defaultAppState(), collapsed: new Set([r1.nodeId]) };
+
+    renderGraph(cy, graph, appState, new Set(), new Set([edgeId]));
+    const liftedId = `lifted:${edgeId}`;
+    expect(cy.getElementById(liftedId).length).toBe(0);
+  });
+});

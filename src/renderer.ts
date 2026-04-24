@@ -129,7 +129,8 @@ export function renderGraph(
   cy: Core,
   graph: Graph,
   appState: AppState,
-  ruleHiddenIds: Set<string> = new Set(),
+  ruleHiddenNodeIds: Set<string> = new Set(),
+  ruleHiddenEdgeIds: Set<string> = new Set(),
 ): void {
   const nodeMap = new Map(graph.nodes.map((node) => [node.id, node]));
   const depthCache = new Map<string, number>();
@@ -223,11 +224,21 @@ export function renderGraph(
 
   // Add missing canonical edges.
   for (const edge of graph.edges) {
+    const cached = runtimeRenderState.get(edge.id);
     if (cy.getElementById(edge.id).length === 0) {
-      cy.add({
+      const added = cy.add({
         group: "edges",
         data: { id: edge.id, source: edge.source, target: edge.target },
       });
+      if (cached?.colour) added.style("line-color", cached.colour);
+      if (cached?.width !== undefined) added.style("width", cached.width);
+    } else {
+      // Update existing edge: apply cached colour / width or reset to defaults.
+      const cyEdge = cy.getElementById(edge.id);
+      if (cached?.colour) cyEdge.style("line-color", cached.colour);
+      else cyEdge.style("line-color", "");
+      if (cached?.width !== undefined) cyEdge.style("width", cached.width);
+      else cyEdge.style("width", "");
     }
   }
 
@@ -247,11 +258,11 @@ export function renderGraph(
 
   // ---------------------------------------------------------------------------
   // Collapse + lifted edges — computed by pure functions in visibility.ts.
-  // ruleHiddenIds (from runStylePipeline) are merged here: rule-hidden nodes
-  // get display:none and their edges are culled rather than lifted (spec §4.2).
+  // Rule-hidden nodes and edges (from runStylePipeline) are merged in here:
+  // they get display:none and do NOT participate in edge lifting (spec §4.2).
   // ---------------------------------------------------------------------------
   const { hiddenIds, liftedEdges, hiddenEdgeIds } = computeVisibility(
-    graph, appState.collapsed, ruleHiddenIds,
+    graph, appState.collapsed, ruleHiddenNodeIds, ruleHiddenEdgeIds,
   );
 
   for (const node of graph.nodes) {
