@@ -289,6 +289,31 @@ export function renderGraph(
         classes: "lifted",
       });
     }
+
+    // Style inheritance (spec §4.6). Collect the computed colour / width of
+    // every underlying canonical edge from runtimeRenderState. If all agree,
+    // the lifted edge inherits that colour/width (still dashed, via the
+    // `.lifted` class in the stylesheet). If they disagree the edge keeps
+    // the default gray-dashed look for now — commit 8 adds the heterogeneous
+    // two-stroke treatment.
+    const liftedEl = cy.getElementById(lifted.id);
+    const colours = new Set<string>();
+    const widths  = new Set<number>();
+    for (const id of lifted.underlyingCanonicalIds) {
+      const s = runtimeRenderState.get(id);
+      if (s?.colour !== undefined) colours.add(s.colour);
+      if (s?.width  !== undefined) widths.add(s.width);
+    }
+    if (colours.size === 1) {
+      liftedEl.style("line-color", [...colours][0]);
+    } else {
+      liftedEl.style("line-color", ""); // clear → stylesheet default
+    }
+    if (widths.size === 1) {
+      liftedEl.style("width", [...widths][0]);
+    } else {
+      liftedEl.style("width", ""); // clear → stylesheet default
+    }
   }
 
   // Remove lifted edges that are no longer active.

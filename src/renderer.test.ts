@@ -395,6 +395,80 @@ describe("renderGraph — edge colour and width from runtimeRenderState", () => 
   });
 });
 
+describe("renderGraph — homogeneous lifted edge style inheritance (spec §4.6)", () => {
+  let cy: Core;
+  beforeEach(() => { cy = headless(); runtimeRenderState.clear(); });
+
+  function collapseScenario(): { graph: Graph; appState: AppState; edgeIds: string[]; parentId: string; otherId: string } {
+    // parent (collapsed)
+    //   ├── a ── other
+    //   └── b ── other     (two canonical edges both lifting to parent→other)
+    const r1 = addNode(emptyGraph(), { x: 0,   y: 0   }, null, "Parent");
+    const r2 = addNode(r1.graph,     { x: 10,  y: 10  }, r1.nodeId, "A");
+    const r3 = addNode(r2.graph,     { x: 20,  y: 20  }, r1.nodeId, "B");
+    const r4 = addNode(r3.graph,     { x: 100, y: 0   }, null, "Other");
+    const r5 = addEdge(r4.graph, r2.nodeId, r4.nodeId);
+    const r6 = addEdge(r5.graph, r3.nodeId, r4.nodeId);
+    return {
+      graph: r6.graph,
+      appState: { ...defaultAppState(), collapsed: new Set([r1.nodeId]) },
+      edgeIds: r6.graph.edges.map(e => e.id),
+      parentId: r1.nodeId,
+      otherId: r4.nodeId,
+    };
+  }
+
+  it("inherits colour when all underlying edges agree", () => {
+    const { graph, appState, edgeIds } = collapseScenario();
+    runtimeRenderState.set(edgeIds[0], { colour: PALETTE["red"] });
+    runtimeRenderState.set(edgeIds[1], { colour: PALETTE["red"] });
+    renderGraph(cy, graph, appState);
+    const liftedId = `lifted:${edgeIds[0]}`;
+    const lifted = cy.getElementById(liftedId);
+    expect(lifted.length).toBe(1);
+    expect(lifted.style("line-color") as string).toContain("239"); // red
+  });
+
+  it("inherits width when all underlying edges agree", () => {
+    const { graph, appState, edgeIds } = collapseScenario();
+    runtimeRenderState.set(edgeIds[0], { width: 5 });
+    runtimeRenderState.set(edgeIds[1], { width: 5 });
+    renderGraph(cy, graph, appState);
+    const liftedId = `lifted:${edgeIds[0]}`;
+    expect(parseFloat(cy.getElementById(liftedId).style("width") as string)).toBe(5);
+  });
+
+  it("does NOT inherit when underlying colours disagree (falls back to stylesheet default)", () => {
+    const { graph, appState, edgeIds } = collapseScenario();
+    runtimeRenderState.set(edgeIds[0], { colour: PALETTE["red"] });
+    runtimeRenderState.set(edgeIds[1], { colour: PALETTE["blue"] });
+    renderGraph(cy, graph, appState);
+    const liftedId = `lifted:${edgeIds[0]}`;
+    const colour = cy.getElementById(liftedId).style("line-color") as string;
+    // Neither the red rgb nor the blue rgb leaked through; the lifted
+    // stylesheet default colour (#9ca3af / grey) applies.
+    expect(colour).not.toContain("239"); // not red
+    expect(colour).not.toContain("246"); // not blue (3b82f6 → rgb(59, 130, 246))
+  });
+
+  it("a lifted edge representing a single canonical edge inherits that one", () => {
+    // parent (collapsed)
+    //   └── a ── other     (single canonical edge)
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
+    const r2 = addNode(r1.graph,     { x: 10, y: 10 }, r1.nodeId, "A");
+    const r3 = addNode(r2.graph,     { x: 100, y: 0 }, null, "Other");
+    const { graph } = addEdge(r3.graph, r2.nodeId, r3.nodeId);
+    const edgeId = graph.edges[0].id;
+    runtimeRenderState.set(edgeId, { colour: PALETTE["amber"] });
+
+    const appState: AppState = { ...defaultAppState(), collapsed: new Set([r1.nodeId]) };
+    renderGraph(cy, graph, appState);
+    const lifted = cy.getElementById(`lifted:${edgeId}`);
+    // amber = #f59e0b → rgb(245, 158, 11); unique digit string "245"
+    expect(lifted.style("line-color") as string).toContain("245");
+  });
+});
+
 describe("renderGraph — rule-hidden edges are culled before lifting", () => {
   let cy: Core;
   beforeEach(() => { cy = headless(); runtimeRenderState.clear(); });

@@ -60,10 +60,17 @@ export function getVisibleProxy(
 // ---------------------------------------------------------------------------
 
 export interface LiftedEdge {
-  id: string;           // "lifted:<canonicalEdgeId>"
+  id: string;           // "lifted:<canonicalEdgeId>" (the first one that triggered this lifted edge)
   source: string;       // visible proxy of the canonical source
   target: string;       // visible proxy of the canonical target
-  canonicalEdgeId: string;
+  canonicalEdgeId: string; // the first canonical edge that triggered this lifted entry
+  /**
+   * Every canonical edge that would have lifted to this (source, target)
+   * pair. The renderer uses this to compute homogeneous/heterogeneous style
+   * inheritance per spec §4.6 by reading each underlying edge's computed
+   * style from runtimeRenderState.
+   */
+  underlyingCanonicalIds: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -79,24 +86,30 @@ export function computeLiftedEdges(
   nodeMap: Map<string, BudaNode>,
   hiddenIds: Set<string>,
 ): LiftedEdge[] {
-  const seen = new Set<string>();
-  const result: LiftedEdge[] = [];
+  // First pass: group every canonical edge that would lift by its
+  // destination proxy pair. Edges that don't lift (both endpoints visible)
+  // or collapse to a self-loop after lifting are dropped.
+  const groups = new Map<string, LiftedEdge>();
   for (const edge of edges) {
     const proxySrc = getVisibleProxy(edge.source, nodeMap, hiddenIds);
     const proxyTgt = getVisibleProxy(edge.target, nodeMap, hiddenIds);
     const isLifted = proxySrc !== edge.source || proxyTgt !== edge.target;
     if (!isLifted || proxySrc === proxyTgt) continue;
     const key = `${proxySrc}→${proxyTgt}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    result.push({
-      id: `lifted:${edge.id}`,
-      source: proxySrc,
-      target: proxyTgt,
-      canonicalEdgeId: edge.id,
-    });
+    const existing = groups.get(key);
+    if (existing) {
+      existing.underlyingCanonicalIds.push(edge.id);
+    } else {
+      groups.set(key, {
+        id: `lifted:${edge.id}`,
+        source: proxySrc,
+        target: proxyTgt,
+        canonicalEdgeId: edge.id,
+        underlyingCanonicalIds: [edge.id],
+      });
+    }
   }
-  return result;
+  return Array.from(groups.values());
 }
 
 // ---------------------------------------------------------------------------
