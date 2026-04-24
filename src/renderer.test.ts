@@ -438,17 +438,16 @@ describe("renderGraph — homogeneous lifted edge style inheritance (spec §4.6)
     expect(parseFloat(cy.getElementById(liftedId).style("width") as string)).toBe(5);
   });
 
-  it("does NOT inherit when underlying colours disagree (falls back to stylesheet default)", () => {
+  it("does NOT use the homogeneous code path when colours disagree (heterogeneous behaviour covered below)", () => {
     const { graph, appState, edgeIds } = collapseScenario();
     runtimeRenderState.set(edgeIds[0], { colour: PALETTE["red"] });
     runtimeRenderState.set(edgeIds[1], { colour: PALETTE["blue"] });
     renderGraph(cy, graph, appState);
-    const liftedId = `lifted:${edgeIds[0]}`;
-    const colour = cy.getElementById(liftedId).style("line-color") as string;
-    // Neither the red rgb nor the blue rgb leaked through; the lifted
-    // stylesheet default colour (#9ca3af / grey) applies.
-    expect(colour).not.toContain("239"); // not red
-    expect(colour).not.toContain("246"); // not blue (3b82f6 → rgb(59, 130, 246))
+    // Spec §11.5 heterogeneous rendering: a stripe sibling edge exists.
+    // The primary edge carries one of the two inputs (not an average or the
+    // stylesheet default). Detailed assertions live in the heterogeneous
+    // suite further down.
+    expect(cy.getElementById(`lifted:${edgeIds[0]}:stripe`).length).toBe(1);
   });
 
   it("a lifted edge representing a single canonical edge inherits that one", () => {
@@ -466,6 +465,105 @@ describe("renderGraph — homogeneous lifted edge style inheritance (spec §4.6)
     const lifted = cy.getElementById(`lifted:${edgeId}`);
     // amber = #f59e0b → rgb(245, 158, 11); unique digit string "245"
     expect(lifted.style("line-color") as string).toContain("245");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 5 — heterogeneous lifted edges (spec §11.5)
+// ---------------------------------------------------------------------------
+
+describe("renderGraph — heterogeneous lifted edges (spec §11.5)", () => {
+  let cy: Core;
+  beforeEach(() => { cy = headless(); runtimeRenderState.clear(); });
+
+  function collapseScenario(): { graph: Graph; appState: AppState; edgeIds: string[]; parentId: string; otherId: string } {
+    // parent (collapsed)
+    //   ├── a ── other
+    //   └── b ── other     (two canonical edges both lifting to parent→other)
+    const r1 = addNode(emptyGraph(), { x: 0,   y: 0   }, null, "Parent");
+    const r2 = addNode(r1.graph,     { x: 10,  y: 10  }, r1.nodeId, "A");
+    const r3 = addNode(r2.graph,     { x: 20,  y: 20  }, r1.nodeId, "B");
+    const r4 = addNode(r3.graph,     { x: 100, y: 0   }, null, "Other");
+    const r5 = addEdge(r4.graph, r2.nodeId, r4.nodeId);
+    const r6 = addEdge(r5.graph, r3.nodeId, r4.nodeId);
+    return {
+      graph: r6.graph,
+      appState: { ...defaultAppState(), collapsed: new Set([r1.nodeId]) },
+      edgeIds: r6.graph.edges.map(e => e.id),
+      parentId: r1.nodeId,
+      otherId: r4.nodeId,
+    };
+  }
+
+  it("creates a stripe sibling edge when underlying colours disagree", () => {
+    const { graph, appState, edgeIds } = collapseScenario();
+    runtimeRenderState.set(edgeIds[0], { colour: PALETTE["red"] });
+    runtimeRenderState.set(edgeIds[1], { colour: PALETTE["blue"] });
+    renderGraph(cy, graph, appState);
+    const primaryId = `lifted:${edgeIds[0]}`;
+    const stripeId  = `lifted:${edgeIds[0]}:stripe`;
+    expect(cy.getElementById(primaryId).length).toBe(1);
+    expect(cy.getElementById(stripeId).length).toBe(1);
+  });
+
+  it("primary and stripe carry different colours (the most distinct pair)", () => {
+    const { graph, appState, edgeIds } = collapseScenario();
+    runtimeRenderState.set(edgeIds[0], { colour: PALETTE["red"] });
+    runtimeRenderState.set(edgeIds[1], { colour: PALETTE["blue"] });
+    renderGraph(cy, graph, appState);
+    const primary = cy.getElementById(`lifted:${edgeIds[0]}`).style("line-color") as string;
+    const stripe  = cy.getElementById(`lifted:${edgeIds[0]}:stripe`).style("line-color") as string;
+    expect(primary).not.toEqual(stripe);
+    // Both must be one of the two input palette colours.
+    const redRgb  = "rgb(239,68,68)";
+    const blueRgb = "rgb(59,130,246)";
+    const normalise = (s: string) => s.replace(/\s+/g, "");
+    const primaryN = normalise(primary);
+    const stripeN  = normalise(stripe);
+    expect([redRgb, blueRgb]).toContain(primaryN);
+    expect([redRgb, blueRgb]).toContain(stripeN);
+  });
+
+  it("stamps a '⚠ N' label on the primary lifted edge", () => {
+    const { graph, appState, edgeIds } = collapseScenario();
+    runtimeRenderState.set(edgeIds[0], { colour: PALETTE["red"] });
+    runtimeRenderState.set(edgeIds[1], { colour: PALETTE["blue"] });
+    renderGraph(cy, graph, appState);
+    const primary = cy.getElementById(`lifted:${edgeIds[0]}`);
+    expect(primary.data("label") as string).toBe("⚠ 2");
+    expect(primary.hasClass("lifted-heterogeneous")).toBe(true);
+  });
+
+  it("renders a stripe when widths disagree even if colours agree", () => {
+    const { graph, appState, edgeIds } = collapseScenario();
+    runtimeRenderState.set(edgeIds[0], { colour: PALETTE["red"], width: 5 });
+    runtimeRenderState.set(edgeIds[1], { colour: PALETTE["red"], width: 1 });
+    renderGraph(cy, graph, appState);
+    const stripeId = `lifted:${edgeIds[0]}:stripe`;
+    expect(cy.getElementById(stripeId).length).toBe(1);
+    const primaryW = parseFloat(cy.getElementById(`lifted:${edgeIds[0]}`).style("width") as string);
+    const stripeW  = parseFloat(cy.getElementById(stripeId).style("width") as string);
+    // Primary takes max (5), stripe takes min (1).
+    expect(primaryW).toBe(5);
+    expect(stripeW).toBe(1);
+  });
+
+  it("removes the stripe edge when heterogeneity goes away", () => {
+    const { graph, appState, edgeIds } = collapseScenario();
+    runtimeRenderState.set(edgeIds[0], { colour: PALETTE["red"] });
+    runtimeRenderState.set(edgeIds[1], { colour: PALETTE["blue"] });
+    renderGraph(cy, graph, appState);
+    const stripeId = `lifted:${edgeIds[0]}:stripe`;
+    expect(cy.getElementById(stripeId).length).toBe(1);
+
+    // Now flip both edges to agree — stripe and label should disappear.
+    runtimeRenderState.set(edgeIds[0], { colour: PALETTE["red"] });
+    runtimeRenderState.set(edgeIds[1], { colour: PALETTE["red"] });
+    renderGraph(cy, graph, appState);
+    expect(cy.getElementById(stripeId).length).toBe(0);
+    const primary = cy.getElementById(`lifted:${edgeIds[0]}`);
+    expect(primary.hasClass("lifted-heterogeneous")).toBe(false);
+    expect(primary.data("label") ?? "").toBe("");
   });
 });
 

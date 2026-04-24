@@ -31,6 +31,13 @@ export const PALETTE = {
 
 export type ColourToken = keyof typeof PALETTE;
 
+/** Reverse map: hex → token. Built once at module load. Used by the renderer
+ * to map a cached hex back to its token so `mostDistinctPair` (which is
+ * token-keyed) can drive heterogeneous lifted-edge rendering. */
+export const PALETTE_BY_HEX: Record<string, ColourToken> = Object.fromEntries(
+  (Object.entries(PALETTE) as [ColourToken, string][]).map(([tok, hex]) => [hex, tok]),
+) as Record<string, ColourToken>;
+
 /** Fallback node background used when no style rule or manual override applies. */
 export const DEFAULT_NODE_COLOUR: string = PALETTE["slate"]; // #64748b
 

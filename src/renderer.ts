@@ -11,7 +11,9 @@ import cytoscape from "cytoscape";
 import type { Core, StylesheetCSS } from "cytoscape";
 import type { Graph, AppState } from "./graph";
 import { computeVisibility } from "./visibility";
-import { DEFAULT_NODE_COLOUR, runtimeRenderState } from "./styling";
+import { DEFAULT_NODE_COLOUR, PALETTE, PALETTE_BY_HEX, runtimeRenderState } from "./styling";
+import { mostDistinctPair } from "./colourDistance";
+import type { ColourToken } from "./styling";
 
 // ---------------------------------------------------------------------------
 // Stylesheet
@@ -97,6 +99,25 @@ const STYLESHEET: StylesheetCSS[] = [
       "line-style": "dashed",
       "line-color": "#9ca3af",
       width: 1.5,
+    },
+  },
+  {
+    // Heterogeneous-lift label (spec §11.5): "⚠ N" badge painted on the
+    // primary lifted edge when its underlying canonical edges disagree in
+    // colour or width. The stripe sibling carries no label.
+    selector: "edge.lifted-heterogeneous",
+    css: {
+      label: "data(label)",
+      "font-size": "11px",
+      "font-family": "Inter, system-ui, sans-serif",
+      color: "#1f2937",
+      "text-background-color": "#fef3c7",
+      "text-background-opacity": 1,
+      "text-background-padding": "3px",
+      "text-background-shape": "roundrectangle",
+      "text-border-color": "#f59e0b",
+      "text-border-width": 1,
+      "text-border-opacity": 1,
     },
   },
 ];
@@ -273,9 +294,10 @@ export function renderGraph(
     cy.getElementById(edge.id).style("display", hiddenEdgeIds.has(edge.id) ? "none" : "element");
   }
 
-  const activeLiftedIds = new Set(liftedEdges.map((e) => e.id));
+  const activeLiftedElementIds = new Set<string>();
 
   for (const lifted of liftedEdges) {
+    activeLiftedElementIds.add(lifted.id);
     const existing = cy.getElementById(lifted.id);
     if (
       existing.length === 0 ||
@@ -291,11 +313,12 @@ export function renderGraph(
     }
 
     // Style inheritance (spec §4.6). Collect the computed colour / width of
-    // every underlying canonical edge from runtimeRenderState. If all agree,
-    // the lifted edge inherits that colour/width (still dashed, via the
-    // `.lifted` class in the stylesheet). If they disagree the edge keeps
-    // the default gray-dashed look for now — commit 8 adds the heterogeneous
-    // two-stroke treatment.
+    // every underlying canonical edge from runtimeRenderState.
+    //   - All agree → inherit that value on the single lifted edge.
+    //   - Disagree → paint two parallel dashed "stripe" edges in the most
+    //     perceptually distinct palette pair (CIEDE2000), stamp a
+    //     "⚠ <count>" badge on the primary. This is the heterogeneous case
+    //     from spec §11.5.
     const liftedEl = cy.getElementById(lifted.id);
     const colours = new Set<string>();
     const widths  = new Set<number>();
@@ -304,21 +327,68 @@ export function renderGraph(
       if (s?.colour !== undefined) colours.add(s.colour);
       if (s?.width  !== undefined) widths.add(s.width);
     }
-    if (colours.size === 1) {
-      liftedEl.style("line-color", [...colours][0]);
+
+    const heterogeneous = colours.size >= 2 || widths.size >= 2;
+    const stripeId = `${lifted.id}:stripe`;
+
+    if (heterogeneous) {
+      // Pick the two most distinct colours (or duplicate the single colour).
+      const tokens: ColourToken[] = [...colours]
+        .map((hex) => PALETTE_BY_HEX[hex])
+        .filter((t): t is ColourToken => t !== undefined);
+      const [tokA, tokB] = tokens.length >= 2
+        ? mostDistinctPair(tokens)
+        : [tokens[0] ?? "grey", tokens[0] ?? "grey"];
+      const primaryColour = PALETTE[tokA];
+      const stripeColour  = PALETTE[tokB];
+
+      // Widths: primary = max, stripe = min (stable by numeric order).
+      const widthArr = [...widths];
+      const primaryWidth = widthArr.length ? Math.max(...widthArr) : undefined;
+      const stripeWidth  = widthArr.length
+        ? (widthArr.length >= 2 ? Math.min(...widthArr) : widthArr[0])
+        : undefined;
+
+      liftedEl.style("line-color", primaryColour);
+      if (primaryWidth !== undefined) liftedEl.style("width", primaryWidth);
+      else liftedEl.style("width", "");
+      liftedEl.data("label", `⚠ ${lifted.underlyingCanonicalIds.length}`);
+      liftedEl.addClass("lifted-heterogeneous");
+
+      // Add / update the stripe sibling. Cytoscape auto-bundles parallel
+      // edges so the two render as offset curves.
+      const stripeExisting = cy.getElementById(stripeId);
+      if (
+        stripeExisting.length === 0 ||
+        stripeExisting.data("source") !== lifted.source ||
+        stripeExisting.data("target") !== lifted.target
+      ) {
+        stripeExisting.remove();
+        cy.add({
+          group: "edges",
+          data: { id: stripeId, source: lifted.source, target: lifted.target },
+          classes: "lifted",
+        });
+      }
+      const stripeEl = cy.getElementById(stripeId);
+      stripeEl.style("line-color", stripeColour);
+      if (stripeWidth !== undefined) stripeEl.style("width", stripeWidth);
+      else stripeEl.style("width", "");
+      activeLiftedElementIds.add(stripeId);
     } else {
-      liftedEl.style("line-color", ""); // clear → stylesheet default
-    }
-    if (widths.size === 1) {
-      liftedEl.style("width", [...widths][0]);
-    } else {
-      liftedEl.style("width", ""); // clear → stylesheet default
+      // Homogeneous — clear any heterogeneous adornments.
+      liftedEl.removeClass("lifted-heterogeneous");
+      liftedEl.removeData("label");
+      if (colours.size === 1) liftedEl.style("line-color", [...colours][0]);
+      else liftedEl.style("line-color", "");
+      if (widths.size === 1) liftedEl.style("width", [...widths][0]);
+      else liftedEl.style("width", "");
     }
   }
 
-  // Remove lifted edges that are no longer active.
+  // Remove lifted edges (and stripes) that are no longer active.
   cy.edges().forEach((e) => {
-    if (e.id().startsWith("lifted:") && !activeLiftedIds.has(e.id())) {
+    if (e.id().startsWith("lifted:") && !activeLiftedElementIds.has(e.id())) {
       e.remove();
     }
   });
