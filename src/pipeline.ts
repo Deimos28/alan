@@ -39,6 +39,10 @@ export function runStylePipeline(
   augRows: readonly RawRow[],
   schema: Schema,
   separator: string,
+  /** Active projection — lets projection-column predicates (`a.level_1` etc.)
+   * resolve against the tree hierarchy when a node has no backing row. Empty
+   * / omitted = legacy row-only behaviour. */
+  projection: readonly string[] = [],
 ): PipelineResult {
   // Step 1 — clear volatile cache (spec §5, Step 1).
   runtimeRenderState.clear();
@@ -50,9 +54,11 @@ export function runStylePipeline(
   const ruleHiddenNodeIds = new Set<string>();
   const ruleHiddenEdgeIds = new Set<string>();
 
+  const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+
   // ---- Nodes ----
   for (const node of graph.nodes) {
-    const ctx       = buildNodeContext(node, augRows, schema, separator, rollup, sysVars);
+    const ctx       = buildNodeContext(node, augRows, schema, separator, rollup, sysVars, projection, nodeById);
     const overrides = manualOverrides[node.id] ?? {};
 
     const colourResult = evaluateRuleSet(
@@ -78,8 +84,6 @@ export function runStylePipeline(
   // symmetrically (f(a,b) OR f(b,a)). Intermediate endpoints are allowed
   // (e.g. an edge into a collapsed grouping node) — null data, real
   // aggregates and system vars.
-  const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
-
   for (const edge of graph.edges) {
     const nodeA = nodeById.get(edge.source);
     const nodeB = nodeById.get(edge.target);
@@ -87,8 +91,8 @@ export function runStylePipeline(
     // edge can't be styled. Skip — the renderer will cull it anyway.
     if (!nodeA || !nodeB) continue;
 
-    const ctxAB = buildEdgeContext(nodeA, nodeB, augRows, schema, separator, rollup, sysVars);
-    const ctxBA = buildEdgeContext(nodeB, nodeA, augRows, schema, separator, rollup, sysVars);
+    const ctxAB = buildEdgeContext(nodeA, nodeB, augRows, schema, separator, rollup, sysVars, projection, nodeById);
+    const ctxBA = buildEdgeContext(nodeB, nodeA, augRows, schema, separator, rollup, sysVars, projection, nodeById);
     const overrides = manualOverrides[edge.id] ?? {};
 
     const colourResult = evaluateEdgeRuleSet(

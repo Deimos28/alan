@@ -231,12 +231,13 @@ export default function App() {
       augmentedData.rows,
       effectiveSchema,
       augmentedData.separator,
+      effectiveProjection,
     );
     // Steps 5-7 — Cull / Lift / Render.
     renderGraph(cyRef.current, graph, appState, ruleHiddenNodeIds, ruleHiddenEdgeIds);
     // Bump version so computedColours useMemo re-snapshots runtimeRenderState.
     setPipelineVersion(v => v + 1);
-  }, [graph, appState, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema]);
+  }, [graph, appState, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema, effectiveProjection]);
 
   // -----------------------------------------------------------------------
   // View switching — snapshot current state, restore new view's state
@@ -771,9 +772,10 @@ export default function App() {
   // run. Cheaper to re-evaluate here for the one selected element.
   const nodeTrace = useMemo((): Partial<Record<TargetProperty, RuleEvalResult>> => {
     if (!selectedNode) return {};
+    const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
     const ctx = buildNodeContext(
-      selectedNode, augmentedData.rows, effectiveSchema, "/",
-      rollupData.rollup, rollupData.sysVars,
+      selectedNode, augmentedData.rows, effectiveSchema, augmentedData.separator,
+      rollupData.rollup, rollupData.sysVars, effectiveProjection, nodeById,
     );
     const ov = activeView.manualOverrides[selectedNode.id] ?? {};
     return {
@@ -781,22 +783,23 @@ export default function App() {
       nodeSize:       evaluateRuleSet(activeView.ruleSets.nodeSize       ?? [], "nodeSize",       ctx, ov.nodeSize),
       nodeVisibility: evaluateRuleSet(activeView.ruleSets.nodeVisibility ?? [], "nodeVisibility", ctx, ov.nodeVisibility),
     };
-  }, [selectedNode, augmentedData.rows, effectiveSchema, rollupData, activeView.ruleSets, activeView.manualOverrides]);
+  }, [selectedNode, graph.nodes, augmentedData, effectiveSchema, rollupData, activeView.ruleSets, activeView.manualOverrides, effectiveProjection]);
 
   const edgeTrace = useMemo((): Partial<Record<TargetProperty, RuleEvalResult>> => {
     if (!selectedEdge) return {};
-    const a = graph.nodes.find(n => n.id === selectedEdge.source);
-    const b = graph.nodes.find(n => n.id === selectedEdge.target);
+    const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+    const a = nodeById.get(selectedEdge.source);
+    const b = nodeById.get(selectedEdge.target);
     if (!a || !b) return {};
-    const ctxAB = buildEdgeContext(a, b, augmentedData.rows, effectiveSchema, "/", rollupData.rollup, rollupData.sysVars);
-    const ctxBA = buildEdgeContext(b, a, augmentedData.rows, effectiveSchema, "/", rollupData.rollup, rollupData.sysVars);
+    const ctxAB = buildEdgeContext(a, b, augmentedData.rows, effectiveSchema, augmentedData.separator, rollupData.rollup, rollupData.sysVars, effectiveProjection, nodeById);
+    const ctxBA = buildEdgeContext(b, a, augmentedData.rows, effectiveSchema, augmentedData.separator, rollupData.rollup, rollupData.sysVars, effectiveProjection, nodeById);
     const ov = activeView.manualOverrides[selectedEdge.id] ?? {};
     return {
       edgeColour:     evaluateEdgeRuleSet(activeView.ruleSets.edgeColour     ?? [], "edgeColour",     ctxAB, ctxBA, ov.edgeColour),
       edgeWidth:      evaluateEdgeRuleSet(activeView.ruleSets.edgeWidth      ?? [], "edgeWidth",      ctxAB, ctxBA, ov.edgeWidth),
       edgeVisibility: evaluateEdgeRuleSet(activeView.ruleSets.edgeVisibility ?? [], "edgeVisibility", ctxAB, ctxBA, ov.edgeVisibility),
     };
-  }, [selectedEdge, graph.nodes, augmentedData.rows, effectiveSchema, rollupData, activeView.ruleSets, activeView.manualOverrides]);
+  }, [selectedEdge, graph.nodes, augmentedData, effectiveSchema, rollupData, activeView.ruleSets, activeView.manualOverrides, effectiveProjection]);
 
   // -----------------------------------------------------------------------
   // Rule CRUD handlers

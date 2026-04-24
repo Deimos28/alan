@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
 import { computeRollup, buildNodeContext, buildEdgeContext, buildEdgeSchema } from "./aggregate";
-import { evaluateRuleSet } from "./ruleEval";
+import { evaluateRuleSet, evaluateEdgeRuleSet } from "./ruleEval";
 import type { Graph, BudaNode } from "./graph";
 import type { RawRow } from "./projection";
 import type { Schema } from "./expr/types";
@@ -473,6 +473,97 @@ describe("buildEdgeSchema", () => {
 
   it("returns an empty object for an empty schema", () => {
     expect(buildEdgeSchema({})).toEqual({});
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Projection-column values come from the tree hierarchy (not the row)
+//
+// This makes `a.level_1 = 'X'` resolve correctly on manually-created nodes
+// — without this path every projection-column value would be null for
+// non-row-backed nodes and rules would silently not fire.
+// ---------------------------------------------------------------------------
+
+describe("buildNodeContext — projection columns from tree hierarchy", () => {
+  const schema: Schema = { level_1: "string", level_2: "string", owner: "string" };
+
+  it("manual node at depth 1 resolves its own label as the level_1 value", () => {
+    // Root → [n1], and a sibling [n2]. Both manually created: no rows.
+    const n1 = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const n2 = { id: "n2", label: "Node n2", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const graph = mkGraph([n1, n2]);
+    const { rollup, sysVars } = computeRollup(graph, [], schema, SEP);
+    const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+    const ctx = buildNodeContext(n1, [], schema, SEP, rollup, sysVars, ["level_1"], nodeById);
+    expect(ctx["level_1"]).toBe("Node n1");
+    // level_2 isn't in the projection → still null (no row to fall back to).
+    expect(ctx["level_2"]).toBeNull();
+    // Non-projection column also stays null for a manual node.
+    expect(ctx["owner"]).toBeNull();
+  });
+
+  it("manual leaf at depth 2 inherits its depth-1 ancestor's label for level_1", () => {
+    // Root → Node n1 → Node n2 (both manual; projection = level_1 > level_2).
+    const n1 = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const n2 = { id: "n2", label: "Node n2", parent: "n1", sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const graph = mkGraph([n1, n2]);
+    const { rollup, sysVars } = computeRollup(graph, [], schema, SEP);
+    const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+    const ctx = buildNodeContext(n2, [], schema, SEP, rollup, sysVars, ["level_1", "level_2"], nodeById);
+    expect(ctx["level_1"]).toBe("Node n1"); // depth-1 ancestor
+    expect(ctx["level_2"]).toBe("Node n2"); // self at depth 2
+  });
+
+  it("without a projection argument, falls back to row-only lookup (backward compat)", () => {
+    const n1 = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const graph = mkGraph([n1]);
+    const { rollup, sysVars } = computeRollup(graph, [], schema, SEP);
+    const ctx = buildNodeContext(n1, [], schema, SEP, rollup, sysVars);
+    expect(ctx["level_1"]).toBeNull(); // no row, no projection, no value
+  });
+
+  it("row-backed leaves get the same level_1 answer either way", () => {
+    // projection-built graph: Node n1 (intermediate) → Node n2 (leaf, row r1 with level_1='Node n1').
+    const n1 = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: false };
+    const n2 = mkLeaf("n2", "r1", "n1");
+    n2.label = "Node n2";
+    const graph = mkGraph([n1, n2]);
+    const rows = [mkRow("r1", { level_1: "Node n1", level_2: "Node n2" })];
+    const { rollup, sysVars } = computeRollup(graph, rows, schema, SEP);
+    const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+
+    const withProj = buildNodeContext(n2, rows, schema, SEP, rollup, sysVars, ["level_1", "level_2"], nodeById);
+    const withoutProj = buildNodeContext(n2, rows, schema, SEP, rollup, sysVars);
+
+    expect(withProj["level_1"]).toBe("Node n1");
+    expect(withoutProj["level_1"]).toBe("Node n1");
+    expect(withProj["level_2"]).toBe("Node n2");
+    expect(withoutProj["level_2"]).toBe("Node n2");
+  });
+
+  it("edge context picks up both endpoints' projection-derived level_1", () => {
+    const n1 = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const n2 = { id: "n2", label: "Node n2", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const graph = mkGraph([n1, n2]);
+    const { rollup, sysVars } = computeRollup(graph, [], schema, SEP);
+    const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+    const ctx = buildEdgeContext(n1, n2, [], schema, SEP, rollup, sysVars, ["level_1"], nodeById);
+    expect(ctx["a.level_1"]).toBe("Node n1");
+    expect(ctx["b.level_1"]).toBe("Node n2");
+  });
+
+  it("manual-graph edge rule `a.level_1 = 'Node n1'` fires on the expected orientation", () => {
+    const n1 = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const n2 = { id: "n2", label: "Node n2", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const graph = mkGraph([n1, n2]);
+    const { rollup, sysVars } = computeRollup(graph, [], schema, SEP);
+    const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+    const ctxAB = buildEdgeContext(n1, n2, [], schema, SEP, rollup, sysVars, ["level_1"], nodeById);
+    const ctxBA = buildEdgeContext(n2, n1, [], schema, SEP, rollup, sysVars, ["level_1"], nodeById);
+    const rule: StyleRule = { id: "r1", predicate: "a.level_1 = 'Node n1'", property: "edgeColour", value: "red" };
+    // Evaluate through the edge rule engine (symmetric f(a,b) OR f(b,a)).
+    const res = evaluateEdgeRuleSet([rule], "edgeColour", ctxAB, ctxBA);
+    expect(res.value).toBe("red");
   });
 });
 

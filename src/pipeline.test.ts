@@ -75,6 +75,41 @@ describe("runStylePipeline — runtimeRenderState population", () => {
     expect(ruleHiddenNodeIds.size).toBe(0);
     expect(ruleHiddenEdgeIds.size).toBe(0);
   });
+
+  // --------------------------------------------------------------------
+  // Projection-driven column lookup on a manually-created graph.
+  //
+  // Reproduces the "why isn't `a.level_1 = 'Node n1'` firing?" scenario:
+  // two manual nodes, one edge, a projection of ["level_1"]. The rule
+  // must fire because level_1 is derivable from the tree, not from rows.
+  // --------------------------------------------------------------------
+
+  it("edge rule `a.level_1 = 'Node n1'` fires on a manually-created two-node graph", () => {
+    const n1: BudaNode = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const n2: BudaNode = { id: "n2", label: "Node n2", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const graph: Graph = { nodes: [n1, n2], edges: [{ id: "e1", source: "n1", target: "n2" }], nextId: 3 };
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      edgeColour: [{ id: "r1", predicate: "a.level_1 = 'Node n1'", property: "edgeColour", value: "red" }],
+    };
+    const schema: Schema = { level_1: "string" };
+    runStylePipeline(graph, ruleSets, {}, [], schema, SEP, ["level_1"]);
+    expect(runtimeRenderState.get("e1")?.colour).toBe(PALETTE["red"]);
+  });
+
+  it("without projection, manual-node level_1 is null and the same rule does not fire", () => {
+    // Regression guard: old behaviour preserved when projection is absent.
+    const n1: BudaNode = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const n2: BudaNode = { id: "n2", label: "Node n2", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
+    const graph: Graph = { nodes: [n1, n2], edges: [{ id: "e1", source: "n1", target: "n2" }], nextId: 3 };
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      edgeColour: [{ id: "r1", predicate: "a.level_1 = 'Node n1'", property: "edgeColour", value: "red" }],
+    };
+    const schema: Schema = { level_1: "string" };
+    runStylePipeline(graph, ruleSets, {}, [], schema, SEP);
+    expect(runtimeRenderState.get("e1")?.colour).toBeUndefined();
+  });
 });
 
 // ---------------------------------------------------------------------------

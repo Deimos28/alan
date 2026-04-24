@@ -299,15 +299,47 @@ export function buildNodeContext(
   separator: string,
   rollup: RollupCache,
   sysVars: SysVarCache,
+  /** Optional: the active projection. When provided together with
+   * `nodeById`, projection-column lookups walk the tree hierarchy —
+   * `level_1` for any node is the label of its depth-1 ancestor (or of
+   * itself if the node is at depth 1). Without this, projection-column
+   * values are only available on row-backed leaves, which breaks
+   * manually-created graphs. */
+  projection?: readonly string[],
+  nodeById?: ReadonlyMap<string, BudaNode>,
 ): EvaluationContext {
   const ctx: EvaluationContext = {};
 
-  // Own column values (null for intermediate nodes).
+  // Own column values (null for intermediate nodes without a row).
   const row = node.sourceRowId
     ? augRows.find(r => r[RAW_ROW_ID_COL] === node.sourceRowId)
     : undefined;
 
+  // Precompute ancestor-chain labels indexed by depth (1 = topmost). We
+  // only need this if a projection was provided.
+  const ancestorLabelByDepth: string[] = [];
+  if (projection && projection.length > 0 && nodeById) {
+    const chain: BudaNode[] = [];
+    let cur: BudaNode | undefined = node;
+    while (cur) {
+      chain.push(cur);
+      cur = cur.parent ? nodeById.get(cur.parent) : undefined;
+    }
+    // chain[0] = node itself, chain[last] = top-level ancestor (depth 1).
+    for (let i = chain.length - 1; i >= 0; i--) {
+      ancestorLabelByDepth.push(chain[i].label);
+    }
+  }
+
   for (const [col, type] of Object.entries(schema)) {
+    const projIdx = projection ? projection.indexOf(col) : -1;
+    if (projIdx >= 0) {
+      // Projection column — derive from tree hierarchy so manually-created
+      // nodes resolve the same way as row-backed ones.
+      const label = ancestorLabelByDepth[projIdx];
+      ctx[col] = label !== undefined ? coerceValue(label, type, separator) : null;
+      continue;
+    }
     const raw = row ? (row[col] as string | undefined) ?? "" : "";
     ctx[col] = row && raw !== "" ? coerceValue(raw, type, separator) : null;
   }
@@ -363,9 +395,11 @@ export function buildEdgeContext(
   separator: string,
   rollup: RollupCache,
   sysVars: SysVarCache,
+  projection?: readonly string[],
+  nodeById?: ReadonlyMap<string, BudaNode>,
 ): EvaluationContext {
-  const ctxA = buildNodeContext(nodeA, augRows, schema, separator, rollup, sysVars);
-  const ctxB = buildNodeContext(nodeB, augRows, schema, separator, rollup, sysVars);
+  const ctxA = buildNodeContext(nodeA, augRows, schema, separator, rollup, sysVars, projection, nodeById);
+  const ctxB = buildNodeContext(nodeB, augRows, schema, separator, rollup, sysVars, projection, nodeById);
 
   const ctx: EvaluationContext = {};
   for (const [k, v] of Object.entries(ctxA)) ctx[`a.${k}`] = v;
