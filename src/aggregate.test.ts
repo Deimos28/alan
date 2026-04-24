@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
-import { computeRollup, buildNodeContext } from "./aggregate";
+import { computeRollup, buildNodeContext, buildEdgeContext } from "./aggregate";
 import { evaluateRuleSet } from "./ruleEval";
 import type { Graph, BudaNode } from "./graph";
 import type { RawRow } from "./projection";
@@ -365,6 +365,84 @@ describe("buildNodeContext", () => {
     );
     expect(ctx["SUM(calls)"]).toBe(42);
     expect(ctx["COUNT(calls)"]).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildEdgeContext — dual-endpoint a./b. context for edge predicates
+// ---------------------------------------------------------------------------
+
+describe("buildEdgeContext", () => {
+  // Two leaves under a common root so both have aggregates and system vars.
+  //   root
+  //   ├── leafA (ra)  owner=platform, calls=10
+  //   └── leafB (rb)  owner=product,  calls=30
+  const schema: Schema = { owner: "string", calls: "number" };
+  const nodes = [
+    mkGroup("root"),
+    mkLeaf("leafA", "ra", "root"),
+    mkLeaf("leafB", "rb", "root"),
+  ];
+  const rows = [
+    mkRow("ra", { owner: "platform", calls: "10" }),
+    mkRow("rb", { owner: "product",  calls: "30" }),
+  ];
+  const graph = mkGraph(nodes);
+  const { rollup, sysVars } = computeRollup(graph, rows, schema, SEP);
+  const nodeA = graph.nodes.find(n => n.id === "leafA")!;
+  const nodeB = graph.nodes.find(n => n.id === "leafB")!;
+
+  it("emits a. and b. prefixed column values", () => {
+    const ctx = buildEdgeContext(nodeA, nodeB, rows, schema, SEP, rollup, sysVars);
+    expect(ctx["a.owner"]).toBe("platform");
+    expect(ctx["b.owner"]).toBe("product");
+    expect(ctx["a.calls"]).toBe(10);
+    expect(ctx["b.calls"]).toBe(30);
+  });
+
+  it("emits a. and b. prefixed system variables", () => {
+    const ctx = buildEdgeContext(nodeA, nodeB, rows, schema, SEP, rollup, sysVars);
+    expect(ctx["a.@is_leaf"]).toBe(true);
+    expect(ctx["b.@is_leaf"]).toBe(true);
+    expect(ctx["a.@depth"]).toBe(1);
+    expect(ctx["b.@depth"]).toBe(1);
+  });
+
+  it("emits a. and b. prefixed aggregate keys", () => {
+    const ctx = buildEdgeContext(nodeA, nodeB, rows, schema, SEP, rollup, sysVars);
+    // Each leaf is its own subtree — SUM equals own value.
+    expect(ctx["a.SUM(calls)"]).toBe(10);
+    expect(ctx["b.SUM(calls)"]).toBe(30);
+    expect(ctx["a.COUNT(calls)"]).toBe(1);
+    expect(ctx["b.COUNT(calls)"]).toBe(1);
+  });
+
+  it("swapping endpoints produces the mirrored context", () => {
+    const ctxAB = buildEdgeContext(nodeA, nodeB, rows, schema, SEP, rollup, sysVars);
+    const ctxBA = buildEdgeContext(nodeB, nodeA, rows, schema, SEP, rollup, sysVars);
+    expect(ctxBA["a.owner"]).toBe(ctxAB["b.owner"]);
+    expect(ctxBA["b.owner"]).toBe(ctxAB["a.owner"]);
+    expect(ctxBA["a.calls"]).toBe(ctxAB["b.calls"]);
+    expect(ctxBA["b.calls"]).toBe(ctxAB["a.calls"]);
+  });
+
+  it("does NOT emit unprefixed keys (only a./b. are valid in edge predicates)", () => {
+    const ctx = buildEdgeContext(nodeA, nodeB, rows, schema, SEP, rollup, sysVars);
+    expect(ctx["owner"]).toBeUndefined();
+    expect(ctx["@is_leaf"]).toBeUndefined();
+    expect(ctx["SUM(calls)"]).toBeUndefined();
+  });
+
+  it("intermediate endpoints emit null column values but valid sys vars and aggregates", () => {
+    const nodeRoot = graph.nodes.find(n => n.id === "root")!;
+    const ctx = buildEdgeContext(nodeRoot, nodeA, rows, schema, SEP, rollup, sysVars);
+    // Intermediate node: column values are null (no row of its own)
+    expect(ctx["a.owner"]).toBeNull();
+    expect(ctx["a.calls"]).toBeNull();
+    // But system vars and aggregates over the subtree are fine
+    expect(ctx["a.@is_leaf"]).toBe(false);
+    expect(ctx["a.@child_count"]).toBe(2);
+    expect(ctx["a.SUM(calls)"]).toBe(40); // 10 + 30
   });
 });
 

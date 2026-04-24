@@ -320,3 +320,39 @@ export function buildNodeContext(
 
   return ctx;
 }
+
+// ---------------------------------------------------------------------------
+// buildEdgeContext
+//
+// Assembles the flat dual-endpoint EvaluationContext used by edge-rule
+// predicates (spec §2.4). The two endpoints are called `a` and `b` by
+// convention; neither side carries a direction semantic.
+//
+// Every key that buildNodeContext produces for a single node is emitted here
+// with an `a.` or `b.` prefix:
+//     a.owner, b.owner                          — own column values
+//     a.@is_leaf, b.@depth                      — system variables
+//     a.SUM(calls), b.MEDIAN(loc), …            — aggregates
+//
+// Symmetric predicate evaluation (spec §2.4) is done by the caller (Phase 5
+// commit 3) by invoking this builder twice with endpoints swapped, then
+// OR-ing the two results with SQL 3VL semantics.
+// ---------------------------------------------------------------------------
+
+export function buildEdgeContext(
+  nodeA: BudaNode,
+  nodeB: BudaNode,
+  augRows: readonly RawRow[],
+  schema: Schema,
+  separator: string,
+  rollup: RollupCache,
+  sysVars: SysVarCache,
+): EvaluationContext {
+  const ctxA = buildNodeContext(nodeA, augRows, schema, separator, rollup, sysVars);
+  const ctxB = buildNodeContext(nodeB, augRows, schema, separator, rollup, sysVars);
+
+  const ctx: EvaluationContext = {};
+  for (const [k, v] of Object.entries(ctxA)) ctx[`a.${k}`] = v;
+  for (const [k, v] of Object.entries(ctxB)) ctx[`b.${k}`] = v;
+  return ctx;
+}
