@@ -67,10 +67,13 @@ describe("runStylePipeline — runtimeRenderState population", () => {
     expect(runtimeRenderState.get("n1")?.colour).toBeUndefined();
   });
 
-  it("returns empty Set when no visibility rules exist", () => {
+  it("returns empty hidden sets when no visibility rules exist", () => {
     const graph = mkGraph([mkLeaf("n1", "r1")]);
-    const hidden = runStylePipeline(graph, emptyViewRuleSets(), {}, [], {}, SEP);
-    expect(hidden.size).toBe(0);
+    const { ruleHiddenNodeIds, ruleHiddenEdgeIds } = runStylePipeline(
+      graph, emptyViewRuleSets(), {}, [], {}, SEP,
+    );
+    expect(ruleHiddenNodeIds.size).toBe(0);
+    expect(ruleHiddenEdgeIds.size).toBe(0);
   });
 });
 
@@ -182,8 +185,8 @@ describe("runStylePipeline — visibility rules", () => {
       nodeVisibility: [{ id: "r1", predicate: "TRUE", property: "nodeVisibility", value: "hidden" }],
     };
     const graph = mkGraph([mkLeaf("n1", "r1")]);
-    const hidden = runStylePipeline(graph, ruleSets, {}, [], {}, SEP);
-    expect(hidden.has("n1")).toBe(true);
+    const { ruleHiddenNodeIds } = runStylePipeline(graph, ruleSets, {}, [], {}, SEP);
+    expect(ruleHiddenNodeIds.has("n1")).toBe(true);
   });
 
   it("node with nodeVisibility='visible' is NOT in ruleHiddenIds", () => {
@@ -192,8 +195,8 @@ describe("runStylePipeline — visibility rules", () => {
       nodeVisibility: [{ id: "r1", predicate: "TRUE", property: "nodeVisibility", value: "visible" }],
     };
     const graph = mkGraph([mkLeaf("n1", "r1")]);
-    const hidden = runStylePipeline(graph, ruleSets, {}, [], {}, SEP);
-    expect(hidden.has("n1")).toBe(false);
+    const { ruleHiddenNodeIds } = runStylePipeline(graph, ruleSets, {}, [], {}, SEP);
+    expect(ruleHiddenNodeIds.has("n1")).toBe(false);
   });
 
   it("hidden flag is written to runtimeRenderState", () => {
@@ -216,9 +219,9 @@ describe("runStylePipeline — visibility rules", () => {
         { id: "rv", predicate: "owner = 'billing'", property: "nodeVisibility", value: "hidden" },
       ],
     };
-    const hidden = runStylePipeline(graph, ruleSets, {}, rows, schema, SEP);
-    expect(hidden.has("a")).toBe(true);   // billing → hidden
-    expect(hidden.has("b")).toBe(false);  // platform → not hidden
+    const { ruleHiddenNodeIds } = runStylePipeline(graph, ruleSets, {}, rows, schema, SEP);
+    expect(ruleHiddenNodeIds.has("a")).toBe(true);   // billing → hidden
+    expect(ruleHiddenNodeIds.has("b")).toBe(false);  // platform → not hidden
   });
 });
 
@@ -241,8 +244,8 @@ describe("runStylePipeline — manual overrides", () => {
   it("override hides a node regardless of visibility rule result", () => {
     const overrides: ManualOverrides = { n1: { nodeVisibility: "hidden" } };
     const graph = mkGraph([mkLeaf("n1", "r1")]);
-    const hidden = runStylePipeline(graph, emptyViewRuleSets(), overrides, [], {}, SEP);
-    expect(hidden.has("n1")).toBe(true);
+    const { ruleHiddenNodeIds } = runStylePipeline(graph, emptyViewRuleSets(), overrides, [], {}, SEP);
+    expect(ruleHiddenNodeIds.has("n1")).toBe(true);
   });
 });
 
@@ -275,8 +278,8 @@ describe("runStylePipeline — partial ruleSets", () => {
     const partial = { ...emptyViewRuleSets() } as Partial<ViewRuleSets> as ViewRuleSets;
     delete (partial as unknown as Record<string, unknown>).nodeVisibility;
     const graph = mkGraph([mkLeaf("n1", "r1")]);
-    const hidden = runStylePipeline(graph, partial, {}, [], {}, SEP);
-    expect(hidden.has("n1")).toBe(false);
+    const { ruleHiddenNodeIds } = runStylePipeline(graph, partial, {}, [], {}, SEP);
+    expect(ruleHiddenNodeIds.has("n1")).toBe(false);
   });
 
   it("all three node properties missing: pipeline runs without firing any rules", () => {
@@ -288,5 +291,115 @@ describe("runStylePipeline — partial ruleSets", () => {
     expect(runtimeRenderState.get("n1")?.colour).toBeUndefined();
     expect(runtimeRenderState.get("n1")?.size).toBeUndefined();
     expect(runtimeRenderState.get("n1")?.hidden).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// runStylePipeline — edge rules (Phase 5)
+// ---------------------------------------------------------------------------
+
+function mkGraphWithEdge(
+  nodes: BudaNode[],
+  edge: { id: string; source: string; target: string },
+): Graph {
+  return { nodes, edges: [edge], nextId: nodes.length + 2 };
+}
+
+describe("runStylePipeline — edge rules", () => {
+  const schema: Schema = { owner: "string", calls: "number" };
+  const rows = [
+    mkRow("ra", { owner: "platform", calls: "10" }),
+    mkRow("rb", { owner: "product",  calls: "30" }),
+  ];
+  const nodes = [mkLeaf("na", "ra"), mkLeaf("nb", "rb")];
+  const edge  = { id: "e1", source: "na", target: "nb" };
+  const graph = mkGraphWithEdge(nodes, edge);
+
+  it("writes a CachedEdgeStyle entry for every canonical edge", () => {
+    runStylePipeline(graph, emptyViewRuleSets(), {}, rows, schema, SEP);
+    expect(runtimeRenderState.has("e1")).toBe(true);
+  });
+
+  it("applies an edgeColour rule firing via a.owner != b.owner", () => {
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      edgeColour: [{
+        id: "rc", predicate: "a.owner != b.owner",
+        property: "edgeColour", value: "red",
+      }],
+    };
+    runStylePipeline(graph, ruleSets, {}, rows, schema, SEP);
+    expect(runtimeRenderState.get("e1")?.colour).toBe(PALETTE["red"]);
+  });
+
+  it("applies an edgeWidth rule and stores pixel width", () => {
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      edgeWidth: [{
+        id: "rw", predicate: "TRUE",
+        property: "edgeWidth", value: "thick",
+      }],
+    };
+    runStylePipeline(graph, ruleSets, {}, rows, schema, SEP);
+    const cached = runtimeRenderState.get("e1");
+    expect(cached?.width).toBeGreaterThan(0);
+  });
+
+  it("edge visibility rule populates ruleHiddenEdgeIds", () => {
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      edgeVisibility: [{
+        id: "rv", predicate: "a.owner != b.owner",
+        property: "edgeVisibility", value: "hidden",
+      }],
+    };
+    const { ruleHiddenEdgeIds } = runStylePipeline(graph, ruleSets, {}, rows, schema, SEP);
+    expect(ruleHiddenEdgeIds.has("e1")).toBe(true);
+    expect(runtimeRenderState.get("e1")?.hidden).toBe(true);
+  });
+
+  it("edge manual override wins over edge rule", () => {
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      edgeColour: [{
+        id: "rc", predicate: "TRUE",
+        property: "edgeColour", value: "red",
+      }],
+    };
+    const overrides: ManualOverrides = { e1: { edgeColour: "pink" } };
+    runStylePipeline(graph, ruleSets, overrides, rows, schema, SEP);
+    expect(runtimeRenderState.get("e1")?.colour).toBe(PALETTE["pink"]);
+  });
+
+  it("edge rule evaluates symmetrically — a.owner != b.owner fires regardless of edge direction", () => {
+    const reversed = {
+      ...graph,
+      edges: [{ id: "e1", source: "nb", target: "na" }], // direction flipped
+    };
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      edgeColour: [{
+        id: "rc", predicate: "a.owner != b.owner",
+        property: "edgeColour", value: "red",
+      }],
+    };
+    runStylePipeline(reversed, ruleSets, {}, rows, schema, SEP);
+    expect(runtimeRenderState.get("e1")?.colour).toBe(PALETTE["red"]);
+  });
+
+  it("edge with a missing endpoint node is skipped (defensive)", () => {
+    // The rule set fires "TRUE" so any processed edge would have colour
+    // set; a skipped edge stays absent from runtimeRenderState.
+    const broken: Graph = {
+      nodes: [mkLeaf("na", "ra")],
+      edges: [{ id: "e1", source: "na", target: "missing" }],
+      nextId: 5,
+    };
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      edgeColour: [{ id: "rc", predicate: "TRUE", property: "edgeColour", value: "red" }],
+    };
+    expect(() => runStylePipeline(broken, ruleSets, {}, rows, schema, SEP)).not.toThrow();
+    expect(runtimeRenderState.has("e1")).toBe(false);
   });
 });

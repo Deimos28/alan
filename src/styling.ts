@@ -128,13 +128,25 @@ export type EvaluationContext = Record<string, import('./expr/eval').RuntimeValu
 // Phase 0: always empty — renderer falls back to DEFAULT_NODE_COLOUR.
 // ---------------------------------------------------------------------------
 
-export interface CachedNodeStyle {
+/**
+ * Cached computed style for a node or edge. Both kinds share `colour` and
+ * `hidden`; nodes have `size` (box dimensions), edges have `width` (stroke
+ * thickness). The two "only" fields are mutually exclusive in practice but
+ * the combined shape keeps property access across the union ergonomic.
+ */
+export interface CachedStyle {
   colour?: string;
-  /** Pixel dimensions (width × height) derived from SizeToken. */
+  /** Pixel dimensions (width × height) derived from SizeToken — nodes only. */
   size?: { width: number; height: number };
-  /** True when a nodeVisibility rule (or override) evaluates to 'hidden'. */
+  /** Pixel stroke width derived from WidthToken — edges only. */
+  width?: number;
+  /** True when visibility resolved to 'hidden' (by rule or override). */
   hidden?: boolean;
 }
+
+// Aliases for readability at call sites — both share the same shape.
+export type CachedNodeStyle = CachedStyle;
+export type CachedEdgeStyle = CachedStyle;
 
 /** SizeToken → pixel dimensions. Actual values are a rendering decision per spec §7.2. */
 export const SIZE_PX: Record<SizeToken, { width: number; height: number }> = {
@@ -145,7 +157,21 @@ export const SIZE_PX: Record<SizeToken, { width: number; height: number }> = {
   xl: { width: 200, height: 80 },
 };
 
-export type RuntimeRenderState = Map<string, CachedNodeStyle>;
+/** WidthToken → pixel stroke width. Values chosen to be visually distinguishable. */
+export const WIDTH_PX: Record<WidthToken, number> = {
+  hairline: 0.75,
+  thin:     1.25,
+  medium:   2,
+  thick:    3.5,
+  heavy:    5,
+};
+
+/**
+ * runtimeRenderState — the flat cache the renderer reads from. Keys are
+ * canonical graph IDs. Node and edge IDs share the same nextId sequence in
+ * Graph, so a single Map is unambiguous.
+ */
+export type RuntimeRenderState = Map<string, CachedStyle>;
 
 /** Module-level singleton — the only mutable state outside React/Zustand. */
 export const runtimeRenderState: RuntimeRenderState = new Map();

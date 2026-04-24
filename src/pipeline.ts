@@ -1,31 +1,36 @@
 // ---------------------------------------------------------------------------
-// Style pipeline — Phase 3.
+// Style pipeline — Phase 3 + Phase 5.
 //
 // Implements Steps 1-4 of the render pipeline (spec §5):
 //   Step 1 — clear RuntimeRenderState (orphaned-override GC happens here)
 //   Step 2 — bottom-up aggregate rollup (via aggregate.ts)
 //   Step 3 — layout (positions already in canonical graph; no-op here)
-//   Step 4 — style evaluation: for each node, evaluate rule sets and write
-//             computed colour / size / visibility to runtimeRenderState.
+//   Step 4 — style evaluation: for each node and each edge, evaluate rule
+//            sets and write computed styles to runtimeRenderState.
 //
-// Returns the set of node IDs that are rule-hidden (nodeVisibility = 'hidden')
-// so the renderer can merge them with collapse-hidden before edge lifting.
+// Returns two sets of rule-hidden IDs (nodes and edges) so the renderer can
+// merge them with collapse-hidden before the Step 5/6 edge cull + lift.
 //
 // Steps 5-7 (cull, lift, render) are performed by renderer.ts, which reads
-// runtimeRenderState and receives the returned ruleHiddenIds.
+// runtimeRenderState and receives the returned ruleHidden sets.
 // ---------------------------------------------------------------------------
 
 import type { Graph } from "./graph";
-import type { ViewRuleSets, ManualOverrides, ColourToken, SizeToken } from "./styling";
-import { PALETTE, SIZE_PX, runtimeRenderState } from "./styling";
+import type { ViewRuleSets, ManualOverrides, ColourToken, SizeToken, WidthToken } from "./styling";
+import { PALETTE, SIZE_PX, WIDTH_PX, runtimeRenderState } from "./styling";
 import type { RawRow } from "./projection";
 import type { Schema } from "./expr/types";
-import { computeRollup, buildNodeContext } from "./aggregate";
-import { evaluateRuleSet } from "./ruleEval";
+import { computeRollup, buildNodeContext, buildEdgeContext } from "./aggregate";
+import { evaluateRuleSet, evaluateEdgeRuleSet } from "./ruleEval";
 
 // ---------------------------------------------------------------------------
 // runStylePipeline
 // ---------------------------------------------------------------------------
+
+export interface PipelineResult {
+  ruleHiddenNodeIds: Set<string>;
+  ruleHiddenEdgeIds: Set<string>;
+}
 
 export function runStylePipeline(
   graph: Graph,
@@ -34,7 +39,7 @@ export function runStylePipeline(
   augRows: readonly RawRow[],
   schema: Schema,
   separator: string,
-): Set<string> {
+): PipelineResult {
   // Step 1 — clear volatile cache (spec §5, Step 1).
   runtimeRenderState.clear();
 
@@ -42,45 +47,67 @@ export function runStylePipeline(
   const { rollup, sysVars } = computeRollup(graph, augRows, schema, separator);
 
   // Step 4 — style evaluation.
-  const ruleHiddenIds = new Set<string>();
+  const ruleHiddenNodeIds = new Set<string>();
+  const ruleHiddenEdgeIds = new Set<string>();
 
+  // ---- Nodes ----
   for (const node of graph.nodes) {
     const ctx       = buildNodeContext(node, augRows, schema, separator, rollup, sysVars);
     const overrides = manualOverrides[node.id] ?? {};
 
     const colourResult = evaluateRuleSet(
-      ruleSets.nodeColour     ?? [],
-      "nodeColour",
-      ctx,
-      overrides.nodeColour,
+      ruleSets.nodeColour     ?? [], "nodeColour",     ctx, overrides.nodeColour,
     );
     const sizeResult = evaluateRuleSet(
-      ruleSets.nodeSize       ?? [],
-      "nodeSize",
-      ctx,
-      overrides.nodeSize,
+      ruleSets.nodeSize       ?? [], "nodeSize",       ctx, overrides.nodeSize,
     );
     const visResult = evaluateRuleSet(
-      ruleSets.nodeVisibility ?? [],
-      "nodeVisibility",
-      ctx,
-      overrides.nodeVisibility,
+      ruleSets.nodeVisibility ?? [], "nodeVisibility", ctx, overrides.nodeVisibility,
     );
 
-    const colour = colourResult.value
-      ? PALETTE[colourResult.value as ColourToken]
-      : undefined;
-
-    const size = sizeResult.value
-      ? SIZE_PX[sizeResult.value as SizeToken]
-      : undefined;
-
+    const colour = colourResult.value ? PALETTE[colourResult.value as ColourToken] : undefined;
+    const size   = sizeResult.value   ? SIZE_PX[sizeResult.value   as SizeToken]   : undefined;
     const hidden = visResult.value === "hidden";
 
     runtimeRenderState.set(node.id, { colour, size, hidden });
-
-    if (hidden) ruleHiddenIds.add(node.id);
+    if (hidden) ruleHiddenNodeIds.add(node.id);
   }
 
-  return ruleHiddenIds;
+  // ---- Edges (Phase 5) ----
+  // Edge rules get a dual-endpoint context a./b. and are evaluated
+  // symmetrically (f(a,b) OR f(b,a)). Intermediate endpoints are allowed
+  // (e.g. an edge into a collapsed grouping node) — null data, real
+  // aggregates and system vars.
+  const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+
+  for (const edge of graph.edges) {
+    const nodeA = nodeById.get(edge.source);
+    const nodeB = nodeById.get(edge.target);
+    // Defensive: if either endpoint is missing (stale graph state), the
+    // edge can't be styled. Skip — the renderer will cull it anyway.
+    if (!nodeA || !nodeB) continue;
+
+    const ctxAB = buildEdgeContext(nodeA, nodeB, augRows, schema, separator, rollup, sysVars);
+    const ctxBA = buildEdgeContext(nodeB, nodeA, augRows, schema, separator, rollup, sysVars);
+    const overrides = manualOverrides[edge.id] ?? {};
+
+    const colourResult = evaluateEdgeRuleSet(
+      ruleSets.edgeColour     ?? [], "edgeColour",     ctxAB, ctxBA, overrides.edgeColour,
+    );
+    const widthResult = evaluateEdgeRuleSet(
+      ruleSets.edgeWidth      ?? [], "edgeWidth",      ctxAB, ctxBA, overrides.edgeWidth,
+    );
+    const visResult = evaluateEdgeRuleSet(
+      ruleSets.edgeVisibility ?? [], "edgeVisibility", ctxAB, ctxBA, overrides.edgeVisibility,
+    );
+
+    const colour = colourResult.value ? PALETTE[colourResult.value  as ColourToken] : undefined;
+    const width  = widthResult.value  ? WIDTH_PX[widthResult.value  as WidthToken]  : undefined;
+    const hidden = visResult.value === "hidden";
+
+    runtimeRenderState.set(edge.id, { colour, width, hidden });
+    if (hidden) ruleHiddenEdgeIds.add(edge.id);
+  }
+
+  return { ruleHiddenNodeIds, ruleHiddenEdgeIds };
 }
