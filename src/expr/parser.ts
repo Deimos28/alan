@@ -133,14 +133,41 @@ function lex(input: string): Token[] {
     }
 
     // Identifier or keyword.
+    //
+    // Dotted identifiers like `a.owner`, `b.@is_leaf`, `a.SUM` are supported
+    // as single IDENT tokens so the evaluator, type-checker, and runtime env
+    // can treat `a.owner` as one flat key (see Annex A.6 of the spec). A '.'
+    // is consumed only when followed by another identifier-start char (letter,
+    // underscore, or '@'), so number literals like `1.5` are unaffected (they
+    // start with a digit and take a different branch above).
     if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '_') {
-      while (
-        i < input.length &&
-        ((input[i] >= 'A' && input[i] <= 'Z') ||
-          (input[i] >= 'a' && input[i] <= 'z') ||
-          (input[i] >= '0' && input[i] <= '9') ||
-          input[i] === '_')
-      ) i++;
+      // Consume the leading identifier character, then zero or more segments
+      // separated by '.'.
+      i++;
+      while (i < input.length) {
+        const c = input[i];
+        if (
+          (c >= 'A' && c <= 'Z') ||
+          (c >= 'a' && c <= 'z') ||
+          (c >= '0' && c <= '9') ||
+          c === '_'
+        ) { i++; continue; }
+        // Dotted continuation: '.' must be followed by a valid segment start.
+        if (c === '.' && i + 1 < input.length) {
+          const n = input[i + 1];
+          const nIsSegmentStart =
+            (n >= 'A' && n <= 'Z') ||
+            (n >= 'a' && n <= 'z') ||
+            n === '_' ||
+            n === '@';
+          if (nIsSegmentStart) {
+            i++; // consume '.'
+            if (input[i] === '@') i++; // allow a.@is_leaf
+            continue;
+          }
+        }
+        break;
+      }
       tokens.push({ kind: 'IDENT', value: input.slice(start, i), start, end: i });
       continue;
     }
@@ -454,9 +481,18 @@ class Parser {
       }
     }
     const rp = this.expect('RPAREN');
+    // For dotted function names (edge context: a.SUM, b.MAX, ...) preserve the
+    // prefix casing — it's a runtime env key like "a." whose lookup is
+    // case-sensitive — and only uppercase the last segment so the built-in
+    // function dispatcher still matches case-insensitively.
+    const raw = nameTok.value;
+    const lastDot = raw.lastIndexOf('.');
+    const name = lastDot < 0
+      ? raw.toUpperCase()
+      : raw.slice(0, lastDot + 1) + raw.slice(lastDot + 1).toUpperCase();
     const node: CallExpr = {
       kind: 'call',
-      name: nameTok.value.toUpperCase(),
+      name,
       args,
       span: { start: nameTok.start, end: rp.end },
     };

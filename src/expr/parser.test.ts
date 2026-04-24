@@ -122,6 +122,50 @@ describe('column references', () => {
     expect(() => parse('ELSE')).toThrow(ParseError);
     expect(() => parse('AS')).toThrow(ParseError);
   });
+
+  // Edge-context dotted identifiers (Phase 5). a.owner / b.@is_leaf /
+  // a.SUM parse as single IDENT tokens whose `.name` contains a dot.
+  describe('dotted identifiers (edge context)', () => {
+    it('parses a.owner as a single column reference', () => {
+      expect(p('a.owner')).toEqual(col('a.owner'));
+    });
+
+    it('parses b.team_name with underscore in the segment', () => {
+      expect(p('b.team_name')).toEqual(col('b.team_name'));
+    });
+
+    it('parses a.@is_leaf (dotted @-prefixed system var)', () => {
+      expect(p('a.@is_leaf')).toEqual(col('a.@is_leaf'));
+    });
+
+    it('parses b.@depth in a comparison', () => {
+      // The left side is a dotted column, the right side a number literal.
+      expect(p('b.@depth > 0')).toEqual(bin('>', col('b.@depth'), lit(0)));
+    });
+
+    it('parses a.SUM(calls) as a call expression with dotted function name', () => {
+      // Prefix casing is preserved; the last segment is uppercased so the
+      // built-in function dispatcher can match case-insensitively.
+      expect(p('a.SUM(calls)')).toEqual(call('a.SUM', col('calls')));
+      expect(p('a.sum(calls)')).toEqual(call('a.SUM', col('calls')));
+    });
+
+    it('does not consume a trailing dot if the next char is not identifier-like', () => {
+      // "a." followed by space — the '.' must not be absorbed into the
+      // identifier. The remaining '.' then becomes an unexpected character.
+      expect(() => parse('a. owner')).toThrow(ParseError);
+    });
+
+    it('still parses a decimal number (leading digit takes the number branch)', () => {
+      const ast = parse('1.5') as { kind: string; value: number };
+      expect(ast.kind).toBe('literal');
+      expect(ast.value).toBe(1.5);
+    });
+
+    it('a.owner = b.owner parses as a binary comparison of two dotted columns', () => {
+      expect(p('a.owner = b.owner')).toEqual(bin('=', col('a.owner'), col('b.owner')));
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
