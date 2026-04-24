@@ -538,15 +538,24 @@ export function evaluate(
 
       // Function call --------------------------------------------------------
       case 'call': {
-        const name = e.name.toUpperCase();
+        // The parser (parseCall) already normalised: built-in names are fully
+        // uppercase, and dotted edge-context calls preserve the prefix casing
+        // with only the last segment uppercased (e.g. 'a.SUM', 'b.MAX'). So
+        // we can use e.name directly without re-uppercasing here.
+        const name = e.name;
 
         // Aggregate functions: SUM/COUNT/AVG/MIN/MAX/MEDIAN are pre-computed
         // by the rollup engine and stored in the environment under keys like
-        // "SUM(calls)". Intercept here before evaluating args so we can
-        // construct the key from the original column name, not the resolved value.
+        // "SUM(calls)" for node contexts and "a.SUM(calls)" / "b.SUM(calls)"
+        // for edge contexts. Intercept here before evaluating args so we can
+        // construct the key from the original column name, not the resolved
+        // value. The check matches on the *last segment* of the name so that
+        // both bare and prefixed forms are recognised.
+        const lastDot = name.lastIndexOf('.');
+        const suffix = lastDot < 0 ? name : name.slice(lastDot + 1);
         if (
-          (name === 'SUM' || name === 'COUNT' || name === 'AVG' ||
-           name === 'MIN' || name === 'MAX'   || name === 'MEDIAN') &&
+          (suffix === 'SUM' || suffix === 'COUNT' || suffix === 'AVG' ||
+           suffix === 'MIN' || suffix === 'MAX'   || suffix === 'MEDIAN') &&
           e.args.length === 1 &&
           e.args[0].kind === 'column'
         ) {

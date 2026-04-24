@@ -361,8 +361,28 @@ export function typecheck(expr: Expr, schema: Schema): TypeCheckResult {
       // Function call ------------------------------------------------------------
       case 'call': {
         const argTypes = e.args.map(check);
-        const name = e.name.toUpperCase();
-        const fn = FN[name];
+        // The parser preserves dotted prefixes and only uppercases the last
+        // segment (see parseCall). For built-in lookup, use the suffix when
+        // the name is dotted — only aggregates (SUM/COUNT/AVG/MIN/MAX/MEDIAN)
+        // accept a prefix; any other prefixed call is a user error.
+        const name = e.name;
+        const lastDot = name.lastIndexOf('.');
+        let lookupKey = name;
+        if (lastDot >= 0) {
+          const suffix = name.slice(lastDot + 1);
+          const isAggregate =
+            suffix === 'SUM'   || suffix === 'COUNT' || suffix === 'AVG' ||
+            suffix === 'MIN'   || suffix === 'MAX'   || suffix === 'MEDIAN';
+          if (!isAggregate) {
+            errors.push({
+              message: `Unknown function '${e.name}' — only aggregate functions (SUM, COUNT, AVG, MIN, MAX, MEDIAN) accept an a./b. prefix`,
+              span: e.span,
+            });
+            return 'unknown';
+          }
+          lookupKey = suffix;
+        }
+        const fn = FN[lookupKey];
         if (!fn) {
           errors.push({ message: `Unknown function '${e.name}'`, span: e.span });
           return 'unknown';

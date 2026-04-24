@@ -161,6 +161,110 @@ export function evaluateRuleSet(
 }
 
 // ---------------------------------------------------------------------------
+// evaluateEdgeRuleSet — symmetric f(a,b) OR f(b,a) (spec §2.4)
+//
+// Evaluates each rule's predicate against two endpoint orientations and ORs
+// the results using SQL three-valued logic. The rule fires iff either
+// orientation returns TRUE. A `null` result from one orientation does not
+// block the rule if the other orientation returns `true`; two nulls or a
+// null-and-false produce null (rule does not fire); two falses produce false.
+//
+// Errors (parse or runtime) in one orientation are normalised to null for
+// the purpose of OR-ing — consistent with "errors do not fire the rule" —
+// but each erroring orientation still produces one RuleWarning per rule so
+// authoring mistakes surface (not per-edge, to avoid UI flood; see §1.3).
+// ---------------------------------------------------------------------------
+
+/** SQL three-valued OR normalising 'error' to null. */
+function threeValuedOr(
+  x: boolean | null | "error",
+  y: boolean | null | "error",
+): boolean | null {
+  const nx = x === "error" ? null : x;
+  const ny = y === "error" ? null : y;
+  if (nx === true || ny === true) return true;
+  if (nx === false && ny === false) return false;
+  return null;
+}
+
+export function evaluateEdgeRuleSet(
+  rules: StyleRule[],
+  property: TargetProperty,
+  ctxAB: EvaluationContext,
+  ctxBA: EvaluationContext,
+  manualOverride?: StyleToken,
+): RuleEvalResult {
+  const clock = makeClock();
+  let currentValue: StyleToken | null = null;
+  const trace: RuleTrace[] = [];
+  const warnings: RuleWarning[] = [];
+
+  /** Evaluate the predicate in one orientation. Returns 3-valued result + optional error. */
+  const runOrient = (
+    predicate: string,
+    env: EvaluationContext,
+  ): { result: boolean | null | "error"; error?: string } => {
+    if (!predicate.trim()) return { result: null };
+    try {
+      const expr = parse(predicate);
+      const v = evaluate(expr, env, clock);
+      return { result: v === true ? true : v === null ? null : false };
+    } catch (e) {
+      return {
+        result: "error",
+        error: e instanceof ParseError ? e.message : e instanceof Error ? e.message : String(e),
+      };
+    }
+  };
+
+  for (const rule of rules) {
+    if (!isValidTokenForProperty(rule.value, property)) {
+      warnings.push({
+        ruleId: rule.id,
+        property,
+        type: "InvalidToken",
+        errorMessage: `'${rule.value}' is not a valid token for property '${property}'`,
+      });
+      trace.push({ ruleId: rule.id, predicateResult: null, fired: false, value: null });
+      continue;
+    }
+
+    const { result: rAB, error: errAB } = runOrient(rule.predicate, ctxAB);
+    const { result: rBA, error: errBA } = runOrient(rule.predicate, ctxBA);
+
+    // Accumulate per-rule warning on any erroring orientation. One warning
+    // per rule per orientation (max two) — still O(rules) not O(edges).
+    if (rAB === "error") {
+      warnings.push({ ruleId: rule.id, property, type: "PredicateError", errorMessage: errAB ?? "Unknown" });
+    }
+    if (rBA === "error") {
+      warnings.push({ ruleId: rule.id, property, type: "PredicateError", errorMessage: errBA ?? "Unknown" });
+    }
+
+    const combined = threeValuedOr(rAB, rBA);
+    const fired = combined === true;
+    const predicateResult: RuleTrace["predicateResult"] =
+      rAB === "error" || rBA === "error" ? "error" : combined;
+
+    trace.push({
+      ruleId: rule.id,
+      predicateResult,
+      fired,
+      value: fired ? rule.value : null,
+      ...(errAB || errBA ? { errorMessage: errAB ?? errBA ?? "" } : {}),
+    });
+
+    if (fired) currentValue = rule.value;
+  }
+
+  const overrideApplied =
+    manualOverride !== undefined && isValidTokenForProperty(manualOverride, property);
+  if (overrideApplied) currentValue = manualOverride!;
+
+  return { value: currentValue, overrideApplied, trace, warnings };
+}
+
+// ---------------------------------------------------------------------------
 // evaluateAllProperties
 //
 // Convenience: evaluate all six property rule sets for one node/edge in one
