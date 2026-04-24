@@ -43,6 +43,7 @@ import type { TargetProperty, StyleToken, StyleRule } from "./styling";
 import RulesPanel from "./RulesPanel";
 import RuleEditor from "./RuleEditor";
 import NodeInspector from "./NodeInspector";
+import EdgeInspector from "./EdgeInspector";
 
 // ---------------------------------------------------------------------------
 // App
@@ -751,6 +752,16 @@ export default function App() {
     return graph.nodes.find(n => n.id === id) ?? null;
   }, [appState.selected, graph.nodes]);
 
+  // The single selected edge (for the EdgeInspector). Only populated when
+  // exactly one element is selected AND it isn't a node — nodes and edges
+  // share the `nextId` sequence so we disambiguate by lookup.
+  const selectedEdge = useMemo(() => {
+    if (appState.selected.size !== 1) return null;
+    if (selectedNode !== null) return null;
+    const [id] = appState.selected;
+    return graph.edges.find(e => e.id === id) ?? null;
+  }, [appState.selected, graph.edges, selectedNode]);
+
   // -----------------------------------------------------------------------
   // Rule CRUD handlers
   // -----------------------------------------------------------------------
@@ -1115,8 +1126,8 @@ export default function App() {
             />
           </div>
 
-          {/* Inspector — appears below tree only when a single node is selected.
-              Rule editing lives in the left panel's master-detail flow. */}
+          {/* Inspector — appears below tree only when a single element is
+              selected. Rule editing lives in the left panel's master-detail flow. */}
           {selectedNode !== null && (
             <>
               <div style={{ height: 1, background: "#e5e7eb", flexShrink: 0 }} />
@@ -1132,6 +1143,23 @@ export default function App() {
                   onSetOverride={(property, value) => handleSetOverride(selectedNode.id, property, value)}
                   onClearOverride={(property) => handleClearOverride(selectedNode.id, property)}
                   onClearAllOverrides={() => handleClearAllOverrides(selectedNode.id)}
+                />
+              </div>
+            </>
+          )}
+          {selectedEdge !== null && (
+            <>
+              <div style={{ height: 1, background: "#e5e7eb", flexShrink: 0 }} />
+              <div style={{ height: 280, flexShrink: 0, overflow: "auto", borderTop: "1px solid #f3f4f6" }}>
+                <EdgeInspector
+                  edge={selectedEdge}
+                  sourceNode={graph.nodes.find(n => n.id === selectedEdge.source)}
+                  targetNode={graph.nodes.find(n => n.id === selectedEdge.target)}
+                  overrides={activeView.manualOverrides[selectedEdge.id] ?? {}}
+                  hasAnyOverride={overriddenIds.has(selectedEdge.id)}
+                  onSetOverride={(property, value) => handleSetOverride(selectedEdge.id, property, value)}
+                  onClearOverride={(property) => handleClearOverride(selectedEdge.id, property)}
+                  onClearAllOverrides={() => handleClearAllOverrides(selectedEdge.id)}
                 />
               </div>
             </>

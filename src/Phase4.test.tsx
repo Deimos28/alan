@@ -300,3 +300,49 @@ describe("Phase 4 — node inspector", () => {
     expect(screen.getAllByText("Node n1").length).toBeGreaterThanOrEqual(2);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Phase 5 — edge inspector
+// ---------------------------------------------------------------------------
+
+describe("Phase 5 — edge inspector", () => {
+  async function addTwoNodesAndEdge() {
+    await addRootNode();
+    await addRootNode();
+    const nodes = getActiveView().graph.nodes;
+    const [a, b] = [nodes[0].id, nodes[1].id];
+    // Drive an edge add through the store, since App.tsx doesn't expose a
+    // UI-only path to create canonical edges from the Phase 4 test rig.
+    const { mutate } = useBudaStore.getState();
+    await act(async () => {
+      mutate(draft => {
+        const view = draft.views.find(v => v.id === draft.activeViewId);
+        if (!view) return;
+        view.graph.edges.push({ id: "e-test", source: a, target: b });
+        view.graph.nextId = view.graph.nextId + 1;
+      });
+    });
+    return "e-test";
+  }
+
+  it("selecting an edge shows the EdgeInspector with endpoint labels", async () => {
+    render(<App />);
+    const edgeId = await addTwoNodesAndEdge();
+    await selectNodeInCy(edgeId); // Cy tap handler routes by id, same helper works for edges
+    // Header format: "Edge: <srcLabel> → <tgtLabel>". Labels are "Node n1" /
+    // "Node n2" (default). The arrow uniquely identifies the EdgeInspector
+    // header since Cy labels don't contain "→".
+    expect(screen.getByText(/Edge: .*→.*/)).toBeTruthy();
+  });
+
+  it("EdgeInspector override pickers write to manualOverrides keyed by edge id", async () => {
+    render(<App />);
+    const edgeId = await addTwoNodesAndEdge();
+    await selectNodeInCy(edgeId);
+    // Click a red colour swatch → onSetOverride("edgeColour", "red")
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Override colour red" }));
+    });
+    expect(getActiveView().manualOverrides[edgeId]?.edgeColour).toBe("red");
+  });
+});
