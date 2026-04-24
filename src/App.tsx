@@ -756,11 +756,18 @@ export default function App() {
   // -----------------------------------------------------------------------
 
   const handleAddRule = useCallback((property: TargetProperty) => {
+    // Default value per property kind. Edge rules mirror node rules for colour
+    // and visibility; edgeWidth uses the dedicated WidthToken set.
+    const defaultValue: StyleToken =
+      property === "nodeSize"       ? "m"      :
+      property === "edgeWidth"      ? "medium" :
+      property === "nodeVisibility" || property === "edgeVisibility" ? "visible" :
+      /* nodeColour | edgeColour */   "slate";
     const newRule: StyleRule = {
       id: crypto.randomUUID(),
       predicate: "",
       property,
-      value: property === "nodeSize" ? "m" : property === "nodeVisibility" ? "visible" : "slate",
+      value: defaultValue,
     };
     mutate((draft) => {
       const view = draft.views.find(v => v.id === draft.activeViewId);

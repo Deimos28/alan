@@ -105,7 +105,7 @@ export default function RulesPanel({
             }}
           >
             <option value="">+ Add…</option>
-            {PROP_ORDER.filter(p => !p.startsWith("edge")).map(p => (
+            {PROP_ORDER.map(p => (
               <option key={p} value={p}>{PROP_LABEL[p]}</option>
             ))}
           </select>

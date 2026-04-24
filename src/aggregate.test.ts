@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
-import { computeRollup, buildNodeContext, buildEdgeContext } from "./aggregate";
+import { computeRollup, buildNodeContext, buildEdgeContext, buildEdgeSchema } from "./aggregate";
 import { evaluateRuleSet } from "./ruleEval";
 import type { Graph, BudaNode } from "./graph";
 import type { RawRow } from "./projection";
@@ -443,6 +443,36 @@ describe("buildEdgeContext", () => {
     expect(ctx["a.@is_leaf"]).toBe(false);
     expect(ctx["a.@child_count"]).toBe(2);
     expect(ctx["a.SUM(calls)"]).toBe(40); // 10 + 30
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildEdgeSchema — schema transformation for edge-rule typecheck (Phase 5)
+// ---------------------------------------------------------------------------
+
+describe("buildEdgeSchema", () => {
+  it("prefixes every entry with a. and b. while keeping the bare form", () => {
+    const nodeSchema = {
+      owner:       "string" as const,
+      calls:       "number" as const,
+      "@depth":    "number" as const,
+    };
+    const edgeSchema = buildEdgeSchema(nodeSchema);
+    // Bare keys remain (needed for aggregate-call arg lookup where the arg
+    // is always a bare column name — see eval.ts lines 562-565).
+    expect(edgeSchema.owner).toBe("string");
+    expect(edgeSchema.calls).toBe("number");
+    expect(edgeSchema["@depth"]).toBe("number");
+    // Prefixed variants are present with matching types.
+    expect(edgeSchema["a.owner"]).toBe("string");
+    expect(edgeSchema["b.owner"]).toBe("string");
+    expect(edgeSchema["a.calls"]).toBe("number");
+    expect(edgeSchema["b.calls"]).toBe("number");
+    expect(edgeSchema["a.@depth"]).toBe("number");
+  });
+
+  it("returns an empty object for an empty schema", () => {
+    expect(buildEdgeSchema({})).toEqual({});
   });
 });
 

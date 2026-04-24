@@ -115,6 +115,22 @@ export const SYSTEM_VARS_SCHEMA: Record<string, "boolean" | "number"> = {
   "@depth":            "number",
 };
 
+/**
+ * Given the data + system-vars schema for a node-rule predicate, produce the
+ * equivalent schema usable to typecheck an edge-rule predicate. Every key is
+ * additionally exposed as `a.<key>` and `b.<key>`. The bare keys stay in the
+ * schema so that aggregate-call arguments (always bare, e.g. `a.SUM(calls)`
+ * where `calls` is bare per eval.ts) still resolve.
+ */
+export function buildEdgeSchema(nodeSchema: Record<string, import('./expr/types').ExprType>): Record<string, import('./expr/types').ExprType> {
+  const out: Record<string, import('./expr/types').ExprType> = { ...nodeSchema };
+  for (const [k, v] of Object.entries(nodeSchema)) {
+    out[`a.${k}`] = v;
+    out[`b.${k}`] = v;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Public cache types.
 // ---------------------------------------------------------------------------

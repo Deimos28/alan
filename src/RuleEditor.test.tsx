@@ -255,6 +255,86 @@ describe("RuleEditor", () => {
     expect(screen.getByText(/Aggregate expects a number column/)).toBeTruthy();
   });
 
+  // ----- Phase 5: edge-rule authoring -----
+
+  it("edgeColour: property picker offers the edge options", () => {
+    render(
+      <RuleEditor rule={null} property="nodeColour" schema={schema}
+        onApply={vi.fn()} onCancel={vi.fn()} />,
+    );
+    const select = screen.getByDisplayValue("Node Colour");
+    const values = Array.from((select as HTMLSelectElement).options).map(o => o.value);
+    expect(values).toContain("edgeColour");
+    expect(values).toContain("edgeWidth");
+    expect(values).toContain("edgeVisibility");
+  });
+
+  it("edgeWidth: renders the WidthPicker with 'medium' as the default", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="edgeWidth" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    // Width tokens rendered as buttons — medium should be clickable.
+    expect(screen.getByRole("button", { name: "hairline" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "thick" })).toBeTruthy();
+    fireEvent.click(screen.getByText("Apply"));
+    expect((onApply.mock.calls[0][0] as StyleRule).value).toBe("medium");
+  });
+
+  it("edgeWidth: clicking a width token updates the applied value", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="edgeWidth" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "heavy" }));
+    fireEvent.click(screen.getByText("Apply"));
+    expect((onApply.mock.calls[0][0] as StyleRule).value).toBe("heavy");
+  });
+
+  it("edgeColour: predicate 'a.owner = b.owner' typechecks without 'Unknown column'", () => {
+    const onApply = vi.fn();
+    render(
+      <RuleEditor rule={null} property="edgeColour" schema={schema}
+        onApply={onApply} onCancel={vi.fn()} />,
+    );
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
+    fireEvent.change(textarea, { target: { value: "a.owner = b.owner" } });
+    fireEvent.blur(textarea);
+    expect(screen.queryByText(/Unknown column/)).toBeNull();
+    fireEvent.click(screen.getByText("Apply"));
+    expect(onApply).toHaveBeenCalled();
+  });
+
+  it("edgeColour: shows the a./b. hint", () => {
+    render(
+      <RuleEditor rule={null} property="edgeColour" schema={schema}
+        onApply={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(screen.queryByText(/Edge predicates refer to endpoints/)).toBeTruthy();
+  });
+
+  it("nodeColour: does NOT show the a./b. hint", () => {
+    render(
+      <RuleEditor rule={null} property="nodeColour" schema={schema}
+        onApply={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(screen.queryByText(/Edge predicates refer to endpoints/)).toBeNull();
+  });
+
+  it("edgeColour: prefixed aggregate 'a.SUM(calls) > 0' typechecks", () => {
+    render(
+      <RuleEditor rule={null} property="edgeColour" schema={schema}
+        onApply={vi.fn()} onCancel={vi.fn()} />,
+    );
+    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
+    fireEvent.change(textarea, { target: { value: "a.SUM(calls) > 0" } });
+    fireEvent.blur(textarea);
+    expect(screen.queryByText(/Unknown function/)).toBeNull();
+    expect(screen.queryByText(/Unknown column/)).toBeNull();
+  });
+
   it("editing the predicate after a blur-error clears the visible error on change", () => {
     render(
       <RuleEditor rule={null} property="nodeColour" schema={schema}

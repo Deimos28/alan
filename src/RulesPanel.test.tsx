@@ -145,6 +145,40 @@ describe("RulesPanel", () => {
     expect((rowB.querySelector("button[aria-label='Move rule down']") as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("offers edge properties in the Add dropdown (Phase 5)", () => {
+    render(
+      <RulesPanel
+        ruleSets={emptyViewRuleSets()}
+        selectedRuleId={null}
+        onSelectRule={vi.fn()}
+        onAddRule={vi.fn()}
+        onDeleteRule={vi.fn()}
+        onMoveRule={vi.fn()}
+      />,
+    );
+    const select = screen.getByLabelText("Add rule");
+    const values = Array.from((select as HTMLSelectElement).options).map(o => o.value);
+    expect(values).toContain("edgeColour");
+    expect(values).toContain("edgeWidth");
+    expect(values).toContain("edgeVisibility");
+  });
+
+  it("Add dropdown forwards an edge property to onAddRule", () => {
+    const onAdd = vi.fn();
+    render(
+      <RulesPanel
+        ruleSets={emptyViewRuleSets()}
+        selectedRuleId={null}
+        onSelectRule={vi.fn()}
+        onAddRule={onAdd}
+        onDeleteRule={vi.fn()}
+        onMoveRule={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Add rule"), { target: { value: "edgeColour" } });
+    expect(onAdd).toHaveBeenCalledWith("edgeColour");
+  });
+
   it("highlights the selected rule", () => {
     const rs = ruleSets([{ id: "r1", predicate: "TRUE", property: "nodeColour", value: "red" }]);
     render(

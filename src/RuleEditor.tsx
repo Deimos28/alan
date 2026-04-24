@@ -9,13 +9,13 @@
 // ---------------------------------------------------------------------------
 
 import { useState, useCallback } from "react";
-import type { TargetProperty, StyleToken, ColourToken, SizeToken, VisibilityToken } from "./styling";
+import type { TargetProperty, StyleToken, ColourToken, SizeToken, VisibilityToken, WidthToken } from "./styling";
 import type { StyleRule } from "./styling";
 import { PALETTE } from "./styling";
 import type { Schema } from "./expr/types";
 import { parse, ParseError } from "./expr/parser";
 import { typecheck } from "./expr/typecheck";
-import { SYSTEM_VARS_SCHEMA } from "./aggregate";
+import { SYSTEM_VARS_SCHEMA, buildEdgeSchema } from "./aggregate";
 
 // ---------------------------------------------------------------------------
 // Token sets
@@ -27,13 +27,22 @@ const COLOUR_TOKENS: ColourToken[] = [
   "violet","purple","pink","white",
 ];
 const SIZE_TOKENS:   SizeToken[]       = ["xs","s","m","l","xl"];
+const WIDTH_TOKENS:  WidthToken[]      = ["hairline","thin","medium","thick","heavy"];
 const VIS_TOKENS:    VisibilityToken[] = ["visible","hidden"];
 
 const NODE_PROPS: { value: TargetProperty; label: string }[] = [
   { value: "nodeColour",     label: "Node Colour"     },
   { value: "nodeSize",       label: "Node Size"       },
   { value: "nodeVisibility", label: "Node Visibility" },
+  { value: "edgeColour",     label: "Edge Colour"     },
+  { value: "edgeWidth",      label: "Edge Width"      },
+  { value: "edgeVisibility", label: "Edge Visibility" },
 ];
+
+/** True for the three edge-scoped target properties. */
+function isEdgeProperty(p: TargetProperty): boolean {
+  return p === "edgeColour" || p === "edgeWidth" || p === "edgeVisibility";
+}
 
 // ---------------------------------------------------------------------------
 // Props
@@ -59,7 +68,8 @@ interface Props {
 
 function defaultValueForProperty(prop: TargetProperty): StyleToken {
   if (prop === "nodeColour" || prop === "edgeColour") return "slate";
-  if (prop === "nodeSize"   || prop === "edgeWidth")  return "m";
+  if (prop === "nodeSize")    return "m";
+  if (prop === "edgeWidth")   return "medium";
   return "visible";
 }
 
@@ -94,6 +104,29 @@ function SizePicker({ value, onChange }: { value: SizeToken; onChange: (v: SizeT
   return (
     <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
       {SIZE_TOKENS.map(tok => (
+        <button
+          key={tok}
+          type="button"
+          onClick={() => onChange(tok)}
+          style={{
+            padding: "3px 8px", fontSize: 11,
+            border: value === tok ? "2px solid #3b82f6" : "1px solid #d1d5db",
+            borderRadius: 4, cursor: "pointer",
+            background: value === tok ? "#eff6ff" : "#fff",
+            fontWeight: value === tok ? 600 : 400,
+          }}
+        >
+          {tok}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function WidthPicker({ value, onChange }: { value: WidthToken; onChange: (v: WidthToken) => void }) {
+  return (
+    <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
+      {WIDTH_TOKENS.map(tok => (
         <button
           key={tok}
           type="button"
@@ -157,9 +190,14 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
     if (!text.trim()) return null; // empty = always-false, not an error
     try {
       const expr = parse(text);
-      // Merge the data schema with the system-variable schema so predicates
-      // like `@depth = 0` or `@is_leaf AND SUM(calls) > 0` validate.
-      const fullSchema: Schema = { ...schema, ...SYSTEM_VARS_SCHEMA };
+      // Node-rule predicates see the data schema + system vars.
+      // Edge-rule predicates see the same keys, each additionally available
+      // as `a.<key>` / `b.<key>` (spec §2.4). The bare forms stay in scope
+      // so aggregate call args like `calls` in `a.SUM(calls)` still resolve.
+      const baseSchema: Schema = { ...schema, ...SYSTEM_VARS_SCHEMA };
+      const fullSchema: Schema = isEdgeProperty(property)
+        ? buildEdgeSchema(baseSchema)
+        : baseSchema;
       const result = typecheck(expr, fullSchema);
       if (result.errors.length > 0) return result.errors[0].message;
       if (result.type !== "boolean") return `Expected boolean, got ${result.type}`;
@@ -167,7 +205,7 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
     } catch (e) {
       return e instanceof ParseError ? e.message : String(e);
     }
-  }, [schema]);
+  }, [schema, property]);
 
   const handlePredicateBlur = useCallback(() => {
     setPredicateError(validatePredicate(predicate));
@@ -188,8 +226,11 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
     if (property === "nodeColour" || property === "edgeColour") {
       return <ColourPicker value={value as ColourToken} onChange={v => setValue(v)} />;
     }
-    if (property === "nodeSize" || property === "edgeWidth") {
+    if (property === "nodeSize") {
       return <SizePicker value={value as SizeToken} onChange={v => setValue(v)} />;
+    }
+    if (property === "edgeWidth") {
+      return <WidthPicker value={value as WidthToken} onChange={v => setValue(v)} />;
     }
     return <VisPicker value={value as VisibilityToken} onChange={v => setValue(v)} />;
   };
@@ -245,7 +286,9 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
           onChange={(e) => { setPredicate(e.target.value); setPredicateError(null); }}
           onBlur={handlePredicateBlur}
           rows={2}
-          placeholder="e.g. owner = 'platform'"
+          placeholder={isEdgeProperty(property)
+            ? "e.g. a.owner = b.owner"
+            : "e.g. owner = 'platform'"}
           style={{
             width: "100%", fontSize: 12, fontFamily: "monospace",
             padding: "4px 6px", border: predicateError ? "1px solid #ef4444" : "1px solid #d1d5db",
@@ -257,6 +300,12 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
         )}
         {!predicateError && !predicate.trim() && (
           <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>Empty = never fires</div>
+        )}
+        {!predicateError && isEdgeProperty(property) && (
+          <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>
+            Edge predicates refer to endpoints as <code>a.</code> and <code>b.</code>.
+            Evaluated symmetrically: matches if true in either orientation.
+          </div>
         )}
       </div>
 
