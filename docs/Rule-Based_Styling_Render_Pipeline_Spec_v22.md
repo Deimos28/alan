@@ -1229,8 +1229,9 @@ Deliverables:
 - **Lifted edge style inheritance** (section 4.6):
   - Homogeneous case: inherit computed colour and width from underlying edges,
     render dashed.
-  - Heterogeneous case: dual-colour stripe (two most visually distinct colours)
-    plus count badge. Rendering policy per section 11.5.
+  - Heterogeneous case: paired offset dashed strokes in the two most visually
+    distinct colours + ⚠ warning icon + count badge. Rendering policy per
+    section 11.5; alternatives considered in Annex A.7.
 
 **Technology decision -- colour distance metric (see Annex A section A.4):**
 
@@ -1679,24 +1680,33 @@ inheriting that colour and width. Visually indistinguishable from a styled
 direct edge except for the dashing.
 
 **Heterogeneous lifted edge** — underlying direct edges differ in colour or
-width. The lifted edge must signal this clearly and truthfully:
+width. The lifted edge must signal this clearly and truthfully via **three
+simultaneous visual channels**:
 
-- **Dual-colour stripe** — the dashes alternate between the two most visually
-  distinct colours among the underlying edges. This is derived mechanically and
-  is not user-controllable.
-- **Count badge** — a small label on the edge showing the number of underlying
-  direct edges (e.g. `3`).
+- **Paired offset dashed strokes** — instead of a single dashed edge, two
+  dashed strokes are rendered coincident along the edge path, offset by a few
+  pixels perpendicular to it. Each stroke takes one of the two most visually
+  distinct colours among the underlying edges (see Annex A.4 for the CIEDE2000
+  pair-picking). This is derived mechanically from the underlying edges and is
+  not user-controllable. "Most common colour wins" is explicitly not used —
+  the most distinct pair conveys the disagreement more honestly.
+- **Warning icon** — a small ⚠ glyph rendered at the midpoint of the edge,
+  making the heterogeneous state readable even at zoom levels where the two
+  offset strokes visually merge.
+- **Count badge** — a small label near the warning icon showing the number of
+  underlying direct edges (e.g. `×3`).
 
-The stripe uses the two most visually distinct colours (maximum contrast) rather
-than the two most frequent, to make the heterogeneous signal as clear as
-possible. "Most common colour wins" is explicitly not used.
+The three channels are redundant by design: the user picks up the signal from
+whichever one is most legible at the current zoom. Annex A.7 records the
+alternatives considered (single stripe, colour-alternating dashes, muted grey
+with a tooltip) and why this combination won.
 
 Because all colours are drawn from the fixed 16-colour palette (section 7.1),
 the pairwise distance table between all palette colours is precomputed at
-startup (120 pairs). Finding the most distinct pair in any edge bundle is
-therefore O(N) lookups into this table, where N is the number of distinct
-colours in the bundle. No runtime colour parsing or O(N^2) computation is
-required during the render cycle.
+startup (120 pairs, see Annex A.4). Finding the most distinct pair in any edge
+bundle is therefore O(N) lookups into this table, where N is the number of
+distinct colours in the bundle. No runtime colour parsing or O(N²) computation
+is required during the render cycle.
 
 These rendering choices may evolve. The invariant that must be preserved is the
 semantic requirement from section 4.6.2: the heterogeneous state must be
@@ -1932,3 +1942,111 @@ the diffing machinery the cache is designed to bypass.
 **Revisit if:** The graph layer is refactored to maintain stable object
 references across rebuilds, at which point WeakMap becomes attractive again
 for its automatic GC semantics.
+
+---
+
+### A.6 Edge-Context Lexer Syntax (Decision 10)
+
+**Decision: `a.column` and `b.column` are tokenised as single identifiers
+whose text contains a dot.**
+
+**Options considered:**
+
+**Flat identifier** — extend the lexer to accept `.` as a mid-word character
+inside an `IDENT` token. `a.owner` becomes one token whose value is the
+string `"a.owner"`. The evaluator, type-checker, and EvaluationContext all
+key off that full string. Zero new AST nodes.
+
+**Member-access operator** — introduce a new `DOT` token and a new
+`MemberAccess` AST node: `a.owner` parses as `{ kind: 'member', object:
+col('a'), property: 'owner' }`. The evaluator resolves the object to an
+object-typed value and reads the property. More expressive long-term; opens
+the door to nested context objects.
+
+**Tagged column prefix** — treat `a.`/`b.` as a single lexer state change:
+`a` followed by `.` produces a `PREFIXED_IDENT` token with fields `{prefix:
+'a', name: 'owner'}`. Middle ground.
+
+**Why flat identifier:**
+
+The EvaluationContext is a flat `Record<string, RuntimeValue>` by design
+(section 2). It already carries keys with punctuation: `"@is_leaf"`,
+`"SUM(calls)"`. Adding `"a.owner"` to that same flat namespace is
+architecturally consistent and requires no change to the evaluator, the
+type-checker, or the rollup cache wiring. The only change is one character in
+the identifier-continuation predicate.
+
+**Why not member-access:**
+
+Introducing an object-typed runtime value complicates the RuntimeValue union
+(currently flat: string | number | boolean | RtDate | RtDatetime | string[] |
+null), requires type-checking rules for `object.property` access, and adds a
+new AST node kind that every existing AST walker (`resolve`, `typecheck`,
+`eval`, `unparse`) must handle. No user-facing benefit at this phase —
+`a.owner` and `b.owner` are the only two prefixes in the model.
+
+**Why not tagged prefix:**
+
+Same drawback as member-access (new token + new AST node) without the
+long-term benefits.
+
+**Revisit if:** Edge predicates grow to need nested context (`a.parent.owner`)
+or structured data values. At that point, member-access becomes unavoidable
+and the flat-identifier approach would not extend.
+
+---
+
+### A.7 Heterogeneous Lifted Edge Rendering (Decision 11)
+
+**Decision: Paired offset dashed strokes in the two most visually distinct
+colours, plus a ⚠ icon and a count badge.**
+
+**Options considered:**
+
+**Single stripe** — one dashed edge whose individual dashes alternate between
+the two most distinct colours. Compact and elegant in mockups. In Cytoscape,
+`line-color` takes a single value per edge; there is no native "alternating
+colours along a dashed line" primitive. Simulating it requires a custom
+renderer or per-dash SVG overlays — a disproportionate engineering cost for
+one visual detail.
+
+**Paired offset strokes** — two dashed edges coincident along the same path,
+each in one of the two distinct colours, offset by a few pixels perpendicular
+to the path. Natively expressible in Cytoscape (two edge elements with the
+same source/target and a `control-point-distance` or per-edge offset). The
+visual reads as "two edges that disagree", which matches the semantic
+exactly.
+
+**Muted grey with tooltip** — render heterogeneous lifted edges in a neutral
+grey-dashed style and surface the colour disagreement in the inspector on
+hover/selection. Minimal visual noise, but heterogeneity is only discoverable
+via interaction — the user has to know to look.
+
+**Why paired offset strokes:**
+
+Addresses the spec's truthfulness requirement (§4.6.2: "must not imply that
+one style dominates") with a native Cytoscape primitive. At close zoom the
+two colours are distinguishable; at far zoom the strokes visually merge but
+the ⚠ icon + count badge remain legible. Three redundant channels: no single
+zoom level suppresses the signal.
+
+This is the same visual pattern used for disagreeing coupling edges in the
+SIREHNA system-architecture tooling — battle-tested at the intended scale
+(hundreds of lifted edges on screen).
+
+**Why not single stripe:**
+
+Would require a custom Cytoscape renderer or SVG overlay. High implementation
+cost, fragile across browsers, and the visual difference from offset strokes
+is marginal at realistic zoom levels.
+
+**Why not muted grey + tooltip:**
+
+Fails the "visibly distinguishable from the homogeneous state" requirement
+for a user scanning the canvas. Heterogeneity is a signal worth making
+visually loud; hiding it behind a hover is a regression.
+
+**Revisit if:** Profiling in Phase 6 shows the paired-edge rendering is a
+bottleneck at scale (it doubles the edge count for every heterogeneous
+lifted edge), or if user feedback indicates the offset strokes read as two
+unrelated edges rather than one disagreeing edge.
