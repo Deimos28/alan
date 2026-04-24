@@ -11,12 +11,14 @@
 
 import type { ReactNode } from "react";
 import type { BudaNode } from "./graph";
-import type { TargetProperty, StyleToken, ColourToken, SizeToken, VisibilityToken, ManualOverrides } from "./styling";
+import type { TargetProperty, StyleToken, ColourToken, SizeToken, VisibilityToken, ManualOverrides, ViewRuleSets } from "./styling";
 import type { ColumnAggs, NodeSystemVars } from "./aggregate";
 import type { Schema } from "./expr/types";
 import type { RawRow } from "./projection";
+import type { RuleEvalResult } from "./ruleEval";
 import { PALETTE } from "./styling";
 import { RAW_ROW_ID_COL } from "./projection";
+import RuleTracePanel from "./RuleTracePanel";
 
 // ---------------------------------------------------------------------------
 // Token sets for the override pickers
@@ -176,6 +178,12 @@ interface Props {
   onSetOverride: (property: TargetProperty, value: StyleToken) => void;
   onClearOverride: (property: TargetProperty) => void;
   onClearAllOverrides: () => void;
+  /** Per-property rule trace for this node (spec §5.8). Optional for
+   * backward compat with tests that don't need trace rendering. */
+  trace?: Partial<Record<TargetProperty, RuleEvalResult>>;
+  /** Rule sets from the active view, so RuleTracePanel can render each
+   * rule's predicate/value alongside its trace status. */
+  ruleSets?: ViewRuleSets;
 }
 
 // ---------------------------------------------------------------------------
@@ -186,6 +194,7 @@ export default function NodeInspector({
   node, augRows, nodeAggs, sysVars, schema,
   overrides, hasAnyOverride,
   onSetOverride, onClearOverride, onClearAllOverrides,
+  trace, ruleSets,
 }: Props) {
   const row = node.sourceRowId
     ? augRows.find(r => r[RAW_ROW_ID_COL] === node.sourceRowId)
@@ -290,6 +299,14 @@ export default function NodeInspector({
           onReset={() => onClearOverride("nodeVisibility")}
         />
       </Section>
+
+      {trace && ruleSets && (
+        <RuleTracePanel
+          traceByProperty={trace}
+          ruleSets={ruleSets}
+          propertyOrder={["nodeColour", "nodeSize", "nodeVisibility"]}
+        />
+      )}
     </div>
   );
 }

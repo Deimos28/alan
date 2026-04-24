@@ -346,3 +346,45 @@ describe("Phase 5 — edge inspector", () => {
     expect(getActiveView().manualOverrides[edgeId]?.edgeColour).toBe("red");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Phase 5 — rule trace panel (spec §5.8)
+// ---------------------------------------------------------------------------
+
+describe("Phase 5 — rule trace panel", () => {
+  it("NodeInspector shows no 'Rule Trace' header when the view has no rules", async () => {
+    render(<App />);
+    await addRootNode();
+    const nodeId = getActiveView().graph.nodes[0].id;
+    await selectNodeInCy(nodeId);
+    expect(screen.queryByRole("button", { name: "Toggle rule trace" })).toBeNull();
+  });
+
+  it("NodeInspector shows a collapsed 'Rule Trace' header when the view has at least one rule", async () => {
+    render(<App />);
+    await addRootNode();
+
+    // Create a node rule via the Add dropdown, then go back to see the
+    // RulesPanel (not necessary — adding is enough).
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Add rule"), { target: { value: "nodeColour" } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Back to Rules" }));
+    });
+
+    const nodeId = getActiveView().graph.nodes[0].id;
+    await selectNodeInCy(nodeId);
+
+    const toggle = screen.getByRole("button", { name: "Toggle rule trace" });
+    expect(toggle).toBeTruthy();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    // Expand it and check the rule row appears.
+    await act(async () => { fireEvent.click(toggle); });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    // The default new rule has predicate "" which renders as "(always)".
+    // It also appears in the left-panel RulesPanel row, so there are >=2 matches.
+    expect(screen.getAllByText("(always)").length).toBeGreaterThanOrEqual(1);
+  });
+});

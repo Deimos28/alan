@@ -37,7 +37,9 @@ import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store"
 import ViewSwitcher from "./ViewSwitcher";
 import SectionHeader from "./ui/SectionHeader";
 import { runStylePipeline } from "./pipeline";
-import { computeRollup } from "./aggregate";
+import { computeRollup, buildNodeContext, buildEdgeContext } from "./aggregate";
+import { evaluateRuleSet, evaluateEdgeRuleSet } from "./ruleEval";
+import type { RuleEvalResult } from "./ruleEval";
 import { runtimeRenderState } from "./styling";
 import type { TargetProperty, StyleToken, StyleRule } from "./styling";
 import RulesPanel from "./RulesPanel";
@@ -762,6 +764,40 @@ export default function App() {
     return graph.edges.find(e => e.id === id) ?? null;
   }, [appState.selected, graph.edges, selectedNode]);
 
+  // Rule trace for the selected element (spec §5.8). Computed on demand
+  // rather than persisted by the pipeline — trace is O(rules) per property
+  // and the pipeline already walks rules per element, but reusing the work
+  // would require caching RuleEvalResult by element id across a pipeline
+  // run. Cheaper to re-evaluate here for the one selected element.
+  const nodeTrace = useMemo((): Partial<Record<TargetProperty, RuleEvalResult>> => {
+    if (!selectedNode) return {};
+    const ctx = buildNodeContext(
+      selectedNode, augmentedData.rows, effectiveSchema, "/",
+      rollupData.rollup, rollupData.sysVars,
+    );
+    const ov = activeView.manualOverrides[selectedNode.id] ?? {};
+    return {
+      nodeColour:     evaluateRuleSet(activeView.ruleSets.nodeColour     ?? [], "nodeColour",     ctx, ov.nodeColour),
+      nodeSize:       evaluateRuleSet(activeView.ruleSets.nodeSize       ?? [], "nodeSize",       ctx, ov.nodeSize),
+      nodeVisibility: evaluateRuleSet(activeView.ruleSets.nodeVisibility ?? [], "nodeVisibility", ctx, ov.nodeVisibility),
+    };
+  }, [selectedNode, augmentedData.rows, effectiveSchema, rollupData, activeView.ruleSets, activeView.manualOverrides]);
+
+  const edgeTrace = useMemo((): Partial<Record<TargetProperty, RuleEvalResult>> => {
+    if (!selectedEdge) return {};
+    const a = graph.nodes.find(n => n.id === selectedEdge.source);
+    const b = graph.nodes.find(n => n.id === selectedEdge.target);
+    if (!a || !b) return {};
+    const ctxAB = buildEdgeContext(a, b, augmentedData.rows, effectiveSchema, "/", rollupData.rollup, rollupData.sysVars);
+    const ctxBA = buildEdgeContext(b, a, augmentedData.rows, effectiveSchema, "/", rollupData.rollup, rollupData.sysVars);
+    const ov = activeView.manualOverrides[selectedEdge.id] ?? {};
+    return {
+      edgeColour:     evaluateEdgeRuleSet(activeView.ruleSets.edgeColour     ?? [], "edgeColour",     ctxAB, ctxBA, ov.edgeColour),
+      edgeWidth:      evaluateEdgeRuleSet(activeView.ruleSets.edgeWidth      ?? [], "edgeWidth",      ctxAB, ctxBA, ov.edgeWidth),
+      edgeVisibility: evaluateEdgeRuleSet(activeView.ruleSets.edgeVisibility ?? [], "edgeVisibility", ctxAB, ctxBA, ov.edgeVisibility),
+    };
+  }, [selectedEdge, graph.nodes, augmentedData.rows, effectiveSchema, rollupData, activeView.ruleSets, activeView.manualOverrides]);
+
   // -----------------------------------------------------------------------
   // Rule CRUD handlers
   // -----------------------------------------------------------------------
@@ -1143,6 +1179,8 @@ export default function App() {
                   onSetOverride={(property, value) => handleSetOverride(selectedNode.id, property, value)}
                   onClearOverride={(property) => handleClearOverride(selectedNode.id, property)}
                   onClearAllOverrides={() => handleClearAllOverrides(selectedNode.id)}
+                  trace={nodeTrace}
+                  ruleSets={activeView.ruleSets}
                 />
               </div>
             </>
@@ -1160,6 +1198,8 @@ export default function App() {
                   onSetOverride={(property, value) => handleSetOverride(selectedEdge.id, property, value)}
                   onClearOverride={(property) => handleClearOverride(selectedEdge.id, property)}
                   onClearAllOverrides={() => handleClearAllOverrides(selectedEdge.id)}
+                  trace={edgeTrace}
+                  ruleSets={activeView.ruleSets}
                 />
               </div>
             </>

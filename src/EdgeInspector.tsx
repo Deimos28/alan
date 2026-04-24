@@ -14,9 +14,11 @@ import type { BudaEdge, BudaNode } from "./graph";
 import type {
   TargetProperty, StyleToken,
   ColourToken, WidthToken, VisibilityToken,
-  ManualOverrides,
+  ManualOverrides, ViewRuleSets,
 } from "./styling";
+import type { RuleEvalResult } from "./ruleEval";
 import { PALETTE } from "./styling";
+import RuleTracePanel from "./RuleTracePanel";
 
 // ---------------------------------------------------------------------------
 // Token sets for the override pickers
@@ -174,6 +176,11 @@ interface Props {
   onSetOverride: (property: TargetProperty, value: StyleToken) => void;
   onClearOverride: (property: TargetProperty) => void;
   onClearAllOverrides: () => void;
+  /** Per-property rule trace for this edge (spec §5.8). */
+  trace?: Partial<Record<TargetProperty, RuleEvalResult>>;
+  /** Rule sets from the active view, for rendering each rule's predicate
+   * and value next to its trace status. */
+  ruleSets?: ViewRuleSets;
 }
 
 // ---------------------------------------------------------------------------
@@ -184,6 +191,7 @@ export default function EdgeInspector({
   edge, sourceNode, targetNode,
   overrides, hasAnyOverride,
   onSetOverride, onClearOverride, onClearAllOverrides,
+  trace, ruleSets,
 }: Props) {
   const aLabel = sourceNode?.label ?? edge.source;
   const bLabel = targetNode?.label ?? edge.target;
@@ -243,6 +251,14 @@ export default function EdgeInspector({
           onReset={() => onClearOverride("edgeVisibility")}
         />
       </Section>
+
+      {trace && ruleSets && (
+        <RuleTracePanel
+          traceByProperty={trace}
+          ruleSets={ruleSets}
+          propertyOrder={["edgeColour", "edgeWidth", "edgeVisibility"]}
+        />
+      )}
     </div>
   );
 }
