@@ -161,9 +161,12 @@ export default function NodeInspector({
   onSetOverride, onClearOverride, onClearAllOverrides,
   trace, ruleSets,
 }: Props) {
-  const row = node.sourceRowId
-    ? augRows.find(r => r[RAW_ROW_ID_COL] === node.sourceRowId)
-    : undefined;
+  // For row-derived nodes use sourceRowId; for annotation nodes (no CSV
+  // backing) graphToRawData keys the leaf row under node.id, so we fall back
+  // to that. Without the fallback, the inspector shows "—" while the data
+  // tab shows the real row values.
+  const rowId = node.sourceRowId ?? node.id;
+  const row = augRows.find(r => r[RAW_ROW_ID_COL] === rowId);
 
   const numericCols = Object.entries(schema)
     .filter(([, t]) => t === "number")

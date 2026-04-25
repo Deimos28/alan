@@ -71,6 +71,16 @@ describe("NodeInspector — header and base sections", () => {
     expect(emdashes.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("DATA values come from the node.id-keyed row for annotation nodes (no sourceRowId)", () => {
+    // graphToRawData emits leaf rows keyed by sourceRowId ?? node.id, so a
+    // manually-created node ("n1") has its row under __rowId === "n1".
+    const node: BudaNode = { ...baseProps.node, sourceRowId: null };
+    const annotationRow = { [RAW_ROW_ID_COL]: "n1", owner: "platform", calls: "142" } as RawRow;
+    render(<NodeInspector {...baseProps} node={node} augRows={[annotationRow]} />);
+    expect(screen.getByText("platform")).toBeTruthy();
+    expect(screen.getByText("142")).toBeTruthy();
+  });
+
   it("system variables fall back to '—' when sysVars is undefined", () => {
     render(<NodeInspector {...baseProps} sysVars={undefined} />);
     // Every system var row renders '—'
