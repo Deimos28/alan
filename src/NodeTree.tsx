@@ -287,7 +287,7 @@ export default function NodeTree({ nodes, selectedIds, collapsedIds, hoveredId, 
   const roots = buildTree(nodes);
 
   return (
-    <div style={{ padding: "4px 0" }}>
+    <div className="py-1">
       <div className="side-panel-root">
         <span className="side-panel-root__chevron" aria-hidden="true">
           ▾

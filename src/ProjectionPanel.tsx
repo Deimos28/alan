@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { InMemoryDataSource } from "./projection";
 import { PATH_SEP } from "./projection";
 import "./ProjectionPanel.css";
@@ -9,6 +9,13 @@ interface Props {
   onApply: (projection: string[]) => void;
   onClose?: () => void;
   embedded?: boolean;
+  /**
+   * Slot rendered between the "Projection" title and the description.
+   * Used in embedded mode to host the ViewSwitcher (projection picker +
+   * Add Projection) so the user sees one unified "Projection" section
+   * instead of a separate "CURRENT PROJECTION" block above.
+   */
+  headerSlot?: ReactNode;
 }
 
 interface ColItem {
@@ -25,7 +32,7 @@ function buildItems(rawData: InMemoryDataSource, projection: string[]): ColItem[
   return [...active, ...inactive];
 }
 
-export default function ProjectionPanel({ rawData, projection, onApply, onClose, embedded = false }: Props) {
+export default function ProjectionPanel({ rawData, projection, onApply, onClose, embedded = false, headerSlot }: Props) {
   const [items, setItems] = useState<ColItem[]>(() => buildItems(rawData, projection));
 
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
@@ -87,6 +94,8 @@ export default function ProjectionPanel({ rawData, projection, onApply, onClose,
             </button>
           )}
         </div>
+
+        {headerSlot}
 
         <p className="projection-panel__desc">
           Drag to reorder. Toggle to include or exclude a column.

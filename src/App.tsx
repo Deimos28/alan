@@ -46,6 +46,7 @@ import RulesPanel from "./RulesPanel";
 import RuleEditor from "./RuleEditor";
 import NodeInspector from "./NodeInspector";
 import EdgeInspector from "./EdgeInspector";
+import Button from "./ui/Button";
 
 // ---------------------------------------------------------------------------
 // App
@@ -635,6 +636,28 @@ export default function App() {
     fileInputRef.current?.click();
   }, []);
 
+  // Snapshot the canvas pan/zoom + active view+graph and persist to a
+  // .buda.zip. Used by the Save button in the left panel; previously inlined
+  // into the toolbar's onClick — extracted so the Button primitive's onClick
+  // signature matches.
+  const handleSave = useCallback(() => {
+    const c = cyRef.current;
+    if (!c) return;
+    const pan = c.pan();
+    const { views: v, activeViewId: avid, rawData: rd, schemaOverrides: so, derivedColumnDefs: dcd } =
+      useBudaStore.getState();
+    void saveGraph({
+      rawData: rd,
+      views: v,
+      activeViewId: avid,
+      activeGraph: graphRef.current,
+      activeCollapsed: appStateRef.current.collapsed,
+      viewport: { x: pan.x, y: pan.y, zoom: c.zoom() },
+      schemaOverrides: so,
+      derivedColumns: dcd,
+    });
+  }, []);
+
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     setIsResizing(true);
@@ -925,44 +948,13 @@ export default function App() {
   return (
     <>
     <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
-      {/* Toolbar */}
-      <div style={{
-        height: 40,
-        flexShrink: 0,
-        borderBottom: "1px solid #e5e7eb",
-        background: "#fff",
-        display: "flex",
-        alignItems: "center",
-        paddingLeft: 16,
-      }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: "#374151", letterSpacing: "0.01em" }}>
+      {/* Toolbar — title only. Save / Load live above the tab strip in the
+          left panel so they're co-located with the Data/Graph workspace
+          they act on. */}
+      <div className="h-16 shrink-0 border-b border-(--color-divider) bg-white flex items-center px-8">
+        <span className="text-sm font-semibold text-(--color-fg-strong) tracking-tight">
           ALAN is a Layered Architecture Navigator
         </span>
-        <div style={{ flex: 1 }} />
-        <div style={{ display: "flex", gap: 6, paddingRight: 12 }}>
-          <button
-            onClick={() => {
-              const c = cyRef.current;
-              if (!c) return;
-              const pan = c.pan();
-              const { views: v, activeViewId: avid, rawData: rd, schemaOverrides: so, derivedColumnDefs: dcd } =
-                useBudaStore.getState();
-              void saveGraph({
-                rawData: rd,
-                views: v,
-                activeViewId: avid,
-                activeGraph: graphRef.current,
-                activeCollapsed: appStateRef.current.collapsed,
-                viewport: { x: pan.x, y: pan.y, zoom: c.zoom() },
-                schemaOverrides: so,
-                derivedColumns: dcd,
-              });
-            }}
-            className="toolbar-btn"
-          >
-            Save
-          </button>
-        </div>
       </div>
       {loadError !== null && (
         <div
@@ -993,48 +985,55 @@ export default function App() {
 
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         {/* Left panel */}
-        <div style={{
-          width: sidebarWidth,
-          flexShrink: 0,
-          background: "#fff",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-          borderRight: "1px solid #e5e7eb",
-        }}>
-          <div style={{ padding: 12, borderBottom: "1px solid #f3f4f6" }}>
-            <div style={{ display: "flex", gap: 2, background: "#f3f4f6", borderRadius: 8, padding: 2 }}>
-              {(["data", "graph"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setSidebarTab(tab as "data" | "views")}
-                  style={{
-                    flex: 1, padding: "6px 12px", fontSize: 12, border: "none", borderRadius: 6,
-                    cursor: "pointer",
-                    background: sidebarTab === (tab === "graph" ? "views" : "data") ? "#fff" : "transparent",
-                    color: sidebarTab === (tab === "graph" ? "views" : "data") ? "#374151" : "#6b7280",
-                    fontWeight: sidebarTab === (tab === "graph" ? "views" : "data") ? 600 : 500,
-                    boxShadow: sidebarTab === (tab === "graph" ? "views" : "data") ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
-                  }}
-                >
-                  {tab === "data" ? "Data" : "Graph"}
-                </button>
-              ))}
+        <div
+          className="h-full overflow-hidden flex flex-col bg-white border-r border-(--color-divider)"
+          style={{ width: sidebarWidth, flexShrink: 0 }}
+        >
+          {/* Workspace actions — Save / Load above the tab strip. */}
+          <div className="px-8 pt-6 pb-3 flex gap-2">
+            <Button size="sm" fullWidth onClick={handleSave}>Save</Button>
+            <Button size="sm" fullWidth onClick={handleOpenClick}>
+              {rawData ? "Reload…" : "Load…"}
+            </Button>
+          </div>
+
+          {/* Data / Graph tab strip.
+              The pill maps `tab` directly to the canonical sidebarTab state
+              ("data" | "views"); the previous code typoed `tab as "data" |
+              "views"` which left the Graph pill never highlighted because
+              its name "graph" never matched the state value "views". */}
+          <div className="px-8 pb-6 border-b border-(--color-divider)">
+            <div className="flex gap-0.5 bg-(--color-panel-hover) rounded-lg p-1">
+              {([
+                { id: "data" as const,  label: "Data"  },
+                { id: "views" as const, label: "Graph" },
+              ]).map(({ id, label }) => {
+                const active = sidebarTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setSidebarTab(id)}
+                    className={[
+                      "flex-1 px-3 py-1.5 text-xs rounded-md cursor-pointer transition-colors",
+                      active
+                        ? "bg-white text-(--color-fg-strong) font-semibold shadow-sm"
+                        : "bg-transparent text-(--color-fg-muted) font-medium hover:text-(--color-fg)",
+                    ].join(" ")}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
+          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col">
           {sidebarTab === "data" ? (
             <>
-              <div style={{ padding: 12, borderBottom: "1px solid #f3f4f6", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Data source</div>
-                  <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2 }}>Import a `.csv` or `.buda.zip` file.</div>
-                </div>
-                <button onClick={handleOpenClick} className="toolbar-btn">
-                  {rawData ? "Re-import…" : "Import…"}
-                </button>
-              </div>
+              {/* Data-source action lives in the workspace-actions row at
+                  the top of the panel ("Load…" button) — no duplicate
+                  controls inside the tab body. */}
               <SchemaPanel schema={inferredSchema} columns={effectiveRawData.allColumns} overrides={schemaOverrides} onOverride={handleSetSchemaOverride} />
               <DerivedColumnsPanel columns={derivedColumns} schema={effectiveSchema} externalErrors={derivedErrors} onAdd={handleAddDerivedColumn} onUpdate={handleUpdateDerivedColumn} onDelete={handleDeleteDerivedColumn} />
               <TableView graph={graph} rawData={augmentedData} readOnlyColumns={derivedColumnNames} onEditCell={handleEditCell} onAddRow={handleAddRow} onDeleteRow={handleDeleteRow} onAddColumn={handleAddColumn} onRenameColumn={handleRenameColumn} onDeleteColumn={handleDeleteColumn} />
@@ -1043,21 +1042,26 @@ export default function App() {
             <>
               {/* Projection switcher sits at the very top of the Graph tab.
                   ProjectionPanel below owns its own "Projection" section header,
-                  so we don't add another one here. */}
-              <ViewSwitcher
-                views={views}
-                activeViewId={activeViewId}
-                onSwitch={handleSwitchView}
-                onAdd={handleAddBlankView}
-                onRename={handleRenameView}
-                onDelete={handleDeleteView}
-              />
+                  so we don't add another one here. ViewSwitcher is now
+                  hosted inside ProjectionPanel's headerSlot — there is one
+                  unified "Projection" section in the left panel, with the
+                  picker (dropdown + ⋯ + Add) directly below the title. */}
               <ProjectionPanel
                 key={projectionPanelKey}
                 rawData={effectiveRawData}
                 projection={effectiveProjection}
                 onApply={handleApplyProjection}
                 embedded
+                headerSlot={
+                  <ViewSwitcher
+                    views={views}
+                    activeViewId={activeViewId}
+                    onSwitch={handleSwitchView}
+                    onAdd={handleAddBlankView}
+                    onRename={handleRenameView}
+                    onDelete={handleDeleteView}
+                  />
+                }
               />
 
               {/* FORMATTING RULES section — master-detail drill-down */}
@@ -1096,6 +1100,7 @@ export default function App() {
               })()}
             </>
           )}
+          </div>
         </div>
 
         {/* Left resize handle */}
@@ -1110,18 +1115,17 @@ export default function App() {
           onMouseLeave={e => { if (!isResizing) (e.currentTarget as HTMLElement).style.background = "#e5e7eb"; }}
         />
 
-        {/* Middle panel — tree + inspector */}
-        <div style={{
-          width: middleWidth,
-          flexShrink: 0,
-          background: "#fff",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-          borderRight: "1px solid #e5e7eb",
-        }}>
-          {/* Tree — always visible, takes remaining space above inspector */}
-          <div style={{ flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+        {/* Middle panel — tree + inspector.
+            h-full + overflow-hidden bounds the panel to the viewport so the
+            inspector can never push content off the bottom. The tree below
+            takes flex-1 with its own scroll; the inspector is shrink-0 with
+            its own scroll capped at 50 % of the panel. */}
+        <div
+          className="h-full overflow-hidden flex flex-col bg-white border-r border-(--color-divider)"
+          style={{ width: middleWidth, flexShrink: 0 }}
+        >
+          {/* Tree — SidePanel pins its own header and owns its scroll region. */}
+          <div className="flex-1 min-h-0 flex flex-col">
             <SidePanel
               title="Tree"
               embedded
@@ -1166,11 +1170,14 @@ export default function App() {
           </div>
 
           {/* Inspector — appears below tree only when a single element is
-              selected. Rule editing lives in the left panel's master-detail flow. */}
+              selected. Rule editing lives in the left panel's master-detail flow.
+              max-h-1/2 caps the inspector at half the panel; its own
+              custom-scrollbar makes overflow obvious instead of silently
+              clipped. shrink-0 prevents it from squeezing the tree to zero. */}
           {selectedNode !== null && (
             <>
-              <div style={{ height: 1, background: "#e5e7eb", flexShrink: 0 }} />
-              <div style={{ height: 280, flexShrink: 0, overflow: "auto", borderTop: "1px solid #f3f4f6" }}>
+              <div className="h-px bg-(--color-divider) shrink-0" />
+              <div className="shrink-0 max-h-1/2 overflow-y-auto custom-scrollbar border-t border-(--color-divider)">
                 <NodeInspector
                   node={selectedNode}
                   augRows={augmentedData.rows}
@@ -1190,8 +1197,8 @@ export default function App() {
           )}
           {selectedEdge !== null && (
             <>
-              <div style={{ height: 1, background: "#e5e7eb", flexShrink: 0 }} />
-              <div style={{ height: 280, flexShrink: 0, overflow: "auto", borderTop: "1px solid #f3f4f6" }}>
+              <div className="h-px bg-(--color-divider) shrink-0" />
+              <div className="shrink-0 max-h-1/2 overflow-y-auto custom-scrollbar border-t border-(--color-divider)">
                 <EdgeInspector
                   edge={selectedEdge}
                   sourceNode={graph.nodes.find(n => n.id === selectedEdge.source)}

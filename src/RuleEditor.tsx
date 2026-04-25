@@ -215,7 +215,7 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
   };
 
   return (
-    <div className="px-4 py-3 flex flex-col gap-3">
+    <div className="px-8 py-6 flex flex-col gap-4">
       {onBack && (
         <button
           type="button"
@@ -287,8 +287,8 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
 
       {/* Buttons */}
       <div className="flex gap-2 justify-end mt-1">
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button variant="primary" onClick={handleApply}>Apply</Button>
+        <Button size="md" onClick={onCancel}>Cancel</Button>
+        <Button size="md" variant="primary" onClick={handleApply}>Apply</Button>
       </div>
     </div>
   );

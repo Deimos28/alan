@@ -45,18 +45,52 @@
 }
 
 /* ---------------------------------------------------------------------------
- * Resets
+ * Body styling — Tailwind v4 already provides a `box-sizing: border-box`
+ * + `margin: 0; padding: 0` reset inside `@layer base`. We do NOT add an
+ * unlayered duplicate here: in CSS layers, unlayered rules win against
+ * layered ones at equal specificity, so a top-level `* { padding: 0 }`
+ * silently overrides every Tailwind padding utility. (Painful debugging
+ * landed us here once.)
  * --------------------------------------------------------------------------- */
-
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
 
 body {
   background: var(--color-canvas);
   color: var(--color-fg);
   font-family: Inter, system-ui, sans-serif;
   overflow: hidden;
+}
+
+/* ---------------------------------------------------------------------------
+ * Custom scrollbar — applied via `.custom-scrollbar` to overflow regions.
+ *
+ * macOS hides scrollbars until the user scrolls, which makes it non-obvious
+ * that a panel is scrollable. We render a thin always-visible track using
+ * the design tokens; on hover the thumb darkens for clarity.
+ *
+ * Firefox uses a separate property set (scrollbar-width / scrollbar-color)
+ * and does not support per-state styling — we accept the simpler thumb
+ * colour there and rely on the track being permanently visible.
+ * --------------------------------------------------------------------------- */
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 8px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-strong);
+  background-clip: content-box;
 }

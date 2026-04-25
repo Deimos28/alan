@@ -1,14 +1,10 @@
 // ---------------------------------------------------------------------------
-// ViewSwitcher — left-panel header for the projection model.
+// ViewSwitcher — projection picker hosted inside ProjectionPanel's header
+// slot. No section label of its own (that would duplicate the "Projection"
+// title above it). Renders, in order:
 //
-// Layout (per design pass):
-//   • Section label ("Current Projection") + ⋯ menu, stacked above the
-//     dropdown so the affordances aren't squeezed inline.
-//   • Native <select> for the active projection (renamed inline when the
-//     user picks Rename).
-//   • Full-width dashed "+ Add Projection" button below — visually clearly
-//     subordinate to the dropdown, consistent with every other "+ Add"
-//     pattern in the app.
+//   • Native <select> for the active projection + ⋯ menu (Rename / Delete)
+//   • Full-width dashed "+ Add Projection" button
 //
 // A "View" is the code-level concept (own projection, layout, rules,
 // overrides); the UI exposes it under the friendlier label "Projection".
@@ -75,50 +71,8 @@ export default function ViewSwitcher({
   };
 
   return (
-    <div className="flex flex-col gap-2 px-4 py-4">
-      {/* Section label + ⋯ menu */}
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-(--color-fg-subtle)">
-          Current Projection
-        </span>
-        <div ref={menuRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            aria-label="Projection menu"
-            aria-expanded={menuOpen}
-            className="text-(--color-fg-muted) hover:text-(--color-fg) hover:bg-(--color-panel-hover) rounded-(--radius-control) px-1.5 py-0.5 text-sm leading-none cursor-pointer transition-colors"
-          >
-            ⋯
-          </button>
-          {menuOpen && (
-            <div
-              role="menu"
-              className="absolute right-0 top-full mt-1 min-w-36 z-50 bg-white border border-(--color-border) rounded-(--radius-panel) shadow-lg p-1"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={startRename}
-                className="block w-full text-left px-2.5 py-1.5 text-xs text-(--color-fg) hover:bg-(--color-panel-hover) rounded-sm cursor-pointer"
-              >
-                Rename
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={confirmDelete}
-                disabled={views.length <= 1}
-                className="block w-full text-left px-2.5 py-1.5 text-xs hover:bg-(--color-panel-hover) rounded-sm cursor-pointer text-(--color-danger) disabled:text-(--color-fg-faint) disabled:hover:bg-transparent disabled:cursor-not-allowed"
-              >
-                Delete
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Active projection — dropdown or inline rename input */}
+    <div className="flex flex-col gap-2.5 px-8 pt-1 pb-2">
+      {/* Active projection — dropdown + ⋯ menu, or inline rename input */}
       {renaming ? (
         <input
           autoFocus
@@ -133,16 +87,53 @@ export default function ViewSwitcher({
           className="w-full text-xs px-2 py-1.5 border border-(--color-accent) rounded-(--radius-control) outline-none focus:ring-2 focus:ring-(--color-accent)/30"
         />
       ) : (
-        <select
-          aria-label="Current Projection"
-          value={activeViewId}
-          onChange={(e) => onSwitch(e.target.value)}
-          className="w-full text-xs px-2 py-1.5 border border-(--color-border) rounded-(--radius-control) bg-white text-(--color-fg) cursor-pointer hover:border-(--color-border-strong) focus:outline-none focus:ring-2 focus:ring-(--color-accent)/30 focus:border-(--color-accent) transition-colors"
-        >
-          {views.map((v) => (
-            <option key={v.id} value={v.id}>{v.name}</option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Current Projection"
+            value={activeViewId}
+            onChange={(e) => onSwitch(e.target.value)}
+            className="flex-1 text-xs px-2 py-1.5 border border-(--color-border) rounded-(--radius-control) bg-white text-(--color-fg) cursor-pointer hover:border-(--color-border-strong) focus:outline-none focus:ring-2 focus:ring-(--color-accent)/30 focus:border-(--color-accent) transition-colors"
+          >
+            {views.map((v) => (
+              <option key={v.id} value={v.id}>{v.name}</option>
+            ))}
+          </select>
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-label="Projection menu"
+              aria-expanded={menuOpen}
+              className="text-(--color-fg-muted) hover:text-(--color-fg) hover:bg-(--color-panel-hover) rounded-(--radius-control) px-2 py-1 text-sm leading-none cursor-pointer transition-colors"
+            >
+              ⋯
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-1 min-w-36 z-50 bg-white border border-(--color-border) rounded-(--radius-panel) shadow-lg p-1"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={startRename}
+                  className="block w-full text-left px-2.5 py-1.5 text-xs text-(--color-fg) hover:bg-(--color-panel-hover) rounded-sm cursor-pointer"
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={confirmDelete}
+                  disabled={views.length <= 1}
+                  className="block w-full text-left px-2.5 py-1.5 text-xs hover:bg-(--color-panel-hover) rounded-sm cursor-pointer text-(--color-danger) disabled:text-(--color-fg-faint) disabled:hover:bg-transparent disabled:cursor-not-allowed"
+                >
+                  Delete
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Full-width Add Projection */}

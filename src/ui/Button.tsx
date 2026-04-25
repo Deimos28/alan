@@ -30,8 +30,13 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const SIZE: Record<Size, string> = {
-  sm: 'px-2.5 py-1 text-xs',
-  md: 'px-3 py-1.5 text-sm',
+  // px-3 py-1.5 → 12 / 6 px. Text "+ Add Projection" or "↑↓×" controls
+  // sit comfortably inside without feeling cramped, and the height
+  // matches a 28 px touch target.
+  sm: 'px-3 py-1.5 text-xs',
+  // md is the prominent CTA size (Apply / Save / Confirm). 16 / 8 px gives
+  // the button visible weight against secondary actions.
+  md: 'px-4 py-2 text-sm',
 };
 
 const VARIANT: Record<Variant, string> = {

@@ -22,18 +22,22 @@
   width: auto;
   border-radius: 0;
   box-shadow: none;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--color-divider);
 }
 
+/* Header — matches the SidePanel "Tree" embedded header (sm + dark + bold). */
 .projection-panel__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px 10px;
+  padding: 28px 32px 12px;
   font-size: 14px;
   font-weight: 600;
-  color: #111827;
-  border-bottom: 1px solid #f3f4f6;
+  color: var(--color-fg-strong);
+}
+
+.projection-panel--embedded .projection-panel__header {
+  border-bottom: none;
 }
 
 .projection-panel__close {
@@ -52,16 +56,16 @@
 
 .projection-panel__desc {
   margin: 0;
-  padding: 10px 16px 6px;
+  padding: 12px 32px 8px;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--color-fg-muted);
 }
 
 .projection-panel__list {
-  padding: 4px 12px;
+  padding: 4px 24px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   max-height: 320px;
   overflow-y: auto;
 }
@@ -113,12 +117,12 @@
 }
 
 .projection-panel__preview {
-  margin: 8px 16px;
-  padding: 8px 10px;
-  background: #f3f4f6;
+  margin: 8px 32px 24px;
+  padding: 10px 12px;
+  background: var(--color-panel-hover);
   border-radius: 6px;
   font-size: 12px;
-  color: #374151;
+  color: var(--color-fg);
   word-break: break-all;
 }
 

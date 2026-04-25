@@ -9,7 +9,6 @@
 //   STYLE OVERRIDE — per-property colour/size/visibility pickers
 // ---------------------------------------------------------------------------
 
-import type { ReactNode } from "react";
 import type { BudaNode } from "./graph";
 import type { TargetProperty, StyleToken, ColourToken, SizeToken, VisibilityToken, ManualOverrides, ViewRuleSets } from "./styling";
 import type { ColumnAggs, NodeSystemVars } from "./aggregate";
@@ -19,6 +18,7 @@ import type { RuleEvalResult } from "./ruleEval";
 import { PALETTE } from "./styling";
 import { RAW_ROW_ID_COL } from "./projection";
 import RuleTracePanel from "./RuleTracePanel";
+import { InspectorSection, InspectorRow } from "./ui/InspectorSection";
 
 // ---------------------------------------------------------------------------
 // Token sets for the override pickers
@@ -33,34 +33,12 @@ const SIZE_TOKENS:   SizeToken[]       = ["xs","s","m","l","xl"];
 const VIS_TOKENS:    VisibilityToken[] = ["visible","hidden"];
 
 // ---------------------------------------------------------------------------
-// Section helpers
+// Local aliases — Section / Row are the shared inspector primitives.
+// Kept short here so the rendering code below stays terse.
 // ---------------------------------------------------------------------------
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div style={{ borderBottom: "1px solid #f3f4f6", paddingBottom: 8 }}>
-      <div style={{ padding: "8px 12px 4px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.07em", color: "#9ca3af" }}>
-        {title}
-      </div>
-      <div style={{ padding: "0 12px" }}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: 11, padding: "2px 0", minHeight: 20 }}>
-      <span style={{ color: "#9ca3af", flexShrink: 0, width: 110, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {label}
-      </span>
-      <span style={{ color: "#374151", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {value ?? <span style={{ color: "#d1d5db" }}>—</span>}
-      </span>
-    </div>
-  );
-}
+const Section = InspectorSection;
+const Row = InspectorRow;
 
 // ---------------------------------------------------------------------------
 // Override picker sub-components
@@ -71,28 +49,32 @@ function OverrideColourPicker({
 }: { current: ColourToken | undefined; active: boolean; onSet: (v: ColourToken) => void; onReset: () => void }) {
   return (
     <div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 2 }}>
-        {COLOUR_TOKENS.map(tok => (
-          <button
-            key={tok}
-            type="button"
-            aria-label={`Override colour ${tok}`}
-            title={tok}
-            onClick={() => onSet(tok)}
-            style={{
-              width: 16, height: 16, borderRadius: 2, padding: 0,
-              background: PALETTE[tok],
-              border: current === tok ? "2px solid #3b82f6" : "1px solid rgba(0,0,0,0.1)",
-              cursor: "pointer",
-            }}
-          />
-        ))}
+      <div className="flex flex-wrap gap-1.5 mt-1">
+        {COLOUR_TOKENS.map(tok => {
+          const selected = current === tok;
+          return (
+            <button
+              key={tok}
+              type="button"
+              aria-label={`Override colour ${tok}`}
+              title={tok}
+              onClick={() => onSet(tok)}
+              className={[
+                "w-5 h-5 rounded-sm cursor-pointer p-0 transition-shadow",
+                selected
+                  ? "ring-2 ring-(--color-accent) ring-offset-2 ring-offset-white"
+                  : "ring-1 ring-black/10 hover:ring-2 hover:ring-(--color-border-strong)",
+              ].join(" ")}
+              style={{ background: PALETTE[tok] }}
+            />
+          );
+        })}
       </div>
       {active && (
         <button
           type="button"
           onClick={onReset}
-          style={{ fontSize: 10, marginTop: 3, color: "#6b7280", border: "none", background: "none", cursor: "pointer", padding: 0 }}
+          className="mt-2 text-[11px] text-(--color-fg-muted) hover:text-(--color-fg) cursor-pointer transition-colors"
         >
           Reset
         </button>
@@ -101,61 +83,44 @@ function OverrideColourPicker({
   );
 }
 
-function OverrideSizePicker({
-  current, active, onSet, onReset,
-}: { current: SizeToken | undefined; active: boolean; onSet: (v: SizeToken) => void; onReset: () => void }) {
+function OverrideTokenGroup<T extends string>({
+  tokens, current, active, onSet, onReset, padX,
+}: {
+  tokens: readonly T[];
+  current: T | undefined;
+  active: boolean;
+  onSet: (v: T) => void;
+  onReset: () => void;
+  padX: string;
+}) {
   return (
     <div>
-      <div style={{ display: "flex", gap: 3, marginTop: 2 }}>
-        {SIZE_TOKENS.map(tok => (
-          <button
-            key={tok}
-            type="button"
-            onClick={() => onSet(tok)}
-            style={{
-              padding: "2px 6px", fontSize: 10,
-              border: current === tok ? "2px solid #3b82f6" : "1px solid #d1d5db",
-              borderRadius: 3, cursor: "pointer",
-              background: current === tok ? "#eff6ff" : "#fff",
-            }}
-          >
-            {tok}
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-1 mt-1">
+        {tokens.map(tok => {
+          const selected = current === tok;
+          return (
+            <button
+              key={tok}
+              type="button"
+              onClick={() => onSet(tok)}
+              className={[
+                padX, "py-1 text-[11px] rounded-(--radius-control) cursor-pointer transition-colors",
+                selected
+                  ? "border border-(--color-accent) bg-(--color-accent-soft) text-(--color-fg-strong) font-semibold"
+                  : "border border-(--color-border) bg-white text-(--color-fg) hover:border-(--color-border-strong) hover:bg-(--color-panel-hover)",
+              ].join(" ")}
+            >
+              {tok}
+            </button>
+          );
+        })}
       </div>
       {active && (
-        <button type="button" onClick={onReset} style={{ fontSize: 10, marginTop: 3, color: "#6b7280", border: "none", background: "none", cursor: "pointer", padding: 0 }}>
-          Reset
-        </button>
-      )}
-    </div>
-  );
-}
-
-function OverrideVisPicker({
-  current, active, onSet, onReset,
-}: { current: VisibilityToken | undefined; active: boolean; onSet: (v: VisibilityToken) => void; onReset: () => void }) {
-  return (
-    <div>
-      <div style={{ display: "flex", gap: 3, marginTop: 2 }}>
-        {VIS_TOKENS.map(tok => (
-          <button
-            key={tok}
-            type="button"
-            onClick={() => onSet(tok)}
-            style={{
-              padding: "2px 8px", fontSize: 10,
-              border: current === tok ? "2px solid #3b82f6" : "1px solid #d1d5db",
-              borderRadius: 3, cursor: "pointer",
-              background: current === tok ? "#eff6ff" : "#fff",
-            }}
-          >
-            {tok}
-          </button>
-        ))}
-      </div>
-      {active && (
-        <button type="button" onClick={onReset} style={{ fontSize: 10, marginTop: 3, color: "#6b7280", border: "none", background: "none", cursor: "pointer", padding: 0 }}>
+        <button
+          type="button"
+          onClick={onReset}
+          className="mt-2 text-[11px] text-(--color-fg-muted) hover:text-(--color-fg) cursor-pointer transition-colors"
+        >
           Reset
         </button>
       )}
@@ -207,14 +172,14 @@ export default function NodeInspector({
   const allCols = Object.keys(schema);
 
   return (
-    <div style={{ overflowY: "auto", flex: 1 }}>
+    <div className="flex-1 overflow-y-auto">
       {/* Header */}
-      <div style={{ padding: "8px 12px 6px", borderBottom: "1px solid #f3f4f6", display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: "#374151", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+      <div className="px-8 py-6 border-b border-(--color-divider) flex items-center gap-2">
+        <span className="flex-1 text-sm font-semibold text-(--color-fg-strong) overflow-hidden text-ellipsis whitespace-nowrap">
           {node.label}
         </span>
         {hasAnyOverride && (
-          <span title="Manual overrides active" style={{ fontSize: 12, color: "#7c3aed" }}>◆</span>
+          <span title="Manual overrides active" className="text-sm text-(--color-override)">◆</span>
         )}
       </div>
 
@@ -234,9 +199,9 @@ export default function NodeInspector({
             const agg = nodeAggs?.get(col);
             if (!agg) return null;
             return (
-              <div key={col} style={{ marginBottom: 4 }}>
-                <div style={{ fontSize: 10, fontWeight: 600, color: "#6b7280", marginBottom: 1 }}>{col}</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "0 12px", paddingLeft: 4 }}>
+              <div key={col} className="mb-1">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-(--color-fg-muted) mb-1">{col}</div>
+                <div className="flex flex-col gap-1 pl-1">
                   {([
                     ["SUM", agg.sum],
                     ["COUNT", agg.count],
@@ -245,7 +210,7 @@ export default function NodeInspector({
                     ["MAX", agg.max],
                     ["MEDIAN", agg.median],
                   ] as [string, number | null][]).map(([fn, v]) => (
-                    <Row key={fn} label={fn} value={v === null ? "—" : Number.isInteger(v) ? v : v.toFixed(2)} />
+                    <Row key={fn} label={fn} labelWidth={80} value={v === null ? "—" : Number.isInteger(v) ? v : v.toFixed(2)} />
                   ))}
                 </div>
               </div>
@@ -269,13 +234,13 @@ export default function NodeInspector({
             type="button"
             onClick={onClearAllOverrides}
             aria-label="Reset all overrides"
-            style={{ fontSize: 10, color: "#6b7280", border: "none", background: "none", cursor: "pointer", padding: 0, marginBottom: 4 }}
+            className="self-start text-[11px] text-(--color-fg-muted) hover:text-(--color-fg) cursor-pointer transition-colors"
           >
             Reset all
           </button>
         )}
 
-        <div style={{ fontSize: 11, color: "#6b7280", marginBottom: 2 }}>Colour</div>
+        <div className="text-[11px] text-(--color-fg-muted) mt-1">Colour</div>
         <OverrideColourPicker
           current={overrides?.nodeColour as ColourToken | undefined}
           active={!!overrides?.nodeColour}
@@ -283,20 +248,24 @@ export default function NodeInspector({
           onReset={() => onClearOverride("nodeColour")}
         />
 
-        <div style={{ fontSize: 11, color: "#6b7280", marginTop: 8, marginBottom: 2 }}>Size</div>
-        <OverrideSizePicker
+        <div className="text-[11px] text-(--color-fg-muted) mt-2">Size</div>
+        <OverrideTokenGroup
+          tokens={SIZE_TOKENS}
           current={overrides?.nodeSize as SizeToken | undefined}
           active={!!overrides?.nodeSize}
           onSet={(v) => onSetOverride("nodeSize", v)}
           onReset={() => onClearOverride("nodeSize")}
+          padX="px-2.5"
         />
 
-        <div style={{ fontSize: 11, color: "#6b7280", marginTop: 8, marginBottom: 2 }}>Visibility</div>
-        <OverrideVisPicker
+        <div className="text-[11px] text-(--color-fg-muted) mt-2">Visibility</div>
+        <OverrideTokenGroup
+          tokens={VIS_TOKENS}
           current={overrides?.nodeVisibility as VisibilityToken | undefined}
           active={!!overrides?.nodeVisibility}
           onSet={(v) => onSetOverride("nodeVisibility", v)}
           onReset={() => onClearOverride("nodeVisibility")}
+          padX="px-3"
         />
       </Section>
 

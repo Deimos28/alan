@@ -1,3 +1,10 @@
+// ---------------------------------------------------------------------------
+// SidePanel — section header + the NodeTree, used inside the middle panel.
+// The visible "Tree" header here is intentionally bigger than a generic
+// SectionHeader because this section has only one occupant (the tree)
+// rather than a stack of sub-sections.
+// ---------------------------------------------------------------------------
+
 import type { BudaNode } from "./graph";
 import NodeTree from "./NodeTree";
 import "./SidePanel.css";
@@ -21,36 +28,58 @@ interface Props {
   onRename: (id: string, label: string) => void;
 }
 
-function SectionHeader({ label, embedded = false }: { label: string; embedded?: boolean }) {
+function PanelHeader({ label, embedded = false }: { label: string; embedded?: boolean }) {
+  if (embedded) {
+    // "Tree" / "Inspector" headline above the NodeTree — the most prominent
+    // label in the middle panel. 24 px top padding (pt-6) so the header
+    // doesn't crowd the panel's top edge — anything tighter reads as
+    // crammed against the toolbar divider.
+    return (
+      <div className="px-8 pt-7 pb-5 text-sm font-semibold text-(--color-fg-strong)">
+        {label}
+      </div>
+    );
+  }
+  // Standalone (non-embedded) — uppercase muted label, matching SectionHeader.
   return (
-    <div style={{
-      padding: embedded ? "14px 16px 10px" : "12px 16px 8px",
-      fontSize: embedded ? 14 : 11,
-      fontWeight: 600,
-      textTransform: embedded ? "none" : "uppercase",
-      letterSpacing: embedded ? "0" : "0.06em",
-      color: embedded ? "#111827" : "#9ca3af",
-      borderBottom: embedded ? "1px solid #f3f4f6" : "none",
-    }}>
+    <div className="px-8 pt-6 pb-4 text-[11px] font-semibold uppercase tracking-wider text-(--color-fg-subtle)">
       {label}
     </div>
   );
 }
 
-export default function SidePanel({ selectedIds, collapsedIds, hoveredId, title = "Tree", embedded = false, computedColours, overriddenIds, onHoverNode, onUnhoverNode, onToggleCollapse, nodes, onAddNode, onAddChild, onReparent, onSelectNode, onRename }: Props) {
+export default function SidePanel({
+  selectedIds, collapsedIds, hoveredId, title = "Tree", embedded = false,
+  computedColours, overriddenIds,
+  onHoverNode, onUnhoverNode, onToggleCollapse,
+  nodes, onAddNode, onAddChild, onReparent, onSelectNode, onRename,
+}: Props) {
   return (
-    <div style={{
-      width: embedded ? "100%" : 220,
-      flexShrink: 0,
-      borderRight: embedded ? "none" : "1px solid #e5e7eb",
-      background: "#fff",
-      display: "flex",
-      flexDirection: "column",
-      overflow: "hidden",
-    }}>
-      <SectionHeader label={title} embedded={embedded} />
-      <div style={{ flex: 1, overflowY: "auto" }}>
-        <NodeTree nodes={nodes} selectedIds={selectedIds} collapsedIds={collapsedIds} hoveredId={hoveredId} computedColours={computedColours} overriddenIds={overriddenIds} onAddRoot={onAddNode} onHoverNode={onHoverNode} onUnhoverNode={onUnhoverNode} onToggleCollapse={onToggleCollapse} onAddChild={onAddChild} onReparent={onReparent} onSelectNode={onSelectNode} onRename={onRename} />
+    <div
+      className={[
+        "flex flex-col flex-1 min-h-0 bg-white",
+        embedded ? "" : "border-r border-(--color-divider)",
+      ].join(" ")}
+      style={{ width: embedded ? "100%" : 220, flexShrink: 0 }}
+    >
+      <PanelHeader label={title} embedded={embedded} />
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-2">
+        <NodeTree
+          nodes={nodes}
+          selectedIds={selectedIds}
+          collapsedIds={collapsedIds}
+          hoveredId={hoveredId}
+          computedColours={computedColours}
+          overriddenIds={overriddenIds}
+          onAddRoot={onAddNode}
+          onHoverNode={onHoverNode}
+          onUnhoverNode={onUnhoverNode}
+          onToggleCollapse={onToggleCollapse}
+          onAddChild={onAddChild}
+          onReparent={onReparent}
+          onSelectNode={onSelectNode}
+          onRename={onRename}
+        />
       </div>
     </div>
   );

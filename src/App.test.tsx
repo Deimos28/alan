@@ -215,16 +215,17 @@ describe("App — data source / views split", () => {
     expect(screen.queryByText("Data source")).toBeNull();
   });
 
-  it("switches to the Data tab to show import controls and the table", async () => {
+  it("switches to the Data tab to show the table; Save / Load live in the workspace-actions row above the tabs", async () => {
     render(<App />);
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Data" }));
     });
 
-    expect(screen.getByText("Data source")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Import…" })).toBeTruthy();
-    // Empty graph — table is now always editable, so shows "+ Add row" instead of "No data."
+    // Save + Load are always visible (workspace-actions row, not tab content).
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Load…|^Reload…/ })).toBeTruthy();
+    // Empty graph — table is always editable, so shows "+ Add row" instead of "No data."
     expect(screen.getByRole("button", { name: /Add row/ })).toBeTruthy();
     expect(screen.queryByText("Projection")).toBeNull();
   });

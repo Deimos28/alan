@@ -96,17 +96,17 @@ export default function RulesPanel({
     <div className="flex flex-col min-h-0">
       <SectionHeader
         label="Formatting Rules"
-        trailing={
+        actions={
           <select
             aria-label="Add rule"
-            className="text-[11px] px-1.5 py-0.5 border border-(--color-border) rounded-(--radius-control) bg-white text-(--color-fg) cursor-pointer hover:border-(--color-border-strong) focus:outline-none focus:ring-2 focus:ring-(--color-accent)/30 focus:border-(--color-accent) transition-colors"
+            className="self-start text-xs px-2.5 py-1.5 border border-(--color-border) rounded-(--radius-control) bg-white text-(--color-fg) cursor-pointer hover:border-(--color-border-strong) focus:outline-none focus:ring-2 focus:ring-(--color-accent)/30 focus:border-(--color-accent) transition-colors"
             value=""
             onChange={(e) => {
               if (e.target.value) onAddRule(e.target.value as TargetProperty);
               e.target.value = "";
             }}
           >
-            <option value="">+ Add…</option>
+            <option value="">+ Add rule…</option>
             {PROP_ORDER.map(p => (
               <option key={p} value={p}>{PROP_LABEL[p]}</option>
             ))}
@@ -115,7 +115,7 @@ export default function RulesPanel({
       />
 
       {allRules.length === 0 && (
-        <div className="px-4 py-2 text-[11px] text-(--color-fg-subtle)">
+        <div className="px-8 py-5 text-[11px] text-(--color-fg-subtle)">
           No rules yet. Use "Add…" to create one.
         </div>
       )}
@@ -129,7 +129,7 @@ export default function RulesPanel({
               data-testid={`rule-row-${rule.id}`}
               onClick={() => onSelectRule(rule.id, property)}
               className={[
-                "group flex items-center gap-2 pl-3 pr-2 py-1.5 cursor-pointer text-[11px] border-l-2 transition-colors",
+                "group flex items-center gap-3 pl-7 pr-5 py-2.5 cursor-pointer text-[11px] border-l-2 transition-colors",
                 isSelected
                   ? "bg-(--color-panel-active) border-l-(--color-accent)"
                   : "border-l-transparent hover:bg-(--color-panel-hover)",

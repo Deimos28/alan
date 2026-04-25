@@ -107,7 +107,7 @@ describe("EdgeInspector", () => {
     expect(onClearAll).toHaveBeenCalled();
   });
 
-  it("current colour token highlights its swatch (blue border)", () => {
+  it("current colour token highlights its swatch with the accent ring", () => {
     render(
       <EdgeInspector edge={edge} sourceNode={nA} targetNode={nB}
         overrides={{ edgeColour: "red" }} hasAnyOverride={true}
@@ -115,7 +115,9 @@ describe("EdgeInspector", () => {
       />,
     );
     const redSwatch = screen.getByRole("button", { name: "Override colour red" });
-    // #3b82f6 → rgb(59, 130, 246)
-    expect(redSwatch.style.border).toContain("rgb(59, 130, 246)");
+    // Assert the semantic "selected swatch" treatment — the accent ring
+    // class — instead of the raw RGB value, which couples the test to
+    // the design token swatch.
+    expect(redSwatch.className).toMatch(/ring-\(--color-accent\)/);
   });
 });

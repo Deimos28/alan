@@ -14,6 +14,7 @@
 import ExprEditor from './ExprEditor';
 import type { DerivedColumnDef } from './expr/evalDerivedColumns';
 import type { Schema } from './expr/types';
+import SectionHeader from './ui/SectionHeader';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -44,54 +45,23 @@ export default function DerivedColumnsPanel({
   onDelete,
 }: DerivedColumnsPanelProps) {
   return (
-    <div
-      style={{
-        padding:      '8px 12px',
-        borderBottom: '1px solid #f3f4f6',
-        display:      'flex',
-        flexDirection:'column',
-        gap:          1,
-      }}
-    >
-      {/* Header */}
-      <div
-        style={{
-          display:    'flex',
-          alignItems: 'center',
-          marginBottom: 6,
-        }}
-      >
-        <span
-          style={{
-            flex:         1,
-            fontSize:     11,
-            fontWeight:   600,
-            color:        '#6b7280',
-            textTransform:'uppercase',
-            letterSpacing:'0.06em',
-          }}
-        >
-          Derived columns
-        </span>
-        <button
-          data-testid="add-derived-column"
-          onClick={onAdd}
-          title="Add derived column"
-          aria-label="Add derived column"
-          style={{
-            fontSize:     12,
-            fontWeight:   500,
-            padding:      '2px 8px',
-            borderRadius: 4,
-            border:       '1px solid #d1d5db',
-            background:   '#fff',
-            color:        '#374151',
-            cursor:       'pointer',
-          }}
-        >
-          + Add
-        </button>
-      </div>
+    <div className="border-b border-(--color-divider) flex flex-col">
+      <SectionHeader
+        label="Derived columns"
+        actions={
+          <button
+            data-testid="add-derived-column"
+            onClick={onAdd}
+            title="Add derived column"
+            aria-label="Add derived column"
+            type="button"
+            className="self-start text-xs px-2.5 py-1.5 border border-(--color-border) rounded-(--radius-control) bg-white text-(--color-fg) cursor-pointer hover:border-(--color-border-strong) hover:bg-(--color-panel-hover) transition-colors font-medium"
+          >
+            + Add column
+          </button>
+        }
+      />
+      <div className="px-8 pb-5 flex flex-col gap-1.5">
 
       {columns.length === 0 && (
         <p
@@ -102,7 +72,7 @@ export default function DerivedColumnsPanel({
             padding:  '4px 0',
           }}
         >
-          No derived columns yet. Click "+ Add" to create one.
+          No derived columns yet. Click "+ Add column" to create one.
         </p>
       )}
 
@@ -183,6 +153,7 @@ export default function DerivedColumnsPanel({
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
