@@ -166,6 +166,7 @@ export default function DerivedColumnsPanel({
               value={col.expression}
               onChange={expr => onUpdate(col.id, { expression: expr })}
               schema={schema}
+              context={{ kind: 'derived-column', columnName: col.name }}
               placeholder="e.g. price * qty"
               label={`Expression for ${col.name || col.id}`}
             />

@@ -5,6 +5,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import RuleEditor from "./RuleEditor";
 import type { StyleRule } from "./styling";
 import type { Schema } from "./expr/types";
+import { viewFor, setDoc } from "./test-utils/cmDriver";
 
 afterEach(() => { cleanup(); });
 
@@ -20,6 +21,24 @@ function existingRule(overrides: Partial<StyleRule> = {}): StyleRule {
   };
 }
 
+// ---------------------------------------------------------------------------
+// CM driver helpers — RuleEditor previously used a <textarea> driven via
+// fireEvent.change; ExprEditor (CodeMirror) is driven via the EditorView,
+// so each test that mutated the predicate now goes through `setPredicate`.
+// ---------------------------------------------------------------------------
+
+function setPredicate(text: string): void {
+  const view = viewFor(screen.getByLabelText("Predicate"));
+  setDoc(view, text);
+}
+
+function blurPredicate(): void {
+  // ExprEditor wires its onBlur to a direct `blur` event listener on the
+  // contenteditable, so dispatching the event explicitly is the most
+  // reliable way to drive it from a jsdom test.
+  fireEvent.blur(screen.getByLabelText("Predicate"));
+}
+
 describe("RuleEditor", () => {
   it("New rule has empty predicate and default value", () => {
     render(
@@ -27,8 +46,8 @@ describe("RuleEditor", () => {
         onApply={vi.fn()} onCancel={vi.fn()} />,
     );
     expect(screen.getByText("New Rule")).toBeTruthy();
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    expect(textarea.value).toBe("");
+    const view = viewFor(screen.getByLabelText("Predicate"));
+    expect(view.state.doc.toString()).toBe("");
   });
 
   it("Existing rule populates all fields", () => {
@@ -37,8 +56,8 @@ describe("RuleEditor", () => {
         onApply={vi.fn()} onCancel={vi.fn()} />,
     );
     expect(screen.getByText("Edit Rule")).toBeTruthy();
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    expect(textarea.value).toBe("owner = 'platform'");
+    const view = viewFor(screen.getByLabelText("Predicate"));
+    expect(view.state.doc.toString()).toBe("owner = 'platform'");
   });
 
   it("Apply calls onApply with the rule contents", () => {
@@ -84,9 +103,8 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="nodeColour" schema={schema}
         onApply={vi.fn()} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText("Predicate");
-    fireEvent.change(textarea, { target: { value: "calls + 1" } });
-    fireEvent.blur(textarea);
+    setPredicate("calls + 1");
+    blurPredicate();
     expect(screen.getByText(/Expected boolean/i)).toBeTruthy();
   });
 
@@ -96,8 +114,7 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="nodeColour" schema={schema}
         onApply={onApply} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText("Predicate");
-    fireEvent.change(textarea, { target: { value: "calls + 1" } });
+    setPredicate("calls + 1");
     fireEvent.click(screen.getByText("Apply"));
     expect(onApply).not.toHaveBeenCalled();
   });
@@ -178,10 +195,9 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="nodeColour" schema={schema}
         onApply={vi.fn()} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
     // Unterminated string literal — triggers a ParseError
-    fireEvent.change(textarea, { target: { value: "owner = 'plat" } });
-    fireEvent.blur(textarea);
+    setPredicate("owner = 'plat");
+    blurPredicate();
     // The ParseError message from the expression parser is displayed verbatim.
     expect(screen.getByText(/Unterminated string literal/i)).toBeTruthy();
   });
@@ -194,9 +210,8 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="nodeColour" schema={schema}
         onApply={onApply} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    fireEvent.change(textarea, { target: { value: "@depth = 0 AND @child_count > 1" } });
-    fireEvent.blur(textarea);
+    setPredicate("@depth = 0 AND @child_count > 1");
+    blurPredicate();
     // No "Unknown column" error surfaced
     expect(screen.queryByText(/Unknown column/)).toBeNull();
     fireEvent.click(screen.getByText("Apply"));
@@ -209,8 +224,7 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="nodeColour" schema={schema}
         onApply={onApply} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    fireEvent.change(textarea, { target: { value: "@is_leaf" } });
+    setPredicate("@is_leaf");
     fireEvent.click(screen.getByText("Apply"));
     expect(onApply).toHaveBeenCalled();
   });
@@ -221,9 +235,8 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="nodeColour" schema={schema}
         onApply={onApply} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    fireEvent.change(textarea, { target: { value: "SUM(calls) > 1000" } });
-    fireEvent.blur(textarea);
+    setPredicate("SUM(calls) > 1000");
+    blurPredicate();
     expect(screen.queryByText(/Unknown function/)).toBeNull();
     expect(screen.queryByText(/Expected boolean/)).toBeNull();
     fireEvent.click(screen.getByText("Apply"));
@@ -236,9 +249,8 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="nodeColour" schema={schema}
         onApply={onApply} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    fireEvent.change(textarea, { target: { value: "COUNT(owner) > 0" } });
-    fireEvent.blur(textarea);
+    setPredicate("COUNT(owner) > 0");
+    blurPredicate();
     expect(screen.queryByText(/Aggregate expects a number/)).toBeNull();
     fireEvent.click(screen.getByText("Apply"));
     expect(onApply).toHaveBeenCalled();
@@ -249,9 +261,8 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="nodeColour" schema={schema}
         onApply={vi.fn()} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    fireEvent.change(textarea, { target: { value: "SUM(owner) > 0" } });
-    fireEvent.blur(textarea);
+    setPredicate("SUM(owner) > 0");
+    blurPredicate();
     expect(screen.getByText(/Aggregate expects a number column/)).toBeTruthy();
   });
 
@@ -299,9 +310,8 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="edgeColour" schema={schema}
         onApply={onApply} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    fireEvent.change(textarea, { target: { value: "a.owner = b.owner" } });
-    fireEvent.blur(textarea);
+    setPredicate("a.owner = b.owner");
+    blurPredicate();
     expect(screen.queryByText(/Unknown column/)).toBeNull();
     fireEvent.click(screen.getByText("Apply"));
     expect(onApply).toHaveBeenCalled();
@@ -328,9 +338,8 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="edgeColour" schema={schema}
         onApply={vi.fn()} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    fireEvent.change(textarea, { target: { value: "a.SUM(calls) > 0" } });
-    fireEvent.blur(textarea);
+    setPredicate("a.SUM(calls) > 0");
+    blurPredicate();
     expect(screen.queryByText(/Unknown function/)).toBeNull();
     expect(screen.queryByText(/Unknown column/)).toBeNull();
   });
@@ -340,11 +349,10 @@ describe("RuleEditor", () => {
       <RuleEditor rule={null} property="nodeColour" schema={schema}
         onApply={vi.fn()} onCancel={vi.fn()} />,
     );
-    const textarea = screen.getByLabelText<HTMLTextAreaElement>("Predicate");
-    fireEvent.change(textarea, { target: { value: "calls + 1" } });
-    fireEvent.blur(textarea);
+    setPredicate("calls + 1");
+    blurPredicate();
     expect(screen.queryByText(/Expected boolean/)).toBeTruthy();
-    fireEvent.change(textarea, { target: { value: "calls > 0" } });
+    setPredicate("calls > 0");
     // onChange clears predicateError immediately — no longer rendered
     expect(screen.queryByText(/Expected boolean/)).toBeNull();
   });

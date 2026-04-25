@@ -8,7 +8,7 @@
 //   • Cancel and Apply buttons
 // ---------------------------------------------------------------------------
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import type { TargetProperty, StyleToken, ColourToken, SizeToken, VisibilityToken, WidthToken } from "./styling";
 import type { StyleRule } from "./styling";
 import { PALETTE } from "./styling";
@@ -16,6 +16,8 @@ import type { Schema } from "./expr/types";
 import { parse, ParseError } from "./expr/parser";
 import { typecheck } from "./expr/typecheck";
 import { SYSTEM_VARS_SCHEMA, buildEdgeSchema } from "./aggregate";
+import ExprEditor from "./ExprEditor";
+import type { EditorContext } from "./expr/autocompleteSources";
 
 // ---------------------------------------------------------------------------
 // Token sets
@@ -181,6 +183,21 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
   );
   const [predicateError, setPredicateError] = useState<string | null>(null);
 
+  // Schema visible to ExprEditor's autocomplete and to validatePredicate.
+  // Mirrors the merge logic in validatePredicate so the popup, the type
+  // checker, and the apply-time validator all see the same set of names.
+  const editorSchema = useMemo<Schema>(() => {
+    const baseSchema: Schema = { ...schema, ...SYSTEM_VARS_SCHEMA };
+    return isEdgeProperty(property) ? buildEdgeSchema(baseSchema) : baseSchema;
+  }, [schema, property]);
+
+  const editorContext = useMemo<EditorContext>(
+    () => isEdgeProperty(property)
+      ? { kind: "rule-predicate-edge" }
+      : { kind: "rule-predicate-node" },
+    [property],
+  );
+
   const handlePropertyChange = (newProp: TargetProperty) => {
     setProperty(newProp);
     setValue(defaultValueForProperty(newProp));
@@ -280,20 +297,17 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
         <label style={{ fontSize: 11, color: "#6b7280", display: "block", marginBottom: 3 }}>
           Predicate (boolean expression)
         </label>
-        <textarea
-          aria-label="Predicate"
+        <ExprEditor
           value={predicate}
-          onChange={(e) => { setPredicate(e.target.value); setPredicateError(null); }}
+          onChange={(text) => { setPredicate(text); setPredicateError(null); }}
           onBlur={handlePredicateBlur}
-          rows={2}
+          schema={editorSchema}
+          context={editorContext}
+          label="Predicate"
           placeholder={isEdgeProperty(property)
             ? "e.g. a.owner = b.owner"
             : "e.g. owner = 'platform'"}
-          style={{
-            width: "100%", fontSize: 12, fontFamily: "monospace",
-            padding: "4px 6px", border: predicateError ? "1px solid #ef4444" : "1px solid #d1d5db",
-            borderRadius: 4, resize: "vertical", boxSizing: "border-box",
-          }}
+          showInlineErrors={false}
         />
         {predicateError && (
           <div style={{ fontSize: 11, color: "#ef4444", marginTop: 2 }}>{predicateError}</div>

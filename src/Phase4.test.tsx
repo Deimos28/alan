@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, cleanup, fireEvent, within } from "@testing-library/react";
 import App from "./App";
 import { MockCy, MockElement, type MockEvent } from "./test-utils/mockCy";
+import { viewFor, setDoc } from "./test-utils/cmDriver";
 import { resetStoreForTesting, useBudaStore } from "./store";
 
 // ---------------------------------------------------------------------------
@@ -77,10 +78,8 @@ describe("Phase 4 — rule CRUD", () => {
     const addSelect = screen.getByLabelText("Add rule");
     await act(async () => { fireEvent.change(addSelect, { target: { value: "nodeColour" } }); });
 
-    const textarea = screen.getByLabelText("Predicate");
-    await act(async () => {
-      fireEvent.change(textarea, { target: { value: "TRUE" } });
-    });
+    const view = viewFor(screen.getByLabelText("Predicate"));
+    await act(async () => { setDoc(view, "TRUE"); });
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "red" }));
