@@ -50,3 +50,8 @@ Section 1 for the test stack. The short version:
   `cy.on("select"/"unselect")` listeners that write back to React state.
 - The renderer (`src/renderer.ts`) is the only file that calls Cytoscape APIs.
 - See `src/ARCHITECTURE.md` for the full decisions with rationale.
+
+
+## Design
+
+Before any visual or interaction decision, consult DESIGN.md. If it's silent on a choice, follow section 7
