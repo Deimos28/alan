@@ -599,13 +599,15 @@ describe("renderGraph — rule-hidden edges are culled before lifting", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Stage 1 — visual contracts: arrowheads, lifted-edge style, parent-label
-// placement, compound padding.
+// Stage 1 — visual contracts: edge directionality, lifted-edge style, label
+// placement, node border weight.
 //
 // These tests pin the stylesheet behaviour that the design pass added so a
-// future stylesheet edit can't quietly regress: directional arrows on edges,
-// dashed-and-no-arrow on lifted edges, parent labels anchored at top-left
-// inside the border, and compound padding sized for the relocated label.
+// future stylesheet edit can't quietly regress: edges are non-directional
+// (no arrows — ALAN's domain has no source/target semantics), lifted edges
+// stay dashed, every node's label renders below the rectangle (consistency
+// for both leaves and compounds), and the soft 1 px border replaces the old
+// heavy 2 px frame.
 // ---------------------------------------------------------------------------
 
 describe("renderGraph — stage 1 visual contracts", () => {
@@ -618,16 +620,18 @@ describe("renderGraph — stage 1 visual contracts", () => {
     runtimeRenderState.clear();
   });
 
-  it("default edges have a triangle arrowhead at the target", () => {
+  it("edges carry no arrowhead — ALAN edges are non-directional", () => {
     const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
     const r2 = addNode(r1.graph,     { x: 100, y: 0 }, null, "B");
     const r3 = addEdge(r2.graph, r1.nodeId, r2.nodeId);
     renderGraph(cy, r3.graph, defaultAppState());
     const edge = cy.getElementById(r3.graph.edges[0].id);
-    expect(edge.style("target-arrow-shape") as string).toBe("triangle");
+    // Cytoscape's default when no target-arrow-shape is set in the
+    // stylesheet is "none" — assert that nothing has flipped this.
+    expect(edge.style("target-arrow-shape") as string).toBe("none");
   });
 
-  it("lifted edges remain dashed AND carry no arrowhead", () => {
+  it("lifted edges remain dashed", () => {
     const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
     const r2 = addNode(r1.graph,     { x: 10, y: 10 }, r1.nodeId, "Child");
     const r3 = addNode(r2.graph,     { x: 100, y: 0 }, null, "Other");
@@ -638,41 +642,25 @@ describe("renderGraph — stage 1 visual contracts", () => {
     const lifted = cy.getElementById(`lifted:${graph.edges[0].id}`);
     expect(lifted.length).toBe(1);
     expect(lifted.style("line-style") as string).toBe("dashed");
-    expect(lifted.style("target-arrow-shape") as string).toBe("none");
   });
 
-  it("compound parent labels anchor at the top of the parent box", () => {
-    // text-valign:"top" + positive text-margin-y places the label inside the
-    // parent's border at the top — not floating below as before.
-    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
-    const r2 = addNode(r1.graph,     { x: 10, y: 10 }, r1.nodeId, "Child");
-    renderGraph(cy, r2.graph, defaultAppState());
-    const parent = cy.getElementById(r1.nodeId);
-    expect(parent.style("text-valign") as string).toBe("top");
-    expect(parent.style("text-halign") as string).toBe("left");
-    expect(parseFloat(parent.style("text-margin-y") as string)).toBeGreaterThan(0);
-  });
-
-  it("compound padding is large enough to clear an 11 px parent label", () => {
-    // Padding must exceed (text-margin-y + label height) so children render
-    // below the label band, not behind it. 11 px font ≈ 13 px line height.
-    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
-    const r2 = addNode(r1.graph,     { x: 10, y: 10 }, r1.nodeId, "Child");
-    renderGraph(cy, r2.graph, defaultAppState());
-    const parent = cy.getElementById(r1.nodeId);
-    const padding   = parseFloat(parent.style("padding")        as string);
-    const marginY   = parseFloat(parent.style("text-margin-y")  as string);
-    const fontSize  = parseFloat(parent.style("font-size")      as string);
-    const labelBand = marginY + fontSize * 1.2; // line-height factor
-    expect(padding).toBeGreaterThanOrEqual(labelBand);
-  });
-
-  it("leaf node labels are centred inside the rectangle", () => {
+  it("leaf node labels render below the rectangle", () => {
     const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
     renderGraph(cy, graph, defaultAppState());
     const leaf = cy.getElementById(nodeId);
-    expect(leaf.style("text-valign") as string).toBe("center");
+    expect(leaf.style("text-valign") as string).toBe("bottom");
     expect(leaf.style("text-halign") as string).toBe("center");
+  });
+
+  it("compound parent labels also render below the parent box (same anchor as leaves)", () => {
+    // The base `node` rule sets text-valign:"bottom"; node:parent inherits
+    // it. Asserting on a parent here confirms the rule wasn't overridden.
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
+    const r2 = addNode(r1.graph,     { x: 10, y: 10 }, r1.nodeId, "Child");
+    renderGraph(cy, r2.graph, defaultAppState());
+    const parent = cy.getElementById(r1.nodeId);
+    expect(parent.style("text-valign") as string).toBe("bottom");
+    expect(parent.style("text-halign") as string).toBe("center");
   });
 
   it("leaf nodes render with a 1 px border (no heavy 2 px frame)", () => {

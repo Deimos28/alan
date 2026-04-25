@@ -3,6 +3,15 @@
 Items spotted during the staged UX refactor that are deliberately not fixed
 in the current stage. Keep one-liners; the goal is to remember, not to plan.
 
+## Domain invariants (always-on rules)
+
+- **Edges are non-directional.** ALAN has no source/target semantics; no
+  arrowheads on canvas, no source→target language in chrome or copy. A
+  rendered edge represents a connection, not a directed relationship.
+- **Node labels render below the node, always.** Leaves and compounds use
+  the same anchor (text-valign:"bottom") so the canvas reads consistently.
+  Don't move labels inside the rectangle or above the border.
+
 ## From stage 1
 
 - Cytoscape has no working `:hover` pseudo-class — the old `node:hover`

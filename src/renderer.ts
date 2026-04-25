@@ -27,17 +27,20 @@ import type { ColourToken } from "./styling";
 
 export const STYLESHEET: StylesheetCSS[] = [
   {
-    // Leaf nodes — fixed dimensions, label centred *inside* the rectangle.
-    // Full-saturation fill (no background-opacity) so a single shape reads as
-    // one node instead of "outer frame + faded inner shape" — that visual
-    // artifact came from the old 0.5 opacity + heavy 2px border combo.
+    // Leaf nodes — fixed dimensions, label rendered BELOW the rectangle.
+    // Labels sit below the node for every node type (leaf and compound) so
+    // the canvas reads consistently. Full-saturation fill (no background-
+    // opacity) so a single shape reads as one node instead of "outer frame
+    // + faded inner shape" — that visual artifact came from the old 0.5
+    // opacity + heavy 2 px border combo.
     selector: "node",
     css: {
       shape: "roundrectangle",
       "background-color": "data(color)",
       label: "data(label)",
-      "text-valign": "center",
+      "text-valign": "bottom",
       "text-halign": "center",
+      "text-margin-y": 6,
       "font-size": "13px",
       "font-family": "Inter, system-ui, sans-serif",
       color: "#1f2937",
@@ -49,21 +52,17 @@ export const STYLESHEET: StylesheetCSS[] = [
   },
   {
     // Compound (parent) nodes — auto-sized by Cytoscape from children.
-    // Label anchored top-left INSIDE the parent's border (was floating below).
-    // Padding bumped 20→24 so children don't collide with the relocated label
-    // band (label height ~13 px at 11 px font + line-height; sits y≈6–19,
-    // children start at y=24 → 5 px clearance).
+    // Inherits text-valign:"bottom" / text-halign:"center" / text-margin-y
+    // from the base `node` rule, so the parent's label sits below its border
+    // exactly like a leaf's label sits below its border. Padding only needs
+    // to provide breathing room for child nodes inside the parent — no label
+    // band to clear, since the label is outside.
     selector: "node:parent",
     css: {
       "background-color": "data(color)",
       "border-color": DEFAULT_NODE_BORDER,
       "border-width": 1,
-      "text-valign": "top",
-      "text-halign": "left",
-      "text-margin-y": 6,
-      "text-margin-x": 6,
-      "font-size": "11px",
-      padding: "24px",
+      padding: "20px",
     },
   },
   {
@@ -90,35 +89,29 @@ export const STYLESHEET: StylesheetCSS[] = [
     },
   },
   {
-    // Default edge — directional arrowhead at target. Arrow tracks the edge
-    // colour so cached/rule colours apply uniformly along the edge.
+    // Default edge — non-directional. ALAN edges have no source/target
+    // semantics, so no arrowhead. Bezier curve, neutral grey.
     selector: "edge",
     css: {
       width: 2,
       "line-color": "#6b7280",
       "curve-style": "bezier",
-      "target-arrow-shape": "triangle",
-      "target-arrow-color": "#6b7280",
-      "arrow-scale": 1,
     },
   },
   {
     selector: "edge:selected",
     css: {
       "line-color": "#3b82f6",
-      "target-arrow-color": "#3b82f6",
     },
   },
   {
-    // Lifted (collapsed-through) edges: dashed and DELIBERATELY no arrowhead.
-    // Direction is implied by the underlying canonical edges; an arrow on a
-    // lifted edge would overstate the abstraction.
+    // Lifted (collapsed-through) edges: dashed to signal "abstraction over
+    // multiple canonical edges". No arrowhead because the canvas has none.
     selector: "edge.lifted",
     css: {
       "line-style": "dashed",
       "line-color": "#9ca3af",
       width: 1.5,
-      "target-arrow-shape": "none",
     },
   },
   {
