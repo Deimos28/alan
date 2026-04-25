@@ -1,10 +1,18 @@
 // ---------------------------------------------------------------------------
-// Button — three variants, one focus ring, one hover treatment.
+// Button — four variants matching the DESIGN.md tier system.
 //
-//   primary   solid accent, white text — main affordance per surface
-//   secondary white background, soft border — neutral confirmations
-//   ghost     no background, no border — for ⋯ menus, ↑↓ controls
-//   danger    text-only red, used inline for ×-style destructive icons
+//   primary    solid accent, white text — one per context, the headline CTA
+//   secondary  bordered, transparent fill, fg-strong text — neutral
+//              confirmations and toolbar actions (Save / Load / Cancel)
+//   tertiary   text-only, no border, fg-muted — quiet links and ↑↓ controls
+//              (was named `ghost` before stage 2)
+//   danger     transparent fill, danger-coloured text — used both for inline
+//              destructive icons (×) and for in-banner dismiss actions where
+//              colour harmony with the banner matters more than emphasis
+//
+// The `dashed` prop is the Creation tier's escape hatch — applies a dashed
+// border on a transparent background regardless of variant. Use it for
+// "+ Add row / column / projection" affordances.
 //
 // Sizes: `sm` is the default for dense panels; `md` is for prominent CTAs.
 // All variants share the same focus ring (`accent` colour), border-radius,
@@ -15,7 +23,7 @@
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'tertiary' | 'danger';
 type Size    = 'sm' | 'md';
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -41,8 +49,12 @@ const SIZE: Record<Size, string> = {
 
 const VARIANT: Record<Variant, string> = {
   primary:   'bg-(--color-accent) text-white border border-transparent hover:bg-(--color-accent-hover)',
-  secondary: 'bg-white text-(--color-fg) border border-(--color-border) hover:border-(--color-border-strong) hover:bg-(--color-panel-hover)',
-  ghost:     'bg-transparent text-(--color-fg-muted) border border-transparent hover:bg-(--color-panel-hover) hover:text-(--color-fg)',
+  // Stage 2: transparent fill (was bg-white) and fg-strong text (was fg).
+  // The bordered-empty rectangle on the panel is the spec's secondary tier.
+  // If a panel underneath ever makes a secondary button read as ambiguous,
+  // the panel needs better separation, not a bg-white override here.
+  secondary: 'bg-transparent text-(--color-fg-strong) border border-(--color-border) hover:border-(--color-border-strong) hover:bg-(--color-panel-hover)',
+  tertiary:  'bg-transparent text-(--color-fg-muted) border border-transparent hover:bg-(--color-panel-hover) hover:text-(--color-fg)',
   danger:    'bg-transparent text-(--color-danger) border border-transparent hover:bg-(--color-panel-hover)',
 };
 

@@ -12,6 +12,14 @@ in the current stage. Keep one-liners; the goal is to remember, not to plan.
   the same anchor (text-valign:"bottom") so the canvas reads consistently.
   Don't move labels inside the rectangle or above the border.
 
+## From stage 2
+
+- Inspector Reset buttons at `text-[11px]` are tertiary in spirit but
+  bypass the Button component for density. The smallest Button size
+  (`sm`) is `text-xs` (12 px), which loosens the dense inspector layout.
+  Revisit if a third dense-tertiary use case appears — that's when an
+  `xs` size or `density` prop earns its keep.
+
 ## From stage 1
 
 - Cytoscape has no working `:hover` pseudo-class — the old `node:hover`

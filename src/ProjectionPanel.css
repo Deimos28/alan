@@ -40,20 +40,6 @@
   border-bottom: none;
 }
 
-.projection-panel__close {
-  background: none;
-  border: none;
-  font-size: 18px;
-  color: #9ca3af;
-  cursor: pointer;
-  padding: 0 2px;
-  line-height: 1;
-}
-
-.projection-panel__close:hover {
-  color: #374151;
-}
-
 .projection-panel__desc {
   margin: 0;
   padding: 12px 32px 8px;
@@ -138,29 +124,4 @@
   gap: 8px;
   padding: 12px 16px;
   border-top: 1px solid #f3f4f6;
-}
-
-.projection-panel__apply {
-  padding: 5px 16px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #fff;
-  background: #3b82f6;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background 120ms;
-}
-
-.projection-panel__apply:hover:not(:disabled) {
-  background: #2563eb;
-}
-
-.projection-panel__apply:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.projection-panel__cancel {
-  padding: 5px 12px !important;
 }

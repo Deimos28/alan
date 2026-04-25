@@ -14,6 +14,7 @@
 import ExprEditor from './ExprEditor';
 import type { DerivedColumnDef } from './expr/evalDerivedColumns';
 import type { Schema } from './expr/types';
+import Button from './ui/Button';
 import SectionHeader from './ui/SectionHeader';
 
 // ---------------------------------------------------------------------------
@@ -49,16 +50,16 @@ export default function DerivedColumnsPanel({
       <SectionHeader
         label="Derived columns"
         actions={
-          <button
+          <Button
             data-testid="add-derived-column"
             onClick={onAdd}
             title="Add derived column"
             aria-label="Add derived column"
-            type="button"
-            className="self-start text-xs px-2.5 py-1.5 border border-(--color-border) rounded-(--radius-control) bg-white text-(--color-fg) cursor-pointer hover:border-(--color-border-strong) hover:bg-(--color-panel-hover) transition-colors font-medium"
+            dashed
+            className="self-start"
           >
             + Add column
-          </button>
+          </Button>
         }
       />
       <div className="px-8 pb-5 flex flex-col gap-1.5">

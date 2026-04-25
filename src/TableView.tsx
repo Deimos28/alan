@@ -1,7 +1,16 @@
 import { useState } from "react";
 import type { Graph, BudaNode } from "./graph";
 import type { InMemoryDataSource } from "./projection";
+import Button from "./ui/Button";
 import "./TableView.css";
+
+// Hover-revealed × delete affordances. The Tailwind `group-hover:` mechanism
+// swaps in for the old `tr:hover .table-view__delete-btn` CSS selector;
+// every <tr> below carries `group` so this works at row scope.
+const DELETE_ICON_BTN =
+  "invisible group-hover:visible bg-transparent border-0 px-0.5 leading-none " +
+  "text-sm text-(--color-fg-subtle) hover:text-(--color-danger) " +
+  "cursor-pointer transition-colors";
 
 interface Props {
   graph: Graph;
@@ -94,7 +103,7 @@ function RawTable({
     <div className="table-view">
       <table className="table-view__table">
         <thead>
-          <tr>
+          <tr className="group">
             {onDeleteRow && <th className="table-view__col--action" />}
             {cols.map((c) => {
               const isReadOnly = readOnlyColumns?.has(c) ?? false;
@@ -132,7 +141,8 @@ function RawTable({
                   )}
                   {onDeleteColumn && !isReadOnly && (
                     <button
-                      className="table-view__delete-btn table-view__delete-col-btn"
+                      type="button"
+                      className={`${DELETE_ICON_BTN} absolute top-1/2 right-0.5 -translate-y-1/2`}
                       aria-label={`Delete column ${c}`}
                       onClick={() => onDeleteColumn(c)}
                     >
@@ -144,24 +154,26 @@ function RawTable({
             })}
             {onAddColumn && (
               <th className="table-view__col--action">
-                <button
-                  className="table-view__add-col-btn"
+                <Button
+                  dashed
+                  size="sm"
                   aria-label="Add column"
                   onClick={onAddColumn}
                 >
                   +
-                </button>
+                </Button>
               </th>
             )}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.__rowId}>
+            <tr key={row.__rowId} className="group">
               {onDeleteRow && (
                 <td className="table-view__col--action">
                   <button
-                    className="table-view__delete-btn"
+                    type="button"
+                    className={DELETE_ICON_BTN}
                     aria-label={`Delete row ${row.__rowId}`}
                     onClick={() => onDeleteRow(row.__rowId)}
                   >
@@ -210,9 +222,11 @@ function RawTable({
         </tbody>
       </table>
       {onAddRow && (
-        <button className="table-view__add-row-btn" onClick={onAddRow}>
-          + Add row
-        </button>
+        <div className="mt-1.5 text-left">
+          <Button dashed fullWidth onClick={onAddRow}>
+            + Add row
+          </Button>
+        </div>
       )}
     </div>
   );

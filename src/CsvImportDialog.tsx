@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Button from "./ui/Button";
 
 export interface CsvImportOptions {
   hierarchy: string[];
@@ -224,20 +225,14 @@ export default function CsvImportDialog({ columns, onImport, onCancel }: Props) 
         </div>
 
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-          <button onClick={onCancel} className="toolbar-btn">
-            Cancel
-          </button>
-          <button
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button
+            variant="primary"
             onClick={() => onImport({ hierarchy, edgeCol, separator })}
             disabled={hierarchy.length === 0}
-            className="toolbar-btn"
-            style={{
-              background: hierarchy.length > 0 ? "#3b82f6" : undefined,
-              color: hierarchy.length > 0 ? "#fff" : undefined,
-            }}
           >
             Import
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { InMemoryDataSource } from "./projection";
 import { PATH_SEP } from "./projection";
+import Button from "./ui/Button";
 import "./ProjectionPanel.css";
 
 interface Props {
@@ -89,7 +90,16 @@ export default function ProjectionPanel({ rawData, projection, onApply, onClose,
         <div className="projection-panel__header">
           <span>Projection</span>
           {!embedded && onClose && (
-            <button className="projection-panel__close" onClick={onClose}>
+            // Icon-only close affordance — kept as a raw <button> with
+            // inline Tailwind to preserve the 18 px × glyph density. The
+            // <Button> component would force text-xs / sm padding that
+            // doesn't fit the header's spacing budget.
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close projection panel"
+              className="bg-transparent border-0 px-0.5 leading-none text-lg text-(--color-fg-subtle) hover:text-(--color-fg) cursor-pointer transition-colors"
+            >
               ×
             </button>
           )}
@@ -142,12 +152,10 @@ export default function ProjectionPanel({ rawData, projection, onApply, onClose,
         {!embedded && (
           <div className="projection-panel__footer">
             {onClose && (
-              <button className="projection-panel__cancel toolbar-btn" onClick={onClose}>
-                Cancel
-              </button>
+              <Button onClick={onClose}>Cancel</Button>
             )}
-            <button
-              className="projection-panel__apply"
+            <Button
+              variant="primary"
               disabled={activeProjection.length === 0}
               onClick={() => {
                 onApply(activeProjection);
@@ -155,7 +163,7 @@ export default function ProjectionPanel({ rawData, projection, onApply, onClose,
               }}
             >
               Apply
-            </button>
+            </Button>
           </div>
         )}
     </div>

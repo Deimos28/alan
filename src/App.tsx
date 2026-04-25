@@ -14,7 +14,6 @@ import {
   type Graph,
 } from "./graph";
 import SidePanel from "./SidePanel";
-import "./App.css";
 import ContextMenu from "./ContextMenu";
 import Papa from "papaparse";
 import { saveGraph, loadGraph } from "./loadSave";
@@ -972,14 +971,14 @@ export default function App() {
           }}
         >
           <div style={{ flex: 1 }}>{loadError}</div>
-          <button
-            type="button"
-            className="toolbar-btn"
+          <Button
+            variant="danger"
+            size="sm"
             onClick={() => setLoadError(null)}
             aria-label="Dismiss load error"
           >
             Dismiss
-          </button>
+          </Button>
         </div>
       )}
 
@@ -1267,31 +1266,23 @@ export default function App() {
         const ancestorRelated = isAncestorOf(graph, id1, id2) || isAncestorOf(graph, id2, id1);
         if (ancestorRelated) return null;
         return (
-          <button
-            onClick={() => {
-              setGraph((prev) => { const { graph: next } = addEdge(prev, id1, id2); return next; });
-              setAppState((prev) => ({ ...prev, selected: new Set() }));
-            }}
-            style={{
-              position: "fixed",
-              left: "50%",
-              bottom: 60,
-              transform: "translateX(-50%)",
-              zIndex: 1000,
-              padding: "6px 14px",
-              fontSize: 13,
-              fontWeight: 500,
-              color: "#fff",
-              background: "#3b82f6",
-              border: "none",
-              borderRadius: 6,
-              cursor: "pointer",
-              boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-              pointerEvents: "auto",
-            }}
+          // Floating CTA — fixed-position wrapper handles placement; the
+          // Button component handles the visual tier. The wrapper retains
+          // the box-shadow so the button reads as elevated above the canvas.
+          <div
+            className="fixed left-1/2 bottom-15 -translate-x-1/2 z-[1000] pointer-events-auto rounded-(--radius-control) shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
           >
-            Connect nodes
-          </button>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => {
+                setGraph((prev) => { const { graph: next } = addEdge(prev, id1, id2); return next; });
+                setAppState((prev) => ({ ...prev, selected: new Set() }));
+              }}
+            >
+              Connect nodes
+            </Button>
+          </div>
         );
       })()}
 
