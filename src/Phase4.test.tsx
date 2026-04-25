@@ -282,11 +282,13 @@ describe("Phase 4 — node inspector", () => {
     const nodeId = getActiveView().graph.nodes[0].id;
     await selectNodeInCy(nodeId);
 
-    // @is_leaf / @depth / @child_count / @descendant_count rows visible
-    expect(screen.getByText("@is_leaf")).toBeTruthy();
-    expect(screen.getByText("@depth")).toBeTruthy();
-    expect(screen.getByText("@child_count")).toBeTruthy();
-    expect(screen.getByText("@descendant_count")).toBeTruthy();
+    // is_leaf / depth / child_count / descendant_count rows visible
+    // (display labels lost the @ prefix in stage 3 — internal sysVars
+    // keys still use @-form for predicate-expression compatibility).
+    expect(screen.getByText("is_leaf")).toBeTruthy();
+    expect(screen.getByText("depth")).toBeTruthy();
+    expect(screen.getByText("child_count")).toBeTruthy();
+    expect(screen.getByText("descendant_count")).toBeTruthy();
   });
 
   it("header shows the node's label", async () => {

@@ -2,11 +2,11 @@
 // EdgeInspector — inspector panel shown in the middle panel when a single
 // edge is selected.
 //
-// Sections:
+// Sections (top → bottom):
+//   RULE TRACE      — collapsible; auto-hidden if no rules apply.
+//                     Surfaces *why* the edge looks the way it does.
 //   ENDPOINTS       — labels of the two connected nodes
 //   STYLE OVERRIDE  — per-property colour/width/visibility pickers
-//
-// Rule trace (spec §5.8) lives in commit 11 and will be embedded below here.
 // ---------------------------------------------------------------------------
 
 import type { BudaEdge, BudaNode } from "./graph";
@@ -177,6 +177,17 @@ export default function EdgeInspector({
         )}
       </div>
 
+      {/* RULE TRACE — at the top so the inspector explains *why* the edge
+          looks the way it does. RuleTracePanel returns null when no rules
+          apply, so this is invisible noise-free in the no-rules case. */}
+      {trace && ruleSets && (
+        <RuleTracePanel
+          traceByProperty={trace}
+          ruleSets={ruleSets}
+          propertyOrder={["edgeColour", "edgeWidth", "edgeVisibility"]}
+        />
+      )}
+
       {/* ENDPOINTS */}
       <Section title="Endpoints">
         <Row label="source" value={aLabel} />
@@ -224,14 +235,6 @@ export default function EdgeInspector({
           padX="px-3"
         />
       </Section>
-
-      {trace && ruleSets && (
-        <RuleTracePanel
-          traceByProperty={trace}
-          ruleSets={ruleSets}
-          propertyOrder={["edgeColour", "edgeWidth", "edgeVisibility"]}
-        />
-      )}
     </div>
   );
 }

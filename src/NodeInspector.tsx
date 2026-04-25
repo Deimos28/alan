@@ -2,10 +2,15 @@
 // NodeInspector — inspector panel shown in the middle panel when a node is
 // selected.
 //
-// Sections:
-//   DATA       — own source/derived column values
-//   AGGREGATES — SUM/COUNT/AVG/MIN/MAX/MEDIAN per numeric column
-//   SYSTEM     — @is_leaf, @depth, @child_count, @descendant_count
+// Sections (top → bottom):
+//   RULE TRACE     — collapsible; auto-hidden if no rules apply.
+//                    Surfaces *why* the node looks the way it does.
+//   DATA           — own source/derived column values
+//   AGGREGATES     — SUM/COUNT/AVG/MIN/MAX/MEDIAN per numeric column
+//   HIERARCHY      — is_leaf, depth, child_count, descendant_count.
+//                    Internal keys remain @-prefixed (sysVars["@is_leaf"]
+//                    etc.) and predicate expressions still reference @-form;
+//                    only the display labels lose the @.
 //   STYLE OVERRIDE — per-property colour/size/visibility pickers
 // ---------------------------------------------------------------------------
 
@@ -186,6 +191,18 @@ export default function NodeInspector({
         )}
       </div>
 
+      {/* RULE TRACE — at the top so the inspector explains *why* the node
+          looks the way it does before showing what data it carries.
+          RuleTracePanel returns null when no rules apply, so this is
+          invisible noise-free in the no-rules case. */}
+      {trace && ruleSets && (
+        <RuleTracePanel
+          traceByProperty={trace}
+          ruleSets={ruleSets}
+          propertyOrder={["nodeColour", "nodeSize", "nodeVisibility"]}
+        />
+      )}
+
       {/* DATA */}
       {allCols.length > 0 && (
         <Section title="Data">
@@ -222,12 +239,15 @@ export default function NodeInspector({
         </Section>
       )}
 
-      {/* SYSTEM */}
-      <Section title="System">
-        <Row label="@is_leaf"          value={sysVars ? String(sysVars["@is_leaf"]) : "—"} />
-        <Row label="@depth"            value={sysVars ? String(sysVars["@depth"]) : "—"} />
-        <Row label="@child_count"      value={sysVars ? String(sysVars["@child_count"]) : "—"} />
-        <Row label="@descendant_count" value={sysVars ? String(sysVars["@descendant_count"]) : "—"} />
+      {/* HIERARCHY — display labels drop the @ prefix; internal keys on
+          sysVars stay @-prefixed because predicate expressions reference
+          them by that name. The @ was an implementation detail leaking
+          into the user-facing label. */}
+      <Section title="Hierarchy">
+        <Row label="is_leaf"          value={sysVars ? String(sysVars["@is_leaf"]) : "—"} />
+        <Row label="depth"            value={sysVars ? String(sysVars["@depth"]) : "—"} />
+        <Row label="child_count"      value={sysVars ? String(sysVars["@child_count"]) : "—"} />
+        <Row label="descendant_count" value={sysVars ? String(sysVars["@descendant_count"]) : "—"} />
       </Section>
 
       {/* STYLE OVERRIDE */}
@@ -271,14 +291,6 @@ export default function NodeInspector({
           padX="px-3"
         />
       </Section>
-
-      {trace && ruleSets && (
-        <RuleTracePanel
-          traceByProperty={trace}
-          ruleSets={ruleSets}
-          propertyOrder={["nodeColour", "nodeSize", "nodeVisibility"]}
-        />
-      )}
     </div>
   );
 }

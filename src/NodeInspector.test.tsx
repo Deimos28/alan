@@ -48,10 +48,10 @@ describe("NodeInspector — header and base sections", () => {
     expect(screen.getByText("A.core.rx")).toBeTruthy();
   });
 
-  it("shows system variables", () => {
+  it("shows hierarchy variables (display labels drop the @ prefix)", () => {
     render(<NodeInspector {...baseProps} />);
-    expect(screen.getByText("@is_leaf")).toBeTruthy();
-    expect(screen.getByText("@depth")).toBeTruthy();
+    expect(screen.getByText("is_leaf")).toBeTruthy();
+    expect(screen.getByText("depth")).toBeTruthy();
   });
 
   it("shows DATA values from the node's row", () => {
