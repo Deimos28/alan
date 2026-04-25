@@ -949,10 +949,14 @@ export default function App() {
     <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
       {/* Toolbar — title only. Save / Load live above the tab strip in the
           left panel so they're co-located with the Data/Graph workspace
-          they act on. */}
+          they act on. The recursive-acronym expansion lives in the title
+          tooltip — cute once in chrome, noise on every viewing. */}
       <div className="h-16 shrink-0 border-b border-(--color-divider) bg-white flex items-center px-8">
-        <span className="text-sm font-semibold text-(--color-fg-strong) tracking-tight">
-          ALAN is a Layered Architecture Navigator
+        <span
+          className="text-sm font-semibold text-(--color-fg-strong) tracking-tight"
+          title="ALAN is a Layered Architecture Navigator"
+        >
+          ALAN
         </span>
       </div>
       {loadError !== null && (
