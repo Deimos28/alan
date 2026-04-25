@@ -50,8 +50,18 @@ export const DEFAULT_NODE_COLOUR: string = PALETTE["slate"]; // #64748b
  *  side-panel chrome (we may want them to diverge later). */
 export const DEFAULT_NODE_FILL: string = "#fafafa";
 
-/** Canvas default node border — soft, mirrors --color-border. 1 px stroke. */
-export const DEFAULT_NODE_BORDER: string = "#e2e8f0";
+/** Canvas default node border — slate-400, asserts the figure shape against
+ *  the white canvas. The chrome's `--color-border` (#e2e8f0) at 1 px against
+ *  pure white was almost invisible, letting edges (a louder mid-grey, 2 px)
+ *  dominate the composition — edges were reading louder than the things
+ *  they connect. Bumping the border three Tailwind shades (slate-200 →
+ *  slate-300 → slate-400) gives the node enough outline to read as the
+ *  figure at viewing distance without touching edge weight. Edges stay
+ *  strong because they need to remain visible at low zoom on dense graphs;
+ *  weakening them would help the two-node test case and hurt every real
+ *  workflow. Distinct from the chrome `--color-border-strong` token so the
+ *  canvas can tune independently per DESIGN.md §4. 1 px stroke. */
+export const DEFAULT_NODE_BORDER: string = "#94a3b8";
 
 // ---------------------------------------------------------------------------
 // Discrete style token sets
