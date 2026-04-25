@@ -18,6 +18,7 @@ import { typecheck } from "./expr/typecheck";
 import { SYSTEM_VARS_SCHEMA, buildEdgeSchema } from "./aggregate";
 import ExprEditor from "./ExprEditor";
 import type { EditorContext } from "./expr/autocompleteSources";
+import Button from "./ui/Button";
 
 // ---------------------------------------------------------------------------
 // Token sets
@@ -77,96 +78,65 @@ function defaultValueForProperty(prop: TargetProperty): StyleToken {
 
 // ---------------------------------------------------------------------------
 // ValuePicker sub-components
+//
+// Selected token: 2 px accent ring outside the swatch (or a tinted
+// background for text tokens) — visible without colliding with hover.
 // ---------------------------------------------------------------------------
 
 function ColourPicker({ value, onChange }: { value: ColourToken; onChange: (v: ColourToken) => void }) {
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
-      {COLOUR_TOKENS.map(tok => (
-        <button
-          key={tok}
-          type="button"
-          aria-label={tok}
-          title={tok}
-          onClick={() => onChange(tok)}
-          style={{
-            width: 20, height: 20, borderRadius: 3,
-            background: PALETTE[tok],
-            border: value === tok ? "2px solid #3b82f6" : "2px solid transparent",
-            outline: value === tok ? "2px solid #bfdbfe" : "none",
-            cursor: "pointer", padding: 0,
-          }}
-        />
-      ))}
+    <div className="flex flex-wrap gap-1.5 mt-1.5">
+      {COLOUR_TOKENS.map(tok => {
+        const selected = value === tok;
+        return (
+          <button
+            key={tok}
+            type="button"
+            aria-label={tok}
+            title={tok}
+            onClick={() => onChange(tok)}
+            className={[
+              "w-5 h-5 rounded-sm cursor-pointer p-0 transition-shadow",
+              selected
+                ? "ring-2 ring-(--color-accent) ring-offset-2 ring-offset-white"
+                : "ring-1 ring-black/15 hover:ring-2 hover:ring-(--color-border-strong)",
+            ].join(" ")}
+            style={{ background: PALETTE[tok] }}
+          />
+        );
+      })}
     </div>
   );
 }
 
-function SizePicker({ value, onChange }: { value: SizeToken; onChange: (v: SizeToken) => void }) {
+function TokenButtonGroup<T extends string>({
+  tokens, value, onChange, padX = "px-2.5",
+}: {
+  tokens: readonly T[];
+  value: T;
+  onChange: (v: T) => void;
+  padX?: string;
+}) {
   return (
-    <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
-      {SIZE_TOKENS.map(tok => (
-        <button
-          key={tok}
-          type="button"
-          onClick={() => onChange(tok)}
-          style={{
-            padding: "3px 8px", fontSize: 11,
-            border: value === tok ? "2px solid #3b82f6" : "1px solid #d1d5db",
-            borderRadius: 4, cursor: "pointer",
-            background: value === tok ? "#eff6ff" : "#fff",
-            fontWeight: value === tok ? 600 : 400,
-          }}
-        >
-          {tok}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function WidthPicker({ value, onChange }: { value: WidthToken; onChange: (v: WidthToken) => void }) {
-  return (
-    <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
-      {WIDTH_TOKENS.map(tok => (
-        <button
-          key={tok}
-          type="button"
-          onClick={() => onChange(tok)}
-          style={{
-            padding: "3px 8px", fontSize: 11,
-            border: value === tok ? "2px solid #3b82f6" : "1px solid #d1d5db",
-            borderRadius: 4, cursor: "pointer",
-            background: value === tok ? "#eff6ff" : "#fff",
-            fontWeight: value === tok ? 600 : 400,
-          }}
-        >
-          {tok}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function VisPicker({ value, onChange }: { value: VisibilityToken; onChange: (v: VisibilityToken) => void }) {
-  return (
-    <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
-      {VIS_TOKENS.map(tok => (
-        <button
-          key={tok}
-          type="button"
-          onClick={() => onChange(tok)}
-          style={{
-            padding: "3px 10px", fontSize: 11,
-            border: value === tok ? "2px solid #3b82f6" : "1px solid #d1d5db",
-            borderRadius: 4, cursor: "pointer",
-            background: value === tok ? "#eff6ff" : "#fff",
-            fontWeight: value === tok ? 600 : 400,
-          }}
-        >
-          {tok}
-        </button>
-      ))}
+    <div className="flex flex-wrap gap-1 mt-1.5">
+      {tokens.map(tok => {
+        const selected = value === tok;
+        return (
+          <button
+            key={tok}
+            type="button"
+            onClick={() => onChange(tok)}
+            className={[
+              padX, "py-1 text-[11px] rounded-(--radius-control) cursor-pointer transition-colors",
+              selected
+                ? "border border-(--color-accent) bg-(--color-accent-soft) text-(--color-fg-strong) font-semibold"
+                : "border border-(--color-border) bg-white text-(--color-fg) hover:border-(--color-border-strong) hover:bg-(--color-panel-hover)",
+            ].join(" ")}
+          >
+            {tok}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -207,22 +177,14 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
     if (!text.trim()) return null; // empty = always-false, not an error
     try {
       const expr = parse(text);
-      // Node-rule predicates see the data schema + system vars.
-      // Edge-rule predicates see the same keys, each additionally available
-      // as `a.<key>` / `b.<key>` (spec §2.4). The bare forms stay in scope
-      // so aggregate call args like `calls` in `a.SUM(calls)` still resolve.
-      const baseSchema: Schema = { ...schema, ...SYSTEM_VARS_SCHEMA };
-      const fullSchema: Schema = isEdgeProperty(property)
-        ? buildEdgeSchema(baseSchema)
-        : baseSchema;
-      const result = typecheck(expr, fullSchema);
+      const result = typecheck(expr, editorSchema);
       if (result.errors.length > 0) return result.errors[0].message;
       if (result.type !== "boolean") return `Expected boolean, got ${result.type}`;
       return null;
     } catch (e) {
       return e instanceof ParseError ? e.message : String(e);
     }
-  }, [schema, property]);
+  }, [editorSchema]);
 
   const handlePredicateBlur = useCallback(() => {
     setPredicateError(validatePredicate(predicate));
@@ -244,47 +206,39 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
       return <ColourPicker value={value as ColourToken} onChange={v => setValue(v)} />;
     }
     if (property === "nodeSize") {
-      return <SizePicker value={value as SizeToken} onChange={v => setValue(v)} />;
+      return <TokenButtonGroup tokens={SIZE_TOKENS} value={value as SizeToken} onChange={v => setValue(v)} />;
     }
     if (property === "edgeWidth") {
-      return <WidthPicker value={value as WidthToken} onChange={v => setValue(v)} />;
+      return <TokenButtonGroup tokens={WIDTH_TOKENS} value={value as WidthToken} onChange={v => setValue(v)} />;
     }
-    return <VisPicker value={value as VisibilityToken} onChange={v => setValue(v)} />;
+    return <TokenButtonGroup tokens={VIS_TOKENS} value={value as VisibilityToken} onChange={v => setValue(v)} padX="px-3" />;
   };
 
   return (
-    <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+    <div className="px-4 py-3 flex flex-col gap-3">
       {onBack && (
         <button
           type="button"
           onClick={onBack}
           aria-label="Back to Rules"
-          style={{
-            alignSelf: "flex-start",
-            fontSize: 11,
-            color: "#6b7280",
-            background: "none",
-            border: "none",
-            padding: "0 0 2px 0",
-            cursor: "pointer",
-          }}
+          className="self-start text-[11px] text-(--color-fg-muted) hover:text-(--color-fg) cursor-pointer pb-0.5 transition-colors"
         >
           ← Back to Rules
         </button>
       )}
-      <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>
+      <div className="text-xs font-semibold text-(--color-fg-strong)">
         {rule ? "Edit Rule" : "New Rule"}
       </div>
 
       {/* Property picker */}
       <div>
-        <label style={{ fontSize: 11, color: "#6b7280", display: "block", marginBottom: 3 }}>
+        <label className="block text-[11px] text-(--color-fg-muted) mb-1">
           Target property
         </label>
         <select
           value={property}
           onChange={(e) => handlePropertyChange(e.target.value as TargetProperty)}
-          style={{ fontSize: 12, width: "100%", padding: "3px 6px", border: "1px solid #d1d5db", borderRadius: 4 }}
+          className="w-full text-xs px-2 py-1.5 border border-(--color-border) rounded-(--radius-control) bg-white text-(--color-fg) cursor-pointer hover:border-(--color-border-strong) focus:outline-none focus:ring-2 focus:ring-(--color-accent)/30 focus:border-(--color-accent) transition-colors"
         >
           {NODE_PROPS.map(p => (
             <option key={p.value} value={p.value}>{p.label}</option>
@@ -294,7 +248,7 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
 
       {/* Predicate */}
       <div>
-        <label style={{ fontSize: 11, color: "#6b7280", display: "block", marginBottom: 3 }}>
+        <label className="block text-[11px] text-(--color-fg-muted) mb-1">
           Predicate (boolean expression)
         </label>
         <ExprEditor
@@ -310,14 +264,14 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
           showInlineErrors={false}
         />
         {predicateError && (
-          <div style={{ fontSize: 11, color: "#ef4444", marginTop: 2 }}>{predicateError}</div>
+          <div className="text-[11px] text-(--color-danger) mt-1">{predicateError}</div>
         )}
         {!predicateError && !predicate.trim() && (
-          <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>Empty = never fires</div>
+          <div className="text-[11px] text-(--color-fg-subtle) mt-1">Empty = never fires</div>
         )}
         {!predicateError && isEdgeProperty(property) && (
-          <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>
-            Edge predicates refer to endpoints as <code>a.</code> and <code>b.</code>.
+          <div className="text-[11px] text-(--color-fg-subtle) mt-1">
+            Edge predicates refer to endpoints as <code className="font-mono">a.</code> and <code className="font-mono">b.</code>.
             Evaluated symmetrically: matches if true in either orientation.
           </div>
         )}
@@ -325,28 +279,16 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
 
       {/* Value picker */}
       <div>
-        <label style={{ fontSize: 11, color: "#6b7280", display: "block" }}>
+        <label className="block text-[11px] text-(--color-fg-muted)">
           Value
         </label>
         {renderValuePicker()}
       </div>
 
       {/* Buttons */}
-      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
-        <button
-          type="button"
-          onClick={onCancel}
-          style={{ fontSize: 12, padding: "4px 12px", border: "1px solid #d1d5db", borderRadius: 4, cursor: "pointer", background: "#fff" }}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={handleApply}
-          style={{ fontSize: 12, padding: "4px 12px", border: "none", borderRadius: 4, cursor: "pointer", background: "#3b82f6", color: "#fff", fontWeight: 600 }}
-        >
-          Apply
-        </button>
+      <div className="flex gap-2 justify-end mt-1">
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button variant="primary" onClick={handleApply}>Apply</Button>
       </div>
     </div>
   );

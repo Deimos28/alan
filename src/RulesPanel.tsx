@@ -2,9 +2,16 @@
 // RulesPanel — left panel section listing all style rules for the active view.
 //
 // Displays a flat list of every rule across all six target properties, in
-// evaluation order per property. Each row shows a property icon, a truncated
-// predicate, the token value, and ↑↓/× controls.
-// Clicking a row opens the RuleEditor in the inspector.
+// evaluation order per property. Each row shows the property name (bold,
+// dark) followed by a truncated predicate (lighter), the token value, and
+// reorder/delete controls.
+//
+// Visual choices:
+//   • Property label dark + medium weight; predicate muted — primary/
+//     secondary hierarchy that the eye can scan as columns.
+//   • Soft hover background on every row; selected row has a faint accent
+//     tint plus a 2 px accent left bar for "you are here".
+//   • No inner borders on rows; vertical rhythm comes from spacing alone.
 // ---------------------------------------------------------------------------
 
 import type { ViewRuleSets, TargetProperty, StyleToken } from "./styling";
@@ -34,19 +41,14 @@ const PROP_ORDER: TargetProperty[] = [
 function ValueChip({ property, value }: { property: TargetProperty; value: StyleToken }) {
   if (property === "nodeColour" || property === "edgeColour") {
     return (
-      <span style={{
-        display: "inline-block",
-        width: 12,
-        height: 12,
-        borderRadius: 2,
-        background: PALETTE[value as keyof typeof PALETTE] ?? "#999",
-        border: "1px solid rgba(0,0,0,0.15)",
-        flexShrink: 0,
-      }} />
+      <span
+        className="inline-block w-3 h-3 rounded-sm border border-black/15 shrink-0"
+        style={{ background: PALETTE[value as keyof typeof PALETTE] ?? "#999" }}
+      />
     );
   }
   return (
-    <span style={{ fontSize: 10, color: "#6b7280", fontStyle: "italic" }}>
+    <span className="text-[10px] italic text-(--color-fg-muted)">
       {value}
     </span>
   );
@@ -91,13 +93,13 @@ export default function RulesPanel({
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
+    <div className="flex flex-col min-h-0">
       <SectionHeader
         label="Formatting Rules"
         trailing={
           <select
             aria-label="Add rule"
-            style={{ fontSize: 11, padding: "1px 4px", border: "1px solid #d1d5db", borderRadius: 4, cursor: "pointer" }}
+            className="text-[11px] px-1.5 py-0.5 border border-(--color-border) rounded-(--radius-control) bg-white text-(--color-fg) cursor-pointer hover:border-(--color-border-strong) focus:outline-none focus:ring-2 focus:ring-(--color-accent)/30 focus:border-(--color-accent) transition-colors"
             value=""
             onChange={(e) => {
               if (e.target.value) onAddRule(e.target.value as TargetProperty);
@@ -113,12 +115,12 @@ export default function RulesPanel({
       />
 
       {allRules.length === 0 && (
-        <div style={{ padding: "8px 12px", fontSize: 11, color: "#9ca3af" }}>
+        <div className="px-4 py-2 text-[11px] text-(--color-fg-subtle)">
           No rules yet. Use "Add…" to create one.
         </div>
       )}
 
-      <div style={{ overflowY: "auto" }}>
+      <div className="overflow-y-auto">
         {allRules.map(({ rule, property, index, total }) => {
           const isSelected = rule.id === selectedRuleId;
           return (
@@ -126,61 +128,52 @@ export default function RulesPanel({
               key={rule.id}
               data-testid={`rule-row-${rule.id}`}
               onClick={() => onSelectRule(rule.id, property)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 4,
-                padding: "4px 8px 4px 12px",
-                cursor: "pointer",
-                background: isSelected ? "#eff6ff" : "transparent",
-                borderLeft: isSelected ? "2px solid #3b82f6" : "2px solid transparent",
-                fontSize: 11,
-              }}
+              className={[
+                "group flex items-center gap-2 pl-3 pr-2 py-1.5 cursor-pointer text-[11px] border-l-2 transition-colors",
+                isSelected
+                  ? "bg-(--color-panel-active) border-l-(--color-accent)"
+                  : "border-l-transparent hover:bg-(--color-panel-hover)",
+              ].join(" ")}
             >
-              {/* Property label */}
-              <span style={{
-                width: 50,
-                flexShrink: 0,
-                fontSize: 10,
-                color: "#9ca3af",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}>
+              {/* Property label — primary in the row hierarchy */}
+              <span className="w-14 shrink-0 text-[10px] font-medium text-(--color-fg) overflow-hidden text-ellipsis whitespace-nowrap">
                 {PROP_LABEL[property]}
               </span>
 
-              {/* Predicate (truncated) */}
-              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#374151" }}>
+              {/* Predicate — secondary, muted */}
+              <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-(--color-fg-muted) font-mono">
                 {truncatePredicate(rule.predicate)}
               </span>
 
               {/* Value chip */}
               <ValueChip property={property} value={rule.value} />
 
-              {/* Reorder buttons */}
-              <button
-                type="button"
-                aria-label="Move rule up"
-                disabled={index === 0}
-                onClick={(e) => { e.stopPropagation(); onMoveRule(rule.id, property, "up"); }}
-                style={{ fontSize: 9, padding: "0 2px", border: "none", background: "none", cursor: "pointer", color: "#9ca3af", lineHeight: 1 }}
-              >↑</button>
-              <button
-                type="button"
-                aria-label="Move rule down"
-                disabled={index === total - 1}
-                onClick={(e) => { e.stopPropagation(); onMoveRule(rule.id, property, "down"); }}
-                style={{ fontSize: 9, padding: "0 2px", border: "none", background: "none", cursor: "pointer", color: "#9ca3af", lineHeight: 1 }}
-              >↓</button>
-
-              {/* Delete */}
-              <button
-                type="button"
-                aria-label="Delete rule"
-                onClick={(e) => { e.stopPropagation(); onDeleteRule(rule.id, property); }}
-                style={{ fontSize: 11, padding: "0 2px", border: "none", background: "none", cursor: "pointer", color: "#d1d5db", lineHeight: 1 }}
-              >×</button>
+              {/* Reorder + delete: hidden until row is hovered/selected */}
+              <div className={[
+                "flex items-center gap-0.5 transition-opacity",
+                isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+              ].join(" ")}>
+                <button
+                  type="button"
+                  aria-label="Move rule up"
+                  disabled={index === 0}
+                  onClick={(e) => { e.stopPropagation(); onMoveRule(rule.id, property, "up"); }}
+                  className="px-1 leading-none text-(--color-fg-subtle) hover:text-(--color-fg) disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                >↑</button>
+                <button
+                  type="button"
+                  aria-label="Move rule down"
+                  disabled={index === total - 1}
+                  onClick={(e) => { e.stopPropagation(); onMoveRule(rule.id, property, "down"); }}
+                  className="px-1 leading-none text-(--color-fg-subtle) hover:text-(--color-fg) disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                >↓</button>
+                <button
+                  type="button"
+                  aria-label="Delete rule"
+                  onClick={(e) => { e.stopPropagation(); onDeleteRule(rule.id, property); }}
+                  className="px-1 leading-none text-(--color-fg-faint) hover:text-(--color-danger) cursor-pointer"
+                >×</button>
+              </div>
             </div>
           );
         })}

@@ -1,6 +1,14 @@
 // ---------------------------------------------------------------------------
-// ViewSwitcher — renders the "Current Projection" dropdown, the
-// [+ Add Projection] button, and a [⋯] menu with Rename / Delete.
+// ViewSwitcher — left-panel header for the projection model.
+//
+// Layout (per design pass):
+//   • Section label ("Current Projection") + ⋯ menu, stacked above the
+//     dropdown so the affordances aren't squeezed inline.
+//   • Native <select> for the active projection (renamed inline when the
+//     user picks Rename).
+//   • Full-width dashed "+ Add Projection" button below — visually clearly
+//     subordinate to the dropdown, consistent with every other "+ Add"
+//     pattern in the app.
 //
 // A "View" is the code-level concept (own projection, layout, rules,
 // overrides); the UI exposes it under the friendlier label "Projection".
@@ -8,6 +16,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import type { View } from "./graph";
+import Button from "./ui/Button";
 
 interface Props {
   views: View[];
@@ -66,8 +75,50 @@ export default function ViewSwitcher({
   };
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 12px" }}>
-      {/* Dropdown (or inline input during rename) */}
+    <div className="flex flex-col gap-2 px-4 py-4">
+      {/* Section label + ⋯ menu */}
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-(--color-fg-subtle)">
+          Current Projection
+        </span>
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-label="Projection menu"
+            aria-expanded={menuOpen}
+            className="text-(--color-fg-muted) hover:text-(--color-fg) hover:bg-(--color-panel-hover) rounded-(--radius-control) px-1.5 py-0.5 text-sm leading-none cursor-pointer transition-colors"
+          >
+            ⋯
+          </button>
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full mt-1 min-w-36 z-50 bg-white border border-(--color-border) rounded-(--radius-panel) shadow-lg p-1"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={startRename}
+                className="block w-full text-left px-2.5 py-1.5 text-xs text-(--color-fg) hover:bg-(--color-panel-hover) rounded-sm cursor-pointer"
+              >
+                Rename
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={confirmDelete}
+                disabled={views.length <= 1}
+                className="block w-full text-left px-2.5 py-1.5 text-xs hover:bg-(--color-panel-hover) rounded-sm cursor-pointer text-(--color-danger) disabled:text-(--color-fg-faint) disabled:hover:bg-transparent disabled:cursor-not-allowed"
+              >
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Active projection — dropdown or inline rename input */}
       {renaming ? (
         <input
           autoFocus
@@ -79,29 +130,14 @@ export default function ViewSwitcher({
             if (e.key === "Escape") setRenaming(false);
           }}
           aria-label="Rename projection"
-          style={{
-            flex: 1,
-            fontSize: 12,
-            padding: "3px 6px",
-            border: "1px solid #3b82f6",
-            borderRadius: 4,
-            outline: "none",
-          }}
+          className="w-full text-xs px-2 py-1.5 border border-(--color-accent) rounded-(--radius-control) outline-none focus:ring-2 focus:ring-(--color-accent)/30"
         />
       ) : (
         <select
           aria-label="Current Projection"
           value={activeViewId}
           onChange={(e) => onSwitch(e.target.value)}
-          style={{
-            flex: 1,
-            fontSize: 12,
-            padding: "3px 6px",
-            border: "1px solid #d1d5db",
-            borderRadius: 4,
-            cursor: "pointer",
-            background: "#fff",
-          }}
+          className="w-full text-xs px-2 py-1.5 border border-(--color-border) rounded-(--radius-control) bg-white text-(--color-fg) cursor-pointer hover:border-(--color-border-strong) focus:outline-none focus:ring-2 focus:ring-(--color-accent)/30 focus:border-(--color-accent) transition-colors"
         >
           {views.map((v) => (
             <option key={v.id} value={v.id}>{v.name}</option>
@@ -109,102 +145,17 @@ export default function ViewSwitcher({
         </select>
       )}
 
-      {/* Add */}
-      <button
+      {/* Full-width Add Projection */}
+      <Button
         type="button"
         onClick={onAdd}
         aria-label="Add Projection"
         title="Add Projection"
-        style={{
-          fontSize: 11,
-          padding: "3px 8px",
-          border: "1px dashed #d1d5db",
-          borderRadius: 4,
-          background: "none",
-          color: "#6b7280",
-          cursor: "pointer",
-          whiteSpace: "nowrap",
-        }}
+        dashed
+        fullWidth
       >
         + Add Projection
-      </button>
-
-      {/* ⋯ menu */}
-      <div ref={menuRef} style={{ position: "relative" }}>
-        <button
-          type="button"
-          onClick={() => setMenuOpen((o) => !o)}
-          aria-label="Projection menu"
-          aria-expanded={menuOpen}
-          style={{
-            fontSize: 14,
-            lineHeight: 1,
-            padding: "2px 6px",
-            border: "1px solid transparent",
-            borderRadius: 4,
-            background: "none",
-            cursor: "pointer",
-            color: "#6b7280",
-          }}
-        >
-          ⋯
-        </button>
-        {menuOpen && (
-          <div
-            role="menu"
-            style={{
-              position: "absolute",
-              right: 0,
-              top: "100%",
-              marginTop: 4,
-              minWidth: 140,
-              background: "#fff",
-              border: "1px solid #e5e7eb",
-              borderRadius: 6,
-              boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
-              zIndex: 100,
-              padding: 4,
-            }}
-          >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={startRename}
-              style={menuItemStyle()}
-            >
-              Rename
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={confirmDelete}
-              disabled={views.length <= 1}
-              style={{
-                ...menuItemStyle(),
-                color: views.length <= 1 ? "#d1d5db" : "#ef4444",
-                cursor: views.length <= 1 ? "not-allowed" : "pointer",
-              }}
-            >
-              Delete
-            </button>
-          </div>
-        )}
-      </div>
+      </Button>
     </div>
   );
-}
-
-function menuItemStyle(): React.CSSProperties {
-  return {
-    display: "block",
-    width: "100%",
-    textAlign: "left",
-    padding: "6px 10px",
-    fontSize: 12,
-    border: "none",
-    background: "none",
-    cursor: "pointer",
-    borderRadius: 3,
-    color: "#374151",
-  };
 }

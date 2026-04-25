@@ -1,3 +1,53 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+ * Design tokens (Tailwind v4 @theme — generates utility classes for these).
+ *
+ * Why CSS variables: dark mode later is a single block override of
+ * --color-surface / --color-fg / etc., not a rewrite of every component.
+ * Until then, defining tokens via Tailwind's @theme keeps everything
+ * tree-shaken and gives semantic class names (bg-panel, text-muted) that
+ * tests assert against (semantics, not RGBA values).
+ * --------------------------------------------------------------------------- */
+
+@theme {
+  /* Spacing scale — Tailwind ships a 4px scale (0.25rem). The 8 px grid
+     called for in the design critique falls out as p-2 / gap-2 / etc.
+     We keep the default scale and just use the 2/4/6 multiples. */
+
+  /* Radii */
+  --radius-control: 0.375rem;       /* 6 px — buttons, inputs */
+  --radius-panel:   0.5rem;         /* 8 px — surfaces */
+
+  /* Semantic colours — wrap raw Tailwind palette values so component code
+     references the role ("text-muted") not the swatch ("text-gray-500"). */
+  --color-canvas:        #ffffff;   /* main editing surface */
+  --color-panel:         #f9fafb;   /* faint left-panel background */
+  --color-panel-hover:   #f3f4f6;
+  --color-panel-active:  #eff6ff;   /* selected row */
+  --color-divider:       #e5e7eb;   /* soft panel divider */
+  --color-border:        #e2e8f0;   /* default control border */
+  --color-border-strong: #d1d5db;   /* hovered / focused control border */
+
+  --color-fg:            #111827;   /* primary text */
+  --color-fg-strong:     #0f172a;   /* headings */
+  --color-fg-muted:      #6b7280;   /* secondary text, metadata */
+  --color-fg-subtle:     #9ca3af;   /* placeholder, disabled labels */
+  --color-fg-faint:      #d1d5db;   /* truly low-contrast (×, dividers) */
+
+  --color-accent:        #2563eb;   /* primary button / focus ring */
+  --color-accent-hover:  #1d4ed8;
+  --color-accent-soft:   #eff6ff;   /* tinted hover background */
+  --color-danger:        #ef4444;
+  --color-warning:       #f59e0b;
+  --color-success:       #10b981;
+  --color-override:      #7c3aed;   /* manual override marker */
+}
+
+/* ---------------------------------------------------------------------------
+ * Resets
+ * --------------------------------------------------------------------------- */
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -5,7 +55,8 @@
 }
 
 body {
-  background: #f9fafb;
+  background: var(--color-canvas);
+  color: var(--color-fg);
   font-family: Inter, system-ui, sans-serif;
   overflow: hidden;
 }

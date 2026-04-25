@@ -1,10 +1,9 @@
 // ---------------------------------------------------------------------------
-// SectionHeader — shared header used at the top of each vertical panel
-// section ("PROJECTION", "FORMATTING RULES", "TREE", "INSPECTOR").
+// SectionHeader — uppercase, semibold, muted label for vertical panel sections
+// ("PROJECTION", "FORMATTING RULES", "TREE", "INSPECTOR").
 //
-// Kept deliberately tiny so typography/spacing is identical everywhere. An
-// optional `trailing` slot carries the section's primary affordance (e.g. the
-// [+ Add…] control on the Formatting Rules header).
+// Kept tiny so typography/spacing is identical everywhere. An optional
+// `trailing` slot carries the section's primary affordance.
 // ---------------------------------------------------------------------------
 
 import type { ReactNode } from "react";
@@ -16,21 +15,10 @@ interface Props {
 
 export default function SectionHeader({ label, trailing }: Props) {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "14px 16px 10px",
-        fontSize: 11,
-        fontWeight: 700,
-        textTransform: "uppercase",
-        letterSpacing: "0.07em",
-        color: "#9ca3af",
-        borderTop: "1px solid #f3f4f6",
-      }}
-    >
-      <span>{label}</span>
+    <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2 border-t border-(--color-divider)">
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-(--color-fg-subtle)">
+        {label}
+      </span>
       {trailing}
     </div>
   );

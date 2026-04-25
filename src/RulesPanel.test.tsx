@@ -191,7 +191,11 @@ describe("RulesPanel", () => {
         onMoveRule={vi.fn()}
       />,
     );
+    // Assert the semantic "this row is selected" affordance — the row carries
+    // the accent left-border + tinted background classes — rather than the
+    // raw RGB value, which couples the test to the design token swatch.
     const row = screen.getByTestId("rule-row-r1");
-    expect(row.style.borderLeftColor).toBe("rgb(59, 130, 246)"); // #3b82f6
+    expect(row.className).toMatch(/border-l-\(--color-accent\)/);
+    expect(row.className).toMatch(/bg-\(--color-panel-active\)/);
   });
 });
