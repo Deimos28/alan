@@ -38,8 +38,20 @@ export const PALETTE_BY_HEX: Record<string, ColourToken> = Object.fromEntries(
   (Object.entries(PALETTE) as [ColourToken, string][]).map(([tok, hex]) => [hex, tok]),
 ) as Record<string, ColourToken>;
 
-/** Fallback node background used when no style rule or manual override applies. */
+/** Fallback node background used when no style rule or manual override applies.
+ *  Used by the side-panel tree swatch chip — needs to be visually distinct
+ *  against the panel background. The CANVAS uses DEFAULT_NODE_FILL instead so
+ *  un-ruled nodes read as neutral surfaces, not dark slate. */
 export const DEFAULT_NODE_COLOUR: string = PALETTE["slate"]; // #64748b
+
+/** Canvas default node fill — near-white. Used when no rule or override sets
+ *  a colour on the node. Mirrors --color-panel; a dedicated constant rather
+ *  than reusing --color-panel keeps node-fill semantics independent of the
+ *  side-panel chrome (we may want them to diverge later). */
+export const DEFAULT_NODE_FILL: string = "#fafafa";
+
+/** Canvas default node border — soft, mirrors --color-border. 1 px stroke. */
+export const DEFAULT_NODE_BORDER: string = "#e2e8f0";
 
 // ---------------------------------------------------------------------------
 // Discrete style token sets

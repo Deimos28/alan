@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import cytoscape from "cytoscape";
 import type { Core } from "cytoscape";
-import { renderGraph } from "./renderer";
+import { renderGraph, STYLESHEET } from "./renderer";
 import { addNode, addEdge, emptyGraph, defaultAppState } from "./graph";
 import type { Graph, AppState } from "./graph";
 
@@ -203,7 +203,7 @@ describe("renderGraph — collapse", () => {
 // Phase 3 — rule-based styling via runtimeRenderState
 // ---------------------------------------------------------------------------
 
-import { runtimeRenderState, PALETTE, SIZE_PX, DEFAULT_NODE_COLOUR } from "./styling";
+import { runtimeRenderState, PALETTE, SIZE_PX, DEFAULT_NODE_FILL } from "./styling";
 
 describe("renderGraph — rule-hidden nodes (ruleHiddenIds)", () => {
   let cy: Core;
@@ -261,10 +261,10 @@ describe("renderGraph — colour from runtimeRenderState", () => {
     expect(cy.getElementById(nodeId).data("color")).toBe(PALETTE["red"]);
   });
 
-  it("falls back to DEFAULT_NODE_COLOUR when runtimeRenderState has no entry", () => {
+  it("falls back to DEFAULT_NODE_FILL when runtimeRenderState has no entry", () => {
     const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
     renderGraph(cy, graph, defaultAppState());
-    expect(cy.getElementById(nodeId).data("color")).toBe(DEFAULT_NODE_COLOUR);
+    expect(cy.getElementById(nodeId).data("color")).toBe(DEFAULT_NODE_FILL);
   });
 });
 
@@ -595,5 +595,89 @@ describe("renderGraph — rule-hidden edges are culled before lifting", () => {
     renderGraph(cy, graph, appState, new Set(), new Set([edgeId]));
     const liftedId = `lifted:${edgeId}`;
     expect(cy.getElementById(liftedId).length).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Stage 1 — visual contracts: arrowheads, lifted-edge style, parent-label
+// placement, compound padding.
+//
+// These tests pin the stylesheet behaviour that the design pass added so a
+// future stylesheet edit can't quietly regress: directional arrows on edges,
+// dashed-and-no-arrow on lifted edges, parent labels anchored at top-left
+// inside the border, and compound padding sized for the relocated label.
+// ---------------------------------------------------------------------------
+
+describe("renderGraph — stage 1 visual contracts", () => {
+  let cy: Core;
+  // These contracts assert what the STYLESHEET declares, so we need an
+  // instance with the actual renderer stylesheet — not the bare `headless()`
+  // helper which uses an empty stylesheet.
+  beforeEach(() => {
+    cy = cytoscape({ headless: true, styleEnabled: true, elements: [], style: STYLESHEET });
+    runtimeRenderState.clear();
+  });
+
+  it("default edges have a triangle arrowhead at the target", () => {
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    const r2 = addNode(r1.graph,     { x: 100, y: 0 }, null, "B");
+    const r3 = addEdge(r2.graph, r1.nodeId, r2.nodeId);
+    renderGraph(cy, r3.graph, defaultAppState());
+    const edge = cy.getElementById(r3.graph.edges[0].id);
+    expect(edge.style("target-arrow-shape") as string).toBe("triangle");
+  });
+
+  it("lifted edges remain dashed AND carry no arrowhead", () => {
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
+    const r2 = addNode(r1.graph,     { x: 10, y: 10 }, r1.nodeId, "Child");
+    const r3 = addNode(r2.graph,     { x: 100, y: 0 }, null, "Other");
+    const { graph } = addEdge(r3.graph, r2.nodeId, r3.nodeId);
+    const appState: AppState = { ...defaultAppState(), collapsed: new Set([r1.nodeId]) };
+    renderGraph(cy, graph, appState);
+
+    const lifted = cy.getElementById(`lifted:${graph.edges[0].id}`);
+    expect(lifted.length).toBe(1);
+    expect(lifted.style("line-style") as string).toBe("dashed");
+    expect(lifted.style("target-arrow-shape") as string).toBe("none");
+  });
+
+  it("compound parent labels anchor at the top of the parent box", () => {
+    // text-valign:"top" + positive text-margin-y places the label inside the
+    // parent's border at the top — not floating below as before.
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
+    const r2 = addNode(r1.graph,     { x: 10, y: 10 }, r1.nodeId, "Child");
+    renderGraph(cy, r2.graph, defaultAppState());
+    const parent = cy.getElementById(r1.nodeId);
+    expect(parent.style("text-valign") as string).toBe("top");
+    expect(parent.style("text-halign") as string).toBe("left");
+    expect(parseFloat(parent.style("text-margin-y") as string)).toBeGreaterThan(0);
+  });
+
+  it("compound padding is large enough to clear an 11 px parent label", () => {
+    // Padding must exceed (text-margin-y + label height) so children render
+    // below the label band, not behind it. 11 px font ≈ 13 px line height.
+    const r1 = addNode(emptyGraph(), { x: 0, y: 0 }, null, "Parent");
+    const r2 = addNode(r1.graph,     { x: 10, y: 10 }, r1.nodeId, "Child");
+    renderGraph(cy, r2.graph, defaultAppState());
+    const parent = cy.getElementById(r1.nodeId);
+    const padding   = parseFloat(parent.style("padding")        as string);
+    const marginY   = parseFloat(parent.style("text-margin-y")  as string);
+    const fontSize  = parseFloat(parent.style("font-size")      as string);
+    const labelBand = marginY + fontSize * 1.2; // line-height factor
+    expect(padding).toBeGreaterThanOrEqual(labelBand);
+  });
+
+  it("leaf node labels are centred inside the rectangle", () => {
+    const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    renderGraph(cy, graph, defaultAppState());
+    const leaf = cy.getElementById(nodeId);
+    expect(leaf.style("text-valign") as string).toBe("center");
+    expect(leaf.style("text-halign") as string).toBe("center");
+  });
+
+  it("leaf nodes render with a 1 px border (no heavy 2 px frame)", () => {
+    const { graph, nodeId } = addNode(emptyGraph(), { x: 0, y: 0 }, null, "A");
+    renderGraph(cy, graph, defaultAppState());
+    expect(parseFloat(cy.getElementById(nodeId).style("border-width") as string)).toBe(1);
   });
 });

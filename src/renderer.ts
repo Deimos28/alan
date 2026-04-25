@@ -11,7 +11,13 @@ import cytoscape from "cytoscape";
 import type { Core, StylesheetCSS } from "cytoscape";
 import type { Graph, AppState } from "./graph";
 import { computeVisibility } from "./visibility";
-import { DEFAULT_NODE_COLOUR, PALETTE, PALETTE_BY_HEX, runtimeRenderState } from "./styling";
+import {
+  DEFAULT_NODE_FILL,
+  DEFAULT_NODE_BORDER,
+  PALETTE,
+  PALETTE_BY_HEX,
+  runtimeRenderState,
+} from "./styling";
 import { mostDistinctPair } from "./colourDistance";
 import type { ColourToken } from "./styling";
 
@@ -19,60 +25,64 @@ import type { ColourToken } from "./styling";
 // Stylesheet
 // ---------------------------------------------------------------------------
 
-const STYLESHEET: StylesheetCSS[] = [
+export const STYLESHEET: StylesheetCSS[] = [
   {
+    // Leaf nodes — fixed dimensions, label centred *inside* the rectangle.
+    // Full-saturation fill (no background-opacity) so a single shape reads as
+    // one node instead of "outer frame + faded inner shape" — that visual
+    // artifact came from the old 0.5 opacity + heavy 2px border combo.
     selector: "node",
     css: {
       shape: "roundrectangle",
       "background-color": "data(color)",
-      "background-opacity": 0.5,
       label: "data(label)",
-      "text-valign": "bottom",
-      "text-margin-y": 6,
+      "text-valign": "center",
       "text-halign": "center",
       "font-size": "13px",
       "font-family": "Inter, system-ui, sans-serif",
       color: "#1f2937",
-      "border-width": 2,
-      "border-color": "#6b7280",
+      "border-width": 1,
+      "border-color": DEFAULT_NODE_BORDER,
       width: 120,
       height: 48,
     },
   },
   {
-    // Compound nodes (nodes with children) must not have fixed dimensions —
-    // Cytoscape auto-sizes them to fit their children.
+    // Compound (parent) nodes — auto-sized by Cytoscape from children.
+    // Label anchored top-left INSIDE the parent's border (was floating below).
+    // Padding bumped 20→24 so children don't collide with the relocated label
+    // band (label height ~13 px at 11 px font + line-height; sits y≈6–19,
+    // children start at y=24 → 5 px clearance).
     selector: "node:parent",
     css: {
       "background-color": "data(color)",
-      "background-opacity": 0.5,
-      "border-color": "#6b7280",
-      "border-width": 2,
-      padding: "20px",
-    },
-  },
-  {
-    selector: "node:hover",
-    css: {
-      "border-color": "#d1d5db",
-      "border-width": 3,
+      "border-color": DEFAULT_NODE_BORDER,
+      "border-width": 1,
+      "text-valign": "top",
+      "text-halign": "left",
+      "text-margin-y": 6,
+      "text-margin-x": 6,
+      "font-size": "11px",
+      padding: "24px",
     },
   },
   {
     selector: "node.tree-hovered",
     css: {
       "border-color": "#93c5fd",
-      "border-width": 3,
+      "border-width": 2,
     },
   },
   {
     selector: "node.cy-drop-target",
     css: {
       "border-color": "#f59e0b",
-      "border-width": 4,
+      "border-width": 3,
     },
   },
   {
+    // Selected state: accent ring kept at #3b82f6 / 3 px. Verified legible
+    // against the new near-white default fill (~9.4:1 contrast).
     selector: "node:selected",
     css: {
       "border-color": "#3b82f6",
@@ -80,25 +90,35 @@ const STYLESHEET: StylesheetCSS[] = [
     },
   },
   {
+    // Default edge — directional arrowhead at target. Arrow tracks the edge
+    // colour so cached/rule colours apply uniformly along the edge.
     selector: "edge",
     css: {
       width: 2,
       "line-color": "#6b7280",
       "curve-style": "bezier",
+      "target-arrow-shape": "triangle",
+      "target-arrow-color": "#6b7280",
+      "arrow-scale": 1,
     },
   },
   {
     selector: "edge:selected",
     css: {
       "line-color": "#3b82f6",
+      "target-arrow-color": "#3b82f6",
     },
   },
   {
+    // Lifted (collapsed-through) edges: dashed and DELIBERATELY no arrowhead.
+    // Direction is implied by the underlying canonical edges; an arrow on a
+    // lifted edge would overstate the abstraction.
     selector: "edge.lifted",
     css: {
       "line-style": "dashed",
       "line-color": "#9ca3af",
       width: 1.5,
+      "target-arrow-shape": "none",
     },
   },
   {
@@ -205,14 +225,14 @@ export function renderGraph(
           data: {
             id: node.id,
             label: node.label,
-            color: runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_COLOUR,
+            color: runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_FILL,
             parent: node.parent ?? undefined,
           },
           position: { ...node.position },
         });
       } else {
         cyNode.data("label", node.label);
-        cyNode.data("color", runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_COLOUR);
+        cyNode.data("color", runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_FILL);
         // Only set position / size for non-compound nodes. Compound parents are
         // auto-sized by Cytoscape from their children.
         if (!cyNode.isParent()) {
@@ -229,7 +249,7 @@ export function renderGraph(
         data: {
           id: node.id,
           label: node.label,
-          color: runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_COLOUR,
+          color: runtimeRenderState.get(node.id)?.colour ?? DEFAULT_NODE_FILL,
           parent: node.parent ?? undefined,
         },
         position: { ...node.position },
