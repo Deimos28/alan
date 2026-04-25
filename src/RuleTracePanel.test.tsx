@@ -160,6 +160,55 @@ describe("RuleTracePanel", () => {
     expect(screen.getByText(/\(default\)/)).toBeTruthy();
   });
 
+  it("truncates a long predicate to a head…tail snippet", () => {
+    // 40 chars — well over the 28-char threshold in truncatePredicate.
+    const longPred = "owner = 'platform' AND calls > 1000";
+    const rules: StyleRule[] = [
+      { id: "r1", predicate: longPred, property: "nodeColour", value: "red" },
+    ];
+    const trace: RuleEvalResult = {
+      value: "red",
+      overrideApplied: false,
+      warnings: [],
+      trace: [{ ruleId: "r1", predicateResult: true, fired: true, value: "red" }],
+    };
+    render(
+      <RuleTracePanel
+        traceByProperty={{ nodeColour: trace }}
+        ruleSets={ruleSetsWith(rules)}
+        propertyOrder={["nodeColour", "nodeSize", "nodeVisibility"]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Toggle rule trace" }));
+    // The rendered text contains an ellipsis and never the full predicate.
+    expect(screen.queryByText(longPred)).toBeNull();
+    expect(screen.getByText(/…/)).toBeTruthy();
+  });
+
+  it("ValueChip renders the token text for a non-colour property", () => {
+    // nodeSize → ValueChip falls into the text branch (italics, grey).
+    const rules: StyleRule[] = [
+      { id: "r1", predicate: "TRUE", property: "nodeSize", value: "l" },
+    ];
+    const trace: RuleEvalResult = {
+      value: "l",
+      overrideApplied: false,
+      warnings: [],
+      trace: [{ ruleId: "r1", predicateResult: true, fired: true, value: "l" }],
+    };
+    render(
+      <RuleTracePanel
+        traceByProperty={{ nodeSize: trace }}
+        ruleSets={{ ...emptyViewRuleSets(), nodeSize: rules }}
+        propertyOrder={["nodeColour", "nodeSize", "nodeVisibility"]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Toggle rule trace" }));
+    // The size token "l" appears in the row AND in the summary line.
+    const matches = screen.getAllByText("l");
+    expect(matches.length).toBeGreaterThanOrEqual(1);
+  });
+
   it("only renders properties that have rules (others omitted)", () => {
     const rules: StyleRule[] = [
       { id: "r1", predicate: "TRUE", property: "nodeColour", value: "red" },
