@@ -168,6 +168,11 @@ interface Props {
   hasAnyOverride: boolean;
   /** Ancestor labels root → immediate parent. Empty when the node is a root. */
   parentPath?: string[];
+  /** Active projection columns root → leaf. Lets the Data tab populate
+   *  hierarchy values for intermediate (parent) nodes, which don't have
+   *  rows in augRows: a parent at depth d "owns" the first d projection
+   *  columns and inherits their values from its full path. */
+  projection?: readonly string[];
   onSetOverride: (property: TargetProperty, value: StyleToken) => void;
   onClearOverride: (property: TargetProperty) => void;
   onClearAllOverrides: () => void;
@@ -187,7 +192,7 @@ const NODE_TRACE_PROPS: TargetProperty[] = ["nodeColour", "nodeSize", "nodeVisib
 
 export default function NodeInspector({
   node, augRows, nodeAggs, sysVars, schema,
-  overrides, hasAnyOverride, parentPath = [],
+  overrides, hasAnyOverride, parentPath = [], projection = [],
   onSetOverride, onClearOverride, onClearAllOverrides,
   trace, ruleSets,
 }: Props) {
@@ -197,6 +202,22 @@ export default function NodeInspector({
   // tab shows the real row values.
   const rowId = node.sourceRowId ?? node.id;
   const row = augRows.find(r => r[RAW_ROW_ID_COL] === rowId);
+
+  // For intermediate (parent) nodes there is no row in augRows — graphToRawData
+  // emits one row per leaf only. The Data tab still has *some* sensible values
+  // to show: the hierarchy levels the parent occupies. A parent at depth d
+  // owns projection[0..d-1] (its full path root → self); deeper projection
+  // columns plus any non-hierarchy columns (CSV data, derived) genuinely have
+  // no value at the parent level and stay "—".
+  const fullPath = [...parentPath, node.label];
+  function dataValue(col: string): string {
+    if (row) return String(row[col] ?? "—");
+    const idx = projection.indexOf(col);
+    if (idx >= 0 && idx < fullPath.length) {
+      return fullPath[idx];
+    }
+    return "—";
+  }
 
   const numericCols = Object.entries(schema)
     .filter(([, t]) => t === "number")
@@ -235,7 +256,7 @@ export default function NodeInspector({
             <span className="text-[11px] text-(--color-fg-subtle)">No columns.</span>
           )}
           {allCols.map(col => (
-            <InspectorRow key={col} label={col} value={row ? String(row[col] ?? "—") : "—"} />
+            <InspectorRow key={col} label={col} value={dataValue(col)} />
           ))}
         </TabPanel>
       )}

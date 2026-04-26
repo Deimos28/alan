@@ -1236,6 +1236,7 @@ export default function App() {
                   overrides={activeView.manualOverrides[selectedNode.id] ?? {}}
                   hasAnyOverride={overriddenIds.has(selectedNode.id)}
                   parentPath={selectedNodeParentPath}
+                  projection={effectiveProjection}
                   onSetOverride={(property, value) => handleSetOverride(selectedNode.id, property, value)}
                   onClearOverride={(property) => handleClearOverride(selectedNode.id, property)}
                   onClearAllOverrides={() => handleClearAllOverrides(selectedNode.id)}

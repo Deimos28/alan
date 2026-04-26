@@ -92,6 +92,39 @@ describe("NodeInspector — header + Data tab (default)", () => {
     expect(emdashes.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("intermediate (parent) node populates its hierarchy levels from the path; deeper levels and non-projection columns stay '—'", () => {
+    // A depth-1 parent has no row in augRows but still owns level_1 in
+    // the projection — the inspector should render it from the path
+    // rather than dashing the whole Data tab. Deeper levels and
+    // non-hierarchy columns remain "—" because the parent represents
+    // an aggregate of many rows that disagree on those values.
+    const parent: BudaNode = {
+      id: "p1",
+      label: "Eng",
+      parent: null,
+      sourceRowId: null,
+      position: { x: 0, y: 0 },
+      annotation: false,
+    };
+    const schema: Schema = { dept: "string", name: "string", calls: "number" };
+    render(
+      <NodeInspector
+        {...baseProps}
+        node={parent}
+        augRows={[]}
+        schema={schema}
+        parentPath={[]}
+        projection={["dept", "name"]}
+      />,
+    );
+    // "Eng" appears twice — once in the InspectorHeader title and once
+    // in the Data tab's dept row (the new path-derived value).
+    expect(screen.getAllByText("Eng").length).toBe(2);
+    // The other hierarchy column + the non-hierarchy "calls" column
+    // both render "—" because the parent doesn't own them.
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+  });
+
   it("DATA values come from the node.id-keyed row for annotation nodes (no sourceRowId)", () => {
     // graphToRawData emits leaf rows keyed by sourceRowId ?? node.id, so a
     // manually-created node ("n1") has its row under __rowId === "n1".
