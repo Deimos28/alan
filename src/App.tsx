@@ -986,48 +986,35 @@ export default function App() {
   return (
     <>
     <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
-      {/* Header — product wordmark, inline subtitle, active-projection
-          context. Single-row at h-14 (56 px) so the chrome stays compact
-          and the canvas keeps the visual real estate. The previous
-          treatment was a single text-sm "ALAN" with a tooltip-only
-          subtitle — read as a form label, not a product. The wordmark is
-          now text-lg / font-bold against a fg-muted small-caps subtitle,
-          which is the standard sidekick weight elsewhere in the app
-          (SectionHeader in ITS bold variant, SubsectionHeader for
-          uppercase muted). The active projection name on the right gives
-          one-glance "where am I" context without competing with the
-          wordmark; it stays last so the wordmark anchors the eye. */}
-      <div className="h-12 shrink-0 border-b border-(--color-divider) bg-white flex items-center px-6 gap-3 min-w-0">
-        <span className="text-lg font-bold text-(--color-fg-strong) tracking-tight leading-none shrink-0">
-          ALAN
-        </span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-(--color-fg-muted) leading-none shrink-0">
-          Layered Architecture Navigator
-        </span>
-        <span aria-hidden="true" className="text-(--color-fg-faint) shrink-0 leading-none">·</span>
-        <span
-          aria-label="Active projection"
-          className="text-xs text-(--color-fg-muted) leading-none overflow-hidden text-ellipsis whitespace-nowrap min-w-0"
-        >
-          {activeView.name}
-        </span>
+      {/* Header — centered product identity ONLY. The active projection
+          name moved out: it lives next to the projection picker in the
+          left panel, where the user can act on it. The header is now a
+          pure wordmark surface; centering anchors the app identity in
+          the middle of the page rather than letting it compete with
+          left-side controls (none here today, but a banner-row alert
+          may appear) or right-side metadata.
+
+          Stacked layout (wordmark above subtitle) feels more like a
+          logo than a label: text-sm bold "ALAN" + text-[9px] uppercase
+          muted "Layered Architecture Navigator", leading-none + gap-0.5
+          so two lines fit comfortably inside h-12 (48 px) without
+          adding header height. */}
+      <div className="h-12 shrink-0 border-b border-(--color-divider) bg-white flex items-center justify-center px-6">
+        <div className="flex flex-col items-center leading-none gap-0.5">
+          <span className="text-sm font-bold text-(--color-fg-strong) tracking-tight">
+            ALAN
+          </span>
+          <span className="text-[9px] font-semibold uppercase tracking-wider text-(--color-fg-muted)">
+            Layered Architecture Navigator
+          </span>
+        </div>
       </div>
       {loadError !== null && (
         <div
           role="alert"
-          style={{
-            flexShrink: 0,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "8px 12px",
-            borderBottom: "1px solid #fee2e2",
-            background: "#fef2f2",
-            color: "#991b1b",
-            fontSize: 12,
-          }}
+          className="shrink-0 flex items-center gap-2 px-3 py-2 text-xs border-b border-(--color-danger-border) bg-(--color-danger-soft) text-(--color-danger-text)"
         >
-          <div style={{ flex: 1 }}>{loadError}</div>
+          <div className="flex-1">{loadError}</div>
           <Button
             variant="danger"
             size="sm"
@@ -1170,11 +1157,11 @@ export default function App() {
           onMouseDown={handleResizeStart}
           style={{
             width: 5, flexShrink: 0, cursor: "col-resize", zIndex: 10,
-            background: isResizing ? "#3b82f6" : "#e5e7eb",
+            background: isResizing ? "var(--color-resize)" : "var(--color-divider)",
             transition: isResizing ? "none" : "background 0.15s",
           }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#3b82f6"; }}
-          onMouseLeave={e => { if (!isResizing) (e.currentTarget as HTMLElement).style.background = "#e5e7eb"; }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "var(--color-resize)"; }}
+          onMouseLeave={e => { if (!isResizing) (e.currentTarget as HTMLElement).style.background = "var(--color-divider)"; }}
         />
 
         {/* Middle panel — tree + inspector.
@@ -1231,15 +1218,23 @@ export default function App() {
             />
           </div>
 
-          {/* Inspector — appears below tree only when a single element is
-              selected. Rule editing lives in the left panel's master-detail flow.
-              max-h-1/2 caps the inspector at half the panel; its own
-              custom-scrollbar makes overflow obvious instead of silently
-              clipped. shrink-0 prevents it from squeezing the tree to zero. */}
-          {selectedNode !== null && (
-            <>
-              <div className="h-px bg-(--color-divider) shrink-0" />
-              <div className="shrink-0 max-h-1/2 overflow-y-auto custom-scrollbar border-t border-(--color-divider)">
+          {/* Inspector shell — shared fixed-height container for both
+              NodeInspector and EdgeInspector. Mounting only one of them
+              at a time inside a SAME-height shell means switching
+              between a node and an edge selection no longer reflows the
+              tree above. Previously the inspector used max-h-1/2 +
+              its content's natural height, so a sparse EdgeInspector
+              and a rich NodeInspector produced different visible heights
+              and the tree jumped to fill the slack.
+
+              Now the shell is exactly h-1/2 of the middle panel
+              whenever a single element is selected; content scrolls
+              inside via the existing custom-scrollbar. The shell is
+              omitted when nothing is selected so the tree gets the
+              full column height. */}
+          {(selectedNode !== null || selectedEdge !== null) && (
+            <div className="shrink-0 h-1/2 overflow-y-auto custom-scrollbar border-t border-(--color-divider)">
+              {selectedNode !== null && (
                 <NodeInspector
                   node={selectedNode}
                   augRows={augmentedData.rows}
@@ -1255,13 +1250,8 @@ export default function App() {
                   trace={nodeTrace}
                   ruleSets={activeView.ruleSets}
                 />
-              </div>
-            </>
-          )}
-          {selectedEdge !== null && (
-            <>
-              <div className="h-px bg-(--color-divider) shrink-0" />
-              <div className="shrink-0 max-h-1/2 overflow-y-auto custom-scrollbar border-t border-(--color-divider)">
+              )}
+              {selectedEdge !== null && (
                 <EdgeInspector
                   edge={selectedEdge}
                   aNode={graph.nodes.find(n => n.id === selectedEdge.a)}
@@ -1274,8 +1264,8 @@ export default function App() {
                   trace={edgeTrace}
                   ruleSets={activeView.ruleSets}
                 />
-              </div>
-            </>
+              )}
+            </div>
           )}
         </div>
 
@@ -1284,11 +1274,11 @@ export default function App() {
           onMouseDown={handleMiddleResizeStart}
           style={{
             width: 5, flexShrink: 0, cursor: "col-resize", zIndex: 10,
-            background: isMiddleResizing ? "#3b82f6" : "#e5e7eb",
+            background: isMiddleResizing ? "var(--color-resize)" : "var(--color-divider)",
             transition: isMiddleResizing ? "none" : "background 0.15s",
           }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#3b82f6"; }}
-          onMouseLeave={e => { if (!isMiddleResizing) (e.currentTarget as HTMLElement).style.background = "#e5e7eb"; }}
+          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "var(--color-resize)"; }}
+          onMouseLeave={e => { if (!isMiddleResizing) (e.currentTarget as HTMLElement).style.background = "var(--color-divider)"; }}
         />
 
         {/* Canvas area */}
@@ -1306,23 +1296,31 @@ export default function App() {
             }}
           />
           <div ref={containerRef} data-testid="graph-canvas" style={{ flex: 1 }} onContextMenu={handleContextMenu} onDragOver={(e) => e.preventDefault()} onDrop={handleCanvasDrop} />
-          <div style={{
-            position: "absolute", bottom: 16, left: "50%", transform: "translateX(-50%)",
-            background: "rgba(255,255,255,0.85)", backdropFilter: "blur(4px)",
-            padding: "6px 14px", borderRadius: 8, fontSize: 12, color: "#6b7280",
-            pointerEvents: "none", userSelect: "none",
-          }}>
-            {isDragging
-              ? "Drop onto another node to reparent it"
-              : appState.selected.size === 0
-              ? "⌘/Ctrl+click to add a node · Shift+drag to box-select"
-              : appState.selected.size === 1
-              ? "Click on node in list to rename · ⌘/Ctrl+click to add a child · Delete to remove"
-              : appState.selected.size === 2
-              ? "Click “Connect nodes” to link them"
-              : "⌘C copy · ⌘X cut · Delete to remove"}
-          </div>
         </div>
+      </div>
+
+      {/* Status bar — global, app-wide, fixed at the bottom. Replaces a
+          floating frosted-glass tip box that used to live inside the
+          canvas at bottom: 16px and could obscure low-zoom graph
+          content. Now it's a thin h-7 bar (28 px) on its own row, so
+          the canvas reclaims the centre and the tip never overlaps a
+          node. Subtle: --color-panel background, --color-fg-muted
+          text, single divider line above. Matches the chrome surface
+          system in DESIGN.md §2 — no new colour token needed. */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="h-7 shrink-0 border-t border-(--color-divider) bg-(--color-panel) flex items-center px-4 text-[11px] text-(--color-fg-muted) leading-none select-none"
+      >
+        {isDragging
+          ? "Drop onto another node to reparent it"
+          : appState.selected.size === 0
+          ? "⌘/Ctrl+click to add a node · Shift+drag to box-select"
+          : appState.selected.size === 1
+          ? "Click on node in list to rename · ⌘/Ctrl+click to add a child · Delete to remove"
+          : appState.selected.size === 2
+          ? "Click “Connect nodes” to link them"
+          : "⌘C copy · ⌘X cut · Delete to remove"}
       </div>
 
       {appState.selected.size === 2 && (() => {

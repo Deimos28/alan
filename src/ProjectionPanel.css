@@ -62,13 +62,18 @@
 }
 
 .projection-panel__item {
+  /* Row is transparent at rest — it inherits --color-panel from the
+     embedded surface, and a same-colour fill on top of itself was
+     contributing to the panel's grey-soup look. The dashed-blue drop
+     target border still flips the border colour, and hover paints
+     --color-panel-hover; that's enough state without a third tint. */
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 5px 8px;
   border-radius: 5px;
   border: 1px solid transparent;
-  background: var(--color-panel);
+  background: transparent;
   cursor: grab;
   user-select: none;
   font-size: 13px;
@@ -108,13 +113,12 @@
 }
 
 .projection-panel__preview {
-  /* Density (Pass 5): 4 / 24 / 12 with 6 / 8 padding (was 8 / 32 / 24
-     with 10 / 12). The preview is auxiliary info — it shouldn't claim a
-     full breadth of the embedded section. */
+  /* No background — the "Preview: …" prefix word + a top divider line
+     are enough hierarchy. A filled chip here was the third grey fill
+     in the section (panel, hover-row, preview-chip), one too many. */
   margin: 4px 24px 12px;
-  padding: 6px 8px;
-  background: var(--color-panel-hover);
-  border-radius: 5px;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--color-divider);
   font-size: 11px;
   color: var(--color-fg);
   word-break: break-all;

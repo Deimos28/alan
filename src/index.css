@@ -38,7 +38,11 @@
   --color-accent:        #2563eb;   /* primary button / focus ring */
   --color-accent-hover:  #1d4ed8;
   --color-accent-soft:   #eff6ff;   /* tinted hover background */
+  --color-resize:        #3b82f6;   /* resize-handle hover/active fill */
   --color-danger:        #ef4444;
+  --color-danger-soft:   #fef2f2;   /* danger-banner background */
+  --color-danger-border: #fee2e2;   /* danger-banner divider */
+  --color-danger-text:   #991b1b;   /* danger-banner foreground */
   --color-warning:       #f59e0b;
   --color-success:       #10b981;
   --color-override:      #7c3aed;   /* manual override marker */

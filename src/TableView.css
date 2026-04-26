@@ -1,11 +1,12 @@
 .table-view {
-  /* Density (Pass 5): 12 px wrapper padding (was 24 px). The table is
-     embedded inside the Data section of the pipeline panel — it doesn't
-     need the additional generous frame around it. */
+  /* The wrapper inherits the left-panel background (--color-panel) from
+     its parent — re-painting it here would just create a same-color
+     fill on top of itself, contributing to the "grey soup" the chrome
+     was accumulating. Padding stays so the table card has breathing
+     room from the section edges. */
   flex: 1;
   overflow: auto;
   padding: 12px;
-  background: var(--color-panel);
 }
 
 .table-view--empty {
@@ -29,7 +30,10 @@
 
 .table-view__table th {
   /* Density (Pass 5): 6 / 10 padding (was 10 / 14). Header rows are
-     metadata, not content — they should read tight. */
+     metadata, not content — they read tight against the table-card
+     fill. Background is inherited from the table card (white); the
+     uppercase + muted treatment is enough hierarchy on its own without
+     a third grey fill in the panel. */
   text-align: left;
   padding: 6px 10px;
   font-size: 10px;
@@ -37,7 +41,6 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-fg-muted);
-  background: var(--color-panel-hover);
   border-bottom: 1px solid var(--color-divider);
 }
 
@@ -46,7 +49,7 @@
      this height because most are short identifiers. */
   padding: 5px 10px;
   color: var(--color-fg);
-  border-bottom: 1px solid var(--color-panel-hover);
+  border-bottom: 1px solid var(--color-divider);
 }
 
 .table-view__table tbody tr:last-child td {
@@ -54,7 +57,7 @@
 }
 
 .table-view__table tbody tr:hover td {
-  background: var(--color-panel);
+  background: var(--color-panel-hover);
 }
 
 .table-view__cell--empty {
