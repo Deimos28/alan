@@ -826,6 +826,43 @@ export default function App() {
     return graph.edges.find(e => e.id === id) ?? null;
   }, [appState.selected, graph.edges, selectedNode]);
 
+  // Row ids backing the current node selection. A node corresponds to an
+  // equivalence class of rows — for a leaf that's a single row, for a
+  // parent it's every leaf row in the subtree. Edges are intentionally
+  // skipped: edges aren't rows. Wired to TableView so the Data tab
+  // highlights "this is what's selected on the canvas" without the user
+  // having to scan the table by eye.
+  const selectedRowIds = useMemo((): Set<string> => {
+    if (appState.selected.size === 0) return new Set();
+    const childrenByParent = new Map<string, string[]>();
+    for (const n of graph.nodes) {
+      if (n.parent !== null) {
+        const arr = childrenByParent.get(n.parent) ?? [];
+        arr.push(n.id);
+        childrenByParent.set(n.parent, arr);
+      }
+    }
+    const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+    const out = new Set<string>();
+    const visit = (id: string) => {
+      const node = nodeById.get(id);
+      if (!node) return;
+      const children = childrenByParent.get(id);
+      if (!children || children.length === 0) {
+        // Leaf — emit the row id graphToRawData uses (sourceRowId for
+        // CSV-backed leaves, node.id fallback for annotation leaves).
+        out.add(node.sourceRowId ?? node.id);
+      } else {
+        for (const child of children) visit(child);
+      }
+    };
+    for (const id of appState.selected) {
+      // Only walk node selections; edge ids resolve to undefined nodes.
+      if (nodeById.has(id)) visit(id);
+    }
+    return out;
+  }, [appState.selected, graph.nodes]);
+
   // Rule trace for the selected element (spec §5.8). Computed on demand
   // rather than persisted by the pipeline — trace is O(rules) per property
   // and the pipeline already walks rules per element, but reusing the work
@@ -1063,6 +1100,7 @@ export default function App() {
               graph={graph}
               rawData={augmentedData}
               readOnlyColumns={derivedColumnNames}
+              highlightedRowIds={selectedRowIds}
               onEditCell={handleEditCell}
               onAddRow={handleAddRow}
               onDeleteRow={handleDeleteRow}

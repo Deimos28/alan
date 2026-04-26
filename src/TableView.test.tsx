@@ -33,6 +33,48 @@ describe("TableView — raw table display", () => {
   });
 });
 
+describe("TableView — selection highlight", () => {
+  it("rows in highlightedRowIds get the selection class + aria-selected", () => {
+    const data = makeRawData();
+    const targetId = data.rows[0].__rowId;
+    render(
+      <TableView
+        graph={emptyGraph()}
+        rawData={data}
+        highlightedRowIds={new Set([targetId])}
+      />,
+    );
+    const row = screen.getByTestId(`row-${targetId}`);
+    expect(row.className).toMatch(/table-view__row--selected/);
+    expect(row.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("rows NOT in highlightedRowIds do not carry the selection class or aria-selected", () => {
+    const data = makeRawData();
+    const targetId = data.rows[0].__rowId;
+    const otherId  = data.rows[1].__rowId;
+    render(
+      <TableView
+        graph={emptyGraph()}
+        rawData={data}
+        highlightedRowIds={new Set([targetId])}
+      />,
+    );
+    const otherRow = screen.getByTestId(`row-${otherId}`);
+    expect(otherRow.className).not.toMatch(/table-view__row--selected/);
+    expect(otherRow.getAttribute("aria-selected")).toBeNull();
+  });
+
+  it("renders all rows un-highlighted when highlightedRowIds is omitted", () => {
+    const data = makeRawData();
+    render(<TableView graph={emptyGraph()} rawData={data} />);
+    for (const r of data.rows) {
+      const row = screen.getByTestId(`row-${r.__rowId}`);
+      expect(row.className).not.toMatch(/table-view__row--selected/);
+    }
+  });
+});
+
 describe("TableView — inline editing", () => {
   it("clicking a cell opens an input pre-filled with the cell value", () => {
     render(<TableView graph={emptyGraph()} rawData={makeRawData()} onEditCell={vi.fn()} />);

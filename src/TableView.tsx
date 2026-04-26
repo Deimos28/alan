@@ -23,6 +23,13 @@ interface Props {
   onDeleteColumn?: (name: string) => void;
   /** Columns that cannot be edited (e.g. computed derived columns). */
   readOnlyColumns?: Set<string>;
+  /** Row ids backing the current canvas/tree node selection. Renders
+   *  matching rows with the same accent left bar + tinted background as
+   *  selected tree rows / rule rows so "this is what's selected" reads
+   *  consistently across surfaces. Computed by the caller via the
+   *  selection → leaf-rows mapping (a parent maps to every leaf row in
+   *  its subtree). */
+  highlightedRowIds?: Set<string>;
 }
 
 function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
@@ -39,9 +46,9 @@ function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
   return cache;
 }
 
-export default function TableView({ graph, rawData, onEditCell, onAddRow, onDeleteRow, onAddColumn, onRenameColumn, onDeleteColumn, readOnlyColumns }: Props) {
+export default function TableView({ graph, rawData, onEditCell, onAddRow, onDeleteRow, onAddColumn, onRenameColumn, onDeleteColumn, readOnlyColumns, highlightedRowIds }: Props) {
   // Prefer raw CSV rows when available — they show the original data directly.
-  if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} onAddRow={onAddRow} onDeleteRow={onDeleteRow} onAddColumn={onAddColumn} onRenameColumn={onRenameColumn} onDeleteColumn={onDeleteColumn} readOnlyColumns={readOnlyColumns} />;
+  if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} onAddRow={onAddRow} onDeleteRow={onDeleteRow} onAddColumn={onAddColumn} onRenameColumn={onRenameColumn} onDeleteColumn={onDeleteColumn} readOnlyColumns={readOnlyColumns} highlightedRowIds={highlightedRowIds} />;
   return <DerivedTable graph={graph} />;
 }
 
@@ -58,6 +65,7 @@ function RawTable({
   onRenameColumn,
   onDeleteColumn,
   readOnlyColumns,
+  highlightedRowIds,
 }: {
   rawData: InMemoryDataSource;
   onEditCell?: (rowId: string, col: string, value: string) => void;
@@ -67,6 +75,7 @@ function RawTable({
   onRenameColumn?: (oldName: string, newName: string) => void;
   onDeleteColumn?: (name: string) => void;
   readOnlyColumns?: Set<string>;
+  highlightedRowIds?: Set<string>;
 }) {
   // Omit empty connectedCol (e.g. when user chose "None" during CSV import)
   const cols = rawData.connectedCol
@@ -167,8 +176,18 @@ function RawTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.__rowId} className="group">
+          {rows.map((row) => {
+            const isHighlighted = highlightedRowIds?.has(row.__rowId) ?? false;
+            return (
+            <tr
+              key={row.__rowId}
+              data-testid={`row-${row.__rowId}`}
+              className={[
+                "group",
+                isHighlighted ? "table-view__row--selected" : "",
+              ].filter(Boolean).join(" ")}
+              aria-selected={isHighlighted || undefined}
+            >
               {onDeleteRow && (
                 <td className="table-view__col--action">
                   <button
@@ -218,7 +237,8 @@ function RawTable({
                 );
               })}
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
       {onAddRow && (

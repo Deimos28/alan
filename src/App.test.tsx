@@ -209,6 +209,56 @@ describe("App — root node UI", () => {
 
 });
 
+describe("App — selection ↔ table highlight wiring", () => {
+  it("selecting a leaf node highlights its backing row in the Data tab", async () => {
+    render(<App />);
+    // Add a top-level node so a row exists in the derived raw data.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+
+    // Select that node via the canvas mock.
+    const { views, activeViewId } = useBudaStore.getState();
+    const view = views.find(v => v.id === activeViewId)!;
+    const nodeId = view.graph.nodes[0].id;
+    await act(async () => { mockCy.trigger("tap", nodeTap(nodeId)); });
+
+    // graphToRawData keys annotation rows under node.id, so the row's
+    // __rowId === nodeId. The row is the one tagged with the selected
+    // class + aria-selected.
+    const row = screen.getByTestId(`row-${nodeId}`);
+    expect(row.className).toMatch(/table-view__row--selected/);
+    expect(row.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("selecting a parent node highlights every leaf row in its subtree", async () => {
+    render(<App />);
+    // Build: parent (n1) → child (n2). Parent selection should
+    // highlight n2's row, since parents have no row of their own and
+    // map to the equivalence class of leaf rows underneath them.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+    const { views: v1, activeViewId: a1 } = useBudaStore.getState();
+    const parentId = v1.find(v => v.id === a1)!.graph.nodes[0].id;
+
+    // Ctrl-tap on the parent adds a child of that node (useSelection.ts).
+    await act(async () => {
+      mockCy.trigger("tap", nodeTap(parentId, { ctrlKey: true }));
+    });
+    const { views: v2, activeViewId: a2 } = useBudaStore.getState();
+    const view = v2.find(v => v.id === a2)!;
+    const childId = view.graph.nodes.find(n => n.parent === parentId)!.id;
+
+    // Now select the parent (plain tap).
+    await act(async () => { mockCy.trigger("tap", nodeTap(parentId)); });
+
+    // The leaf row (child) should be highlighted; the parent has no row.
+    const childRow = screen.getByTestId(`row-${childId}`);
+    expect(childRow.className).toMatch(/table-view__row--selected/);
+  });
+});
+
 describe("App — unified pipeline panel", () => {
   it("renders the three pipeline sections (Data → Projection → Formatting Rules) in one scroll", () => {
     render(<App />);

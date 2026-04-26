@@ -144,6 +144,28 @@ The same one-way contract holds for the rule-hover highlight (see §6 ▸
 "Hover highlighting"): React owns `hoveredRuleId`; renderer paints. No
 Cytoscape listener writes back.
 
+### Selection echo in the data table
+
+`TableView` accepts a `highlightedRowIds: Set<string>` prop and adds the
+selected-row treatment (accent left bar + `--color-panel-active` bg) to
+matching `<tr>` elements. The set is computed in `App.tsx` from
+`appState.selected`:
+
+- A leaf node maps to its own row id (`sourceRowId ?? node.id` —
+  matches the key `graphToRawData` uses).
+- A parent node maps to every leaf row in its subtree (DFS over
+  `childrenByParent`). A parent represents an equivalence class of
+  rows; the table shows the whole class.
+- Edge selections contribute nothing — edges aren't rows.
+
+Computation is `O(nodes)` for the children index plus `O(subtree)` per
+selected node. Re-runs only when selection or graph changes.
+
+This is a pure render-side echo: the table never writes to selection.
+The same node-vs-row mapping is also what the
+[load/save format](#12-save--load-format) uses to anchor stable
+identity through projection rebuilds.
+
 ---
 
 ## 4. File map

@@ -257,6 +257,13 @@ tabs use `border-transparent text-(--color-fg-muted)` with
 - Selection takes precedence over hover. A selected + hovered row does
   not change.
 
+The same selected-row treatment applies to the **data-table rows
+backing the current node selection** (`TableView.__row--selected`), so
+"selected on the canvas / tree" reads identically wherever the row
+appears. The mapping is selection → leaf rows: a leaf maps to its row,
+a parent maps to every leaf row in its subtree. See
+[DEVELOPPER.md §3](DEVELOPPER.md#3-selection-model) for the wiring.
+
 ### Swatches (colour pickers, rule value chips)
 
 20 px squares with `--radius-control` corners. 1 px `--color-border`

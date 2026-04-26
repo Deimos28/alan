@@ -314,6 +314,25 @@ the new data and the canvas updates.
 **Derived columns** (see §6) are read-only in the table — they're
 evaluated, not stored. The cell shows the current evaluated value.
 
+### Selection echo
+
+When you select a node on the canvas or in the tree, the row(s) backing
+that node light up in the data table with the same 2 px accent left bar
+and tinted background you see on selected tree rows and rule rows.
+
+- **Leaf node selected** — its single backing row is highlighted.
+- **Parent node selected** — every leaf row in its subtree is
+  highlighted. A parent represents an equivalence class of rows; the
+  table shows the whole class.
+- **Multi-selection** — the union of all selected nodes' subtree leaf
+  rows is highlighted.
+- **Edge selected** — no rows are highlighted. Edges aren't rows.
+
+The highlight is read-only: it follows selection, it doesn't drive it.
+Clicking a row still opens the cell editor exactly as before. To clear
+the highlight, click empty canvas to deselect, or select a different
+element.
+
 ---
 
 ## 5. Projections (named views)
@@ -621,6 +640,7 @@ into the tab strip and use arrows to switch tabs.
 | ----------------------------------- | ------------------------------------------------------- |
 | **Hover tree row**                  | Highlights the matching node on the canvas (transient). |
 | **Hover rule row**                  | Highlights matching nodes / edges with a violet halo.   |
+| **Select a node**                   | Highlights the row(s) backing that node in the Data table — leaf rows for a leaf, every subtree leaf for a parent. |
 | **Hover canvas node** (during drag) | Indicates a drop target with an amber border.           |
 | **Drag pipeline panel divider**     | Resize the left column.                                 |
 | **Drag tree/inspector divider**     | Resize the middle column.                               |

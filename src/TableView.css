@@ -60,6 +60,19 @@
   background: var(--color-panel-hover);
 }
 
+/* Row backed by a currently-selected node on the canvas / tree.
+ * Mirrors the tree row + rule row selection treatment per DESIGN.md
+ * §3 (one accent affordance, one tinted bg) so "selected on canvas =
+ * selected here" reads consistently. inset box-shadow draws the 2 px
+ * accent inside the leftmost cell rather than shifting cell content.
+ * Selection takes precedence over hover via the `!important` on bg. */
+.table-view__table tbody tr.table-view__row--selected td {
+  background: var(--color-panel-active) !important;
+}
+.table-view__table tbody tr.table-view__row--selected td:first-child {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}
+
 .table-view__cell--empty {
   color: var(--color-fg-faint);
 }
