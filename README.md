@@ -37,6 +37,20 @@ hierarchy, optionally pick a column for connectivity, and you have a
 graph. Save the session as a `.buda.zip`; re-open later, or share with a
 colleague.
 
+## CI / Hosting
+
+GitHub Actions runs lint + tests + coverage + build on every push and
+pull request, and deploys the production bundle to GitHub Pages on
+every push to `main`. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
+
+One-time repo setup: in **Settings → Pages → Build and deployment**,
+set **Source** to **GitHub Actions**. The first deploy on `main` then
+publishes the bundle to `https://<user>.github.io/<repo>/`.
+
+The bundle is built with `base: './'` so it works equally at a
+domain root or under a repo-name subpath — no CI-side base
+substitution needed.
+
 ## Documentation
 
 - **[USER_MANUAL.md](USER_MANUAL.md)** — how to use ALAN end-to-end:

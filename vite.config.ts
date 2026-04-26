@@ -4,6 +4,12 @@ import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Relative base so the production bundle resolves assets correctly
+  // both at the root of a domain AND at a subpath like
+  // https://<user>.github.io/<repo>/. Vite emits `<script src="./assets/…">`
+  // etc., which the browser resolves against whatever URL is hosting
+  // index.html. Avoids hard-coding the repo name in CI.
+  base: './',
   plugins: [react(), tailwindcss()],
   test: {
     environment: 'node',
@@ -18,7 +24,6 @@ export default defineConfig({
       },
       exclude: [
         'src/App.tsx',
-        'src/ContextMenu.tsx',
         'src/NodeTree.tsx',
         'src/ProjectionPanel.tsx',
         'src/SchemaPanel.tsx',

@@ -1,0 +1,106 @@
+# ---------------------------------------------------------------------------
+# CI + GitHub Pages deployment for ALAN.
+#
+# Two jobs:
+#   ci     — runs on every push and pull request. Installs deps with
+#            `npm ci` (lockfile-deterministic), then in order: lint,
+#            test, test:coverage, build. Any failure fails the workflow.
+#   deploy — runs only on push to main, after `ci` passes. Re-builds
+#            (cheap; Vite ships small) and publishes the dist/ folder
+#            to GitHub Pages via the official `actions/deploy-pages`
+#            flow. The repo must have Pages enabled with "GitHub
+#            Actions" as the source (Settings → Pages → Build and
+#            deployment → Source: GitHub Actions). One-time setup.
+# ---------------------------------------------------------------------------
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Allow only one concurrent deployment per branch — newer pushes
+# supersede in-flight ones rather than queueing.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint + test + build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          # Pin to the LTS line ALAN's package.json targets. Vite 8 +
+          # TypeScript 6 + Vitest 4 all work fine on Node 22.
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      - name: Coverage
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
+
+      # The dist/ folder is shared with the deploy job below via an
+      # actions artifact rather than re-running `npm run build`. Saves
+      # ~30 s on the deploy job and guarantees the deployed bundle is
+      # byte-identical to the one CI just verified.
+      - name: Upload build artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: ci
+    runs-on: ubuntu-latest
+
+    # Required permissions for the Pages deployment action.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
