@@ -5,7 +5,7 @@
 // Assumes the expression has already passed type-checking — it is robust
 // (returns null rather than crashing) but does not re-emit type errors.
 //
-// Key behaviours (see expression-language.md §3):
+// Key behaviours (see DEVELOPPER.md §10 — Type system / Three-valued logic):
 //   - SQL three-valued logic for AND / OR.
 //   - AND / OR / CASE / IF / COALESCE are short-circuiting.
 //   - Division by zero, NaN, and Infinity all produce null.

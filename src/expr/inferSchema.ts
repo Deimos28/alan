@@ -2,7 +2,8 @@
 // Column-type inferencer for InMemoryDataSource.
 //
 // Scans each column's values and applies the 95% threshold rule documented
-// in expression-language.md §3.1.  Rules are tested in this order:
+// in DEVELOPPER.md §10 (Type system → Column type inference). Rules are
+// tested in this order:
 //   number → boolean → date → datetime → string
 // The connected column is always inferred as string[].
 // ---------------------------------------------------------------------------

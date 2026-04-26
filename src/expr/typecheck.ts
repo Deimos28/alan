@@ -4,7 +4,7 @@
 // Walks the AST bottom-up and assigns a static ExprType to every node.
 // Emits TypeCheckErrors with source spans and optional suggestions.
 //
-// Key rules (see expression-language.md §3, §5, §6):
+// Key rules (see DEVELOPPER.md §10 — Type system, Function library):
 //   - 'null' (the NULL literal) is compatible with any type.
 //   - 'unknown' (upstream error) suppresses cascading errors.
 //   - date and datetime are mutually comparable (implicit coercion).

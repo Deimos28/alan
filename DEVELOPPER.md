@@ -1,0 +1,1137 @@
+# ALAN — Developer Guide
+
+The contract every contributor (human or agent) is expected to honour. If
+you can read git, this file plus the commit history are the source of truth
+for *why* the code looks the way it does. For visual / interaction rules
+see [DESIGN.md](DESIGN.md). For end-user behaviour see
+[USER_MANUAL.md](USER_MANUAL.md). For what's next see
+[ROADMAP.md](ROADMAP.md).
+
+---
+
+## Table of contents
+
+1. [Quickstart](#1-quickstart)
+2. [Three-layer architecture](#2-three-layer-architecture)
+3. [Selection model](#3-selection-model)
+4. [File map](#4-file-map)
+5. [Render pipeline](#5-render-pipeline)
+6. [Rule evaluation](#6-rule-evaluation)
+7. [Visual Leaves Only — the edge cull rule](#7-visual-leaves-only--the-edge-cull-rule)
+8. [Edges are undirected](#8-edges-are-undirected)
+9. [Aggregation engine](#9-aggregation-engine)
+10. [Expression language](#10-expression-language)
+11. [Expression-editor autocomplete](#11-expression-editor-autocomplete)
+12. [Save / load format](#12-save--load-format)
+13. [Store, undo / redo, immutability](#13-store-undo--redo-immutability)
+14. [Testing](#14-testing)
+15. [Commit workflow](#15-commit-workflow)
+16. [Anti-patterns](#16-anti-patterns)
+17. [Decision log](#17-decision-log)
+
+---
+
+## 1. Quickstart
+
+```sh
+npm install
+npm run dev          # Vite dev server with HMR
+npm test             # Full Vitest suite (must pass before commit)
+npm run test:coverage  # Coverage gate (scoped logic layers in vite.config.ts)
+npm run lint         # ESLint (must pass before commit)
+npm run build        # TypeScript build + Vite production bundle
+```
+
+ALAN is a single-page React app that ships as one self-contained HTML
+bundle. No backend, no auth, no database. The persisted format is a
+`.buda.zip` file (see §12).
+
+**Stack.** React + TypeScript + Vite, Tailwind v4 utility classes (no
+component library), Cytoscape headless+browser for the graph canvas, Zustand
+for the persistent store, Immer for undo/redo patches, Zod for save-file
+validation, JSZip for bundle I/O, PapaParse for CSV import (in a worker),
+CodeMirror 6 for the expression editor.
+
+---
+
+## 2. Three-layer architecture
+
+Data flows downward only. The renderer is a pure function of app state.
+Layer 3 never writes to Layer 2 directly.
+
+```
+┌─────────────────────────────────────────────────────┐
+│  Layer 1 — Raw data (InMemoryDataSource)            │
+│  Immutable. Imported from CSV or built from         │
+│  manually-drawn nodes via graphToRawData(). Stays   │
+│  identical across projection / view changes.        │
+└──────────────────────────┬──────────────────────────┘
+                           │  buildGraphFromProjection
+                           ▼
+┌─────────────────────────────────────────────────────┐
+│  Layer 2 — Canonical graph + AppState               │
+│  Graph: nodes (id, label, parent, sourceRowId,      │
+│         position, annotation) and edges (id, a, b). │
+│  AppState: { selected, collapsed, hoveredId }.      │
+│  Mutated through pure functions in graph.ts.        │
+└──────────────────────────┬──────────────────────────┘
+                           │  runStylePipeline
+                           │  + renderGraph
+                           ▼
+┌─────────────────────────────────────────────────────┐
+│  Layer 3 — Cytoscape (pure render output)           │
+│  Computed, never mutated by callers other than      │
+│  renderer.ts / applyRuleHighlight().                │
+└─────────────────────────────────────────────────────┘
+```
+
+**Invariants** (these have all caused bugs when violated; do not relax):
+
+1. **Edge conservation under collapse.** If `ca` (child of `a`) and `cb`
+   (child of `b`) are connected, collapsing `a` and `b` must produce a
+   visible edge between `a` and `b`. No edge silently disappears under
+   collapse.
+2. **Canonical graph is the source of truth.** No information lives
+   exclusively in Cytoscape. Anything that must survive a re-render lives
+   in `graph` or `appState` (or the Zustand store; see §13).
+3. **Raw data immutability.** Once imported, raw data is never modified by
+   UI operations. Projection / table / cell edits all rebuild the graph
+   from the (possibly newly mutated) raw data; raw data never holds
+   anything derived.
+4. **View independence.** Per-view formatting rules and layout do not
+   affect the canonical graph. Multiple views (projections in user-facing
+   language; see §13) coexist over the same graph without interfering.
+5. **Traceable provenance.** Every row-derived node carries
+   `sourceRowId`. Annotation nodes (manually created) have
+   `sourceRowId === null` and `annotation: true`.
+6. **Serialisable state.** A `.buda.zip` round-trips losslessly through
+   `saveGraph` / `loadGraph` (§12).
+
+The layer model is enforced by code, not just convention. Layer 3 has
+exactly one writer module — [src/renderer.ts](src/renderer.ts) — and one
+ancillary writer for ephemeral hover paint
+([applyRuleHighlight](src/renderer.ts)). Cytoscape events translate into
+Layer 2 mutations through explicit handlers in
+[src/useSelection.ts](src/useSelection.ts),
+[src/useDragDrop.ts](src/useDragDrop.ts), and
+[src/useKeyboard.ts](src/useKeyboard.ts).
+
+---
+
+## 3. Selection model
+
+`appState.selected` is the single source of truth for selection. The canvas,
+tree, rules list, and inspector all derive from it. The renderer calls
+`.select()` / `.unselect()` on Cytoscape elements as a side effect, exactly
+the way it sets `display: none` for hidden nodes.
+
+**There are no `cy.on("select"/"unselect")` listeners that write back to
+React state.** When the renderer calls `.select()` programmatically,
+Cytoscape fires those events; a listener writing back would close a loop and
+re-select / bounce-back nodes after `dragfree`. This pattern caused a class
+of bugs that took significant effort to eliminate. Do not reintroduce it.
+Instead:
+
+- Selection changes are written via `setAppState` from tap handlers,
+  keyboard shortcuts, and drag events.
+- Box selection (Shift + drag) fires `select` per element. Under the
+  unidirectional design those events are ignored. When Shift is released,
+  `useSelection` reads `cy.$(':selected')` once and writes the full set to
+  `appState.selected` in a single `setAppState` call. This avoids
+  `O(N)` re-renders for `N` selected nodes.
+
+The same one-way contract holds for the rule-hover highlight (see §6 ▸
+"Hover highlighting"): React owns `hoveredRuleId`; renderer paints. No
+Cytoscape listener writes back.
+
+---
+
+## 4. File map
+
+```
+src/
+  App.tsx                  Top-level orchestration; wires the three custom hooks,
+                           the pipeline effect, the highlight effect, and the
+                           three-column layout. ~150 lines of glue + handlers.
+  main.tsx                 Vite entry point.
+
+  graph.ts                 BudaNode / BudaEdge / Graph / AppState / View types,
+                           pure mutation functions (addNode, addEdge,
+                           reparentNode, copyElements, pasteElements,
+                           createParentNode, deleteElements, …).
+  store.ts                 Zustand store + Immer undo/redo. All semantic
+                           mutations route through store.mutate(); graph edits
+                           are undoable. setRawData / replaceAll skip the stack.
+  projection.ts            InMemoryDataSource / DataSource union types,
+                           buildGraphFromProjection, graphToRawData,
+                           buildStableNodeKeyMap, withRowIds, RAW_ROW_ID_COL.
+  visibility.ts            computeHiddenIds, computeVisualLeaves,
+                           computeLiftedEdges, computeVisibility (steps 5/6/7
+                           of the render pipeline; see §5 + §7).
+  pipeline.ts              runStylePipeline — orchestrates aggregation, rule
+                           evaluation, and runtimeRenderState writes. Returns
+                           ruleHidden* sets and ruleStats (§6).
+  styling.ts               PALETTE (16 colours), token sets, StyleRule,
+                           ViewRuleSets, RuntimeRenderState singleton, palette
+                           hex tables.
+  renderer.ts              The ONLY file that calls Cytoscape APIs (except for
+                           the hooks reading state via cyRef in event handlers).
+                           Exports renderGraph, applyRuleHighlight, STYLESHEET.
+  ruleEval.ts              Pure rule evaluator. evaluateRuleSet (node) and
+                           evaluateEdgeRuleSet (edge, symmetric). Last-match-
+                           wins; predicate errors batched per rule.
+  aggregate.ts             computeRollup, buildNodeContext, buildEdgeContext,
+                           buildEdgeSchema. Bottom-up subtree aggregation +
+                           system variables (@is_leaf, @depth, …).
+  colourDistance.ts        CIEDE2000 distance for the 16-colour palette,
+                           precomputed at module load. Used by the
+                           heterogeneous lifted-edge stripe pair.
+  visibility.ts (re-listed) See above.
+
+  useSelection.ts          tap / shift-tap / background tap / box-select →
+                           appState.selected.
+  useDragDrop.ts           drag / dragfree / drop-target blink → reparent +
+                           position writes.
+  useKeyboard.ts           Delete, Cmd+C/X/V/S/O, Cmd+Z / Cmd+Shift+Z, Space.
+
+  loadSave.ts              v1/v2/v3 schemas (Zod), saveGraph (zip with
+                           data.csv + buda.json), loadGraph (auto-migrates v1
+                           and v2 to v3 in memory). UserFacingError boundary.
+  fileLimits.ts            Centralised size/shape caps for zip / CSV / JSON
+                           inputs and the UserFacingError type.
+  csvParse.worker.ts       PapaParse in a Web Worker; falls back to main thread
+                           when the worker fails to instantiate or errors out
+                           before settling.
+
+  expr/
+    ast.ts                 AST node kinds (Literal, ColumnRef, BinaryOp,
+                           UnaryOp, IsNullExpr, LikeExpr, CallExpr, CastExpr,
+                           CaseExpr) each carrying a Span.
+    parser.ts              Pratt parser + integrated lexer.
+    unparse.ts             Canonical serialiser; quotes column refs.
+    types.ts               ExprType union, Schema, InferredSchema with
+                           anomalies, TypeCheckError.
+    inferSchema.ts         95% threshold rule: number → boolean → date →
+                           datetime → string. Edge column is string[].
+    typecheck.ts           Bottom-up type inference with suggestion table.
+    eval.ts                Recursive evaluator with three-valued logic,
+                           short-circuiting, RtDate / RtDatetime tagged
+                           wrappers, captured Clock for TODAY() / NOW().
+    evalDerivedColumns.ts  Resolve order + per-row evaluation of the
+                           derived-column list, threading errors per column.
+    resolve.ts             Topological sort + cycle detection over the
+                           column dependency graph.
+    autocompleteSources.ts Pure ranker for the CodeMirror autocomplete layer.
+
+  ui/
+    Button.tsx             Four-tier button system (primary / secondary /
+                           tertiary / danger) with `dashed` Creation escape.
+                           DESIGN.md §3 is the authoritative spec.
+    SectionHeader.tsx      Top-level pipeline-stage header (Data / Projection
+                           / Formatting Rules / etc.).
+    SubsectionHeader.tsx   Sub-section header (Column types / Derived columns)
+                           inside a stage.
+    InspectorHeader.tsx    Selected-element header (large title, breadcrumb
+                           subtitle, ◆ override marker).
+    InspectorTabs.tsx      Underline tab strip; tabs marked `hidden` are
+                           filtered out instead of disabled.
+    InspectorSection.tsx   Shared InspectorRow primitive (label + value).
+
+  App.test.tsx             Integration tests using MockCy.
+  Phase4.test.tsx          End-to-end Phase 4 / Phase 5 rule-edit + override
+                           flows through the App.
+  *.test.ts / *.test.tsx   Per-module unit + property tests.
+
+  test-utils/
+    mockCy.ts              Stateful Cytoscape stub for unit-testing event
+                           wiring without a browser. Tracks elements,
+                           selected state, pan/zoom.
+    cmDriver.ts            Helpers for driving the CodeMirror editor in tests
+                           (viewFor, setDoc).
+```
+
+A file growing past ~300 lines is usually doing too much. Split before
+adding to it. When you add a file, amend this map.
+
+---
+
+## 5. Render pipeline
+
+`runStylePipeline` (`src/pipeline.ts`) followed by `renderGraph`
+(`src/renderer.ts`) executes the seven-step pipeline from the styling spec,
+in order:
+
+```
+Step 1  Clear runtimeRenderState   (orphaned-override GC)
+Step 2  Aggregate rollup           (bottom-up subtree aggregates + sysVars)
+Step 3  Layout                     (positions live in Layer 2; no-op here)
+Step 4  Style                      (evaluateRuleSet per element per property,
+                                    write colour / size / hidden to
+                                    runtimeRenderState; populate ruleStats)
+Step 5  Cull canonical edges       (Visual Leaves Only — §7)
+Step 6  Lift edges                 (collapse-hidden endpoints proxy to visible
+                                    ancestors; drop lifted edges that would
+                                    land on an expanded parent)
+Step 7  Render                     (renderGraph reconciles cy with graph +
+                                    runtimeRenderState; canonical-wins-as-
+                                    dashed merge happens here too)
+```
+
+Step order matters. Visibility is computed AFTER style because rule-driven
+visibility (`nodeVisibility = "hidden"`) feeds into the cull as
+`ruleHiddenNodeIds`. Lifting must happen AFTER cull because rule-hidden
+endpoints make an edge ineligible for lifting (hidden overrides collapsed —
+spec §4.2). The canonical-as-dashed merge must run AFTER lift so it can
+absorb canonical ids into existing lifted entries via `pairKey` (§7).
+
+`renderGraph` is the single Cytoscape mutator. It does an
+add/update/remove diff against the canonical graph; lifted edges are
+synthesised inside its body. Selection sync, tree-hover highlight, and
+display:none for hidden / culled nodes/edges all happen inside renderGraph
+in that order.
+
+`applyRuleHighlight(cy, ids)` is a SEPARATE renderer entry point that
+toggles the `.rule-hover-match` class on the elements matching the
+currently-hovered rule row. It is intentionally NOT inside renderGraph — a
+hover change does not touch the canonical graph and re-running the full
+reconcile would be wasteful. The two render paths are independent: a
+pipeline re-run during hover does not clear the highlight class
+([renderer.test.ts](src/renderer.test.ts) pins this contract).
+
+---
+
+## 6. Rule evaluation
+
+Rules are bound to **target properties**:
+
+- **Node:** `nodeColour`, `nodeSize`, `nodeVisibility`
+- **Edge:** `edgeColour`, `edgeWidth`, `edgeVisibility`
+
+A rule has the shape `{ predicate: <expr>, property, value: <token> }`.
+`value` is always a discrete token from a fixed set (see `styling.ts`); free
+text is rejected at authoring time. This is intentional — it lets the rule
+editor be a picker, not a free-form input, and keeps validation trivial
+(membership check).
+
+### Last-match-wins
+
+Rules are evaluated **top-to-bottom**. All rules are always evaluated (no
+short-circuit). Each fired rule overrides the current value with its
+literal. The final value after the cascade is applied. A `TRUE` predicate is
+the canonical "default rule" — it always fires.
+
+Authoring guideline: write broad / default rules first, narrow / exception
+rules last.
+
+### Three layers in order
+
+1. **Default token** from the base stylesheet. Used when no rule fires.
+2. **Rule cascade.** Last firing rule's value wins.
+3. **Manual override.** If `manualOverrides[elementId][property]` is set
+   and is a valid token for that property, it trumps the cascade.
+
+The trace UI surfaces all three layers. See §11.4 of
+[USER_MANUAL.md](USER_MANUAL.md).
+
+### Edge rules — symmetric evaluation
+
+Edges are undirected (§8). A rule like `a.owner != b.owner` should fire
+regardless of which endpoint is stored as `a` vs `b`. `evaluateEdgeRuleSet`
+evaluates each predicate in **two orientations** (`a→b` and `b→a`) and ORs
+the results using SQL three-valued logic:
+
+```
+fired iff result(a,b) === TRUE OR result(b,a) === TRUE
+```
+
+Errors in one orientation are normalised to `null` for OR purposes;
+an erroring orientation still emits one `RuleWarning` per rule (so authoring
+mistakes surface) but never per edge.
+
+### Predicate errors are batched
+
+A predicate that errors at runtime (parse failure, type error from
+unexpected null data) is treated as "no fire" and emits exactly **one**
+warning per rule per evaluation pass — never one per node. Per-node warnings
+would lock the React render cycle on a realistically-sized graph. The
+warning shape is:
+
+```ts
+{ ruleId, property, type: "PredicateError", errorMessage }
+```
+
+### ruleStats (matches / wins)
+
+`runStylePipeline` records two maps:
+
+- `ruleStats.matches: Map<ruleId, Set<elementId>>` — every element where
+  the predicate fired.
+- `ruleStats.wins: Map<ruleId, Set<elementId>>` — elements where this
+  rule's value WON the cascade (i.e. it was the last firing rule for that
+  property on that element).
+
+Both are computed as a side-effect of the existing per-element evaluation
+loop — same parses, same evaluations, just two `Map.add` calls per fired
+rule. Cost is negligible at the dataset sizes ALAN targets.
+
+The Rules panel reads `ruleStats` to render the "matches N" counter and the
+overridden ◆ badge (a rule with `matches > 0` and `wins.size === 0` is
+*fully overridden* — every match is shadowed by a later rule; it's dead
+code).
+
+### Hover highlighting
+
+Hovering a rule row in the Rules panel lights up matching elements on the
+canvas. The contract is one-way:
+
+1. `RulesPanel` emits `onHoverRule(ruleId)` / `onUnhoverRule()`.
+2. `App.tsx` stores `hoveredRuleId` in local state.
+3. A `useEffect([hoveredRuleId, ruleStats])` looks up
+   `ruleStats.matches.get(hoveredRuleId)` and calls
+   `applyRuleHighlight(cy, ids)`.
+4. `applyRuleHighlight` adds the `.rule-hover-match` class to those
+   elements and only that class. No `select()`, no data mutation, no
+   listener registration.
+
+Visual treatment: violet halo via `overlay-color` / `overlay-opacity`, not a
+line-color swap, so per-node fills stay legible underneath. Violet because
+the rest of the app already codes "rule cause/effect" in violet (override
+badge, override-applied trace marker).
+
+---
+
+## 7. Visual Leaves Only — the edge cull rule
+
+**A node is a visual leaf iff** it is the most concrete representation of
+itself currently visible on the canvas:
+
+- it has no children (true leaf), OR
+- it has children but is collapsed (its descendants are hidden, so it
+  stands in for them).
+
+Hidden nodes are not visual leaves. **Expanded parents are not visual
+leaves either** — the canvas already shows the more concrete representation
+of their descendants.
+
+Three sub-rules in `computeVisibility` (`src/visibility.ts`):
+
+### Step 5 — canonical cull (with shadow check)
+
+A canonical edge `e = (a, b)` renders solid when both endpoints are visual
+leaves. If at least one endpoint is hidden (collapse-hidden ∪ rule-hidden),
+the edge is culled and lifting takes over. If at least one endpoint is an
+expanded parent, the edge is culled **only when a more granular replacement
+exists** — an edge (s, t) where s ∈ subtree(a) and t ∈ subtree(b),
+(s, t) ≠ (a, b). With no shadow the canonical survives. (See commit
+`d1612d9` for why the shadow check matters: the original Stage 4b cull was
+unconditional and made parent-level edges disappear when a child was added,
+even though no granular replacement existed.)
+
+### Step 6 — lifted-edge filter
+
+After computing lifted edges through `computeLiftedEdges`, drop any whose
+proxy lands on an expanded parent. The hairball analogue of Step 5: a lifted
+edge to an expanded compound box is just as much noise as a canonical edge
+would have been.
+
+### Step 7 — canonical-wins-as-dashed merge
+
+For each surviving canonical edge whose endpoints involve at least one
+collapsed parent, the rendered visual is the dashed lifted style (signalling
+abstraction over hidden content). If a lifted edge already exists at the
+same `pairKey`, the canonical's id is absorbed into its
+`underlyingCanonicalIds` (so the inspector can still reach it); otherwise a
+new lifted entry is synthesised from the canonical. Step 7 skips the rewrite
+when one endpoint is an expanded parent — synthesising there would just be
+dropped by the Step 6 filter, leaving the user with no visible edge. The
+canonical stays solid as the sole signal.
+
+### Worked example
+
+Fixture (`case-l-visual-leaves.csv`):
+
+```
+groupA { a1 }   groupB { b1 }
+edges:  a1—b1    groupA—b1    groupA—groupB    a1—groupB
+```
+
+| Collapse state          | Visible edge      | Style  | Underlying canonical IDs       |
+| ----------------------- | ----------------- | ------ | ------------------------------ |
+| both expanded           | `a1 — b1`         | solid  | one                            |
+| A expanded, B collapsed | `a1 — groupB`     | dashed | two (lift of `a1—b1` + canonical `a1—groupB`) |
+| A collapsed, B expanded | `groupA — b1`     | dashed | two (lift of `a1—b1` + canonical `groupA—b1`) |
+| both collapsed          | `groupA — groupB` | dashed | all four                       |
+
+In every collapsed scenario the user sees one dashed edge; clicking it
+opens the inspector and reveals every canonical edge it represents.
+
+The four scenarios are pinned in `visibility.test.ts` ("Visual Leaves Only
+(stage 4b)"). The fixture lives at the repo root; CSV import settings:
+hierarchy = `group, leaf`; edge column = `connected_to`. Three of the four
+spec edges come from the CSV; the fourth (`groupA—groupB`) requires manual
+"Connect nodes" UI because `buildGraphFromProjection` always uses the row's
+leaf as the edge source.
+
+---
+
+## 8. Edges are undirected
+
+`BudaEdge` stores its endpoints as `{ a, b }`. The order is incidental — it
+reflects whatever creation order the CSV import or "Connect nodes" UI
+produced. **No code is allowed to attach semantic meaning to a-vs-b.**
+
+The predicate language matches: edge rules are evaluated symmetrically
+(§6 ▸ "Edge rules"), so a rule like `a.owner != b.owner` fires regardless
+of stored order. The names `a` / `b` deliberately mirror the predicate
+language to keep the mental model consistent.
+
+For undirected equality between two edges, normalise via `pairKey` from
+`visibility.ts`: `pairKey(x, y) === pairKey(y, x)`. This is used by
+`computeLiftedEdges` so two canonical edges that lift to the same proxy pair
+merge regardless of stored order.
+
+**Cytoscape exception.** Cytoscape's edge data API requires `source` /
+`target` keys. The renderer (`src/renderer.ts`) is the single translation
+boundary that maps `(edge.a, edge.b) → { source, target }` when adding edges
+to the cy instance. No other file uses those names. If you find yourself
+reaching for `edge.source` / `edge.target` outside renderer.ts, you're
+either reading old code (rename it) or working at the wrong layer.
+
+The canvas has no arrowheads (commit `8ad78e9`) — they would misrepresent
+the domain.
+
+---
+
+## 9. Aggregation engine
+
+`computeRollup` (`src/aggregate.ts`) does a post-order DFS over the
+canonical graph. Per-leaf, non-null cell values feed two accumulators:
+
+- `anyCount` — count of non-null values of any type, used for `COUNT`.
+- `numericValues` — every numeric value in the subtree, source for
+  `SUM` / `AVG` / `MIN` / `MAX` / `MEDIAN`.
+
+Intermediate nodes merge their children's accumulators. The result is a
+`RollupCache: Map<nodeId, Map<colName, ColumnAggs>>` plus a
+`SysVarCache: Map<nodeId, NodeSystemVars>` carrying:
+
+```
+@is_leaf   @depth   @child_count   @descendant_count
+```
+
+`MEDIAN` uses an exact sort over all leaf numeric values in the subtree.
+Simple, correct, zero approximation error for ALAN's target dataset
+(<10k nodes). `console.warn` fires when any subtree exceeds 10 000
+leaves — that's the Phase 6 trigger to consider t-digest (see
+[ROADMAP.md](ROADMAP.md)).
+
+`buildNodeContext` assembles the flat `EvaluationContext` per node:
+
+- own column values (null for intermediate / annotation nodes)
+- system variables (`@is_leaf`, `@depth`, `@child_count`,
+  `@descendant_count`)
+- aggregate keys `"SUM(col)"`, `"COUNT(col)"`, `"AVG(col)"`, `"MIN(col)"`,
+  `"MAX(col)"`, `"MEDIAN(col)"` for every numeric column.
+
+`buildEdgeContext` produces the dual-endpoint env for edge rules: every key
+is additionally exposed as `a.<k>` / `b.<k>`. The bare form stays in scope
+because aggregate call arguments (e.g. `calls` in `a.SUM(calls)`) are always
+bare.
+
+`buildEdgeSchema` is the type-checker counterpart: takes the node schema and
+prefixes every entry with `a.` / `b.` for the edge-rule type-check pass.
+
+Aggregates are **view-invariant** — they're a property of the canonical
+graph, not a view. Caching them once per pipeline pass and reading them
+from every per-element evaluation is the dominant performance optimisation.
+
+---
+
+## 10. Expression language
+
+ALAN evaluates user-authored expressions in two contexts:
+
+- **Derived columns** — e.g. `CONCAT(directory, '/', module)`,
+  `SPLIT(tags, ';')`. Definitions live in the data source and feed the
+  schema for downstream rules.
+- **Formatting-rule predicates** — boolean expressions evaluated against
+  per-element contexts.
+
+The language is SQL-flavoured but bespoke. The full rationale (alternatives
+considered, type model, grammar, function library) is folded into this
+section; commit `dc4aca6` introduced the AST + Pratt parser, `13bc9a4`
+added types and inference, and `adeaa69` added the evaluator.
+
+### Why bespoke (alternatives rejected)
+
+- **DuckDB WASM** — ~6 MB binary, breaks the single-file distribution.
+  Scale advantage never materialises at ALAN's dataset sizes.
+- **AlaSQL** — pure JS, ~200 KB. Doesn't know about the `string[]`
+  separator convention. Mediocre error messages.
+- **jexl / expr-eval** — not SQL syntax; loses the "same language
+  everywhere" argument.
+- **Pratt parser + bespoke evaluator (chosen)** — exact source-position
+  errors, first-class `string[]`, date/datetime types, full control over
+  the function library, ~zero bundle cost.
+
+### Type system
+
+Seven concrete runtime types:
+
+| Type        | Description                          | Example values                |
+| ----------- | ------------------------------------ | ----------------------------- |
+| `string`    | UTF-8 text                           | `"Alice"`, `""`               |
+| `number`    | 64-bit float                         | `42`, `3.14`, `-0.5`          |
+| `boolean`   | True / false                         | `true`, `false`               |
+| `date`      | Calendar date, no time               | `2024-01-15`                  |
+| `datetime`  | Date with time, local timezone       | `2024-01-15T09:32:00`         |
+| `null`      | Missing / empty cell                 | empty string in source CSV    |
+| `string[]`  | Ordered list of strings              | `["Alice", "Bob"]`            |
+
+Plus `unknown` for cascading from broken upstream columns; this never
+appears in user code.
+
+**Column type inference (95% threshold rule).** Each column is scanned at
+load time. The first match in the order (`number`, `boolean`, `date`,
+`datetime`) wins if ≥95% of non-empty values match; else `string`. The
+edge column is always `string[]`. Cells that didn't match are stored as
+anomalies on the schema and shown as a ⚠ badge in the schema panel; in
+expressions they normalise to `null`. The user can override the inferred
+type per column.
+
+**Three-valued logic.** `AND`/`OR`/`NOT` follow SQL truth tables, not naive
+null propagation. `IS NULL` and `IS NOT NULL` are designated safe-inspection
+operators (always boolean, never null). `NULL` in a `CASE WHEN` is treated
+as non-matching, falling through to the next branch.
+
+**No implicit coercion.** Mixed-type ops are caught at type-check time.
+JavaScript coercion never leaks into expression results. `CAST(x AS T)`
+returns `null` on failure; the evaluator tracks parse failures separately
+from source nulls and reports them per `CAST` call site after the
+evaluation pass: *"CAST(calls AS NUMBER) failed for 12 rows (examples:
+'N/A', 'pending')"*.
+
+**Numeric edge cases.** Division by zero, `NaN`, `Infinity` all normalise
+to `null`. No JS special values are observable.
+
+### Grammar (EBNF)
+
+```
+expression      = or_expr ;
+or_expr         = and_expr { 'OR' and_expr } ;
+and_expr        = not_expr { 'AND' not_expr } ;
+not_expr        = 'NOT' not_expr | comparison ;
+comparison      = additive [ cmp_op additive ]
+                | additive 'IS' 'NULL'
+                | additive 'IS' 'NOT' 'NULL'
+                | additive ['NOT'] 'LIKE' additive ;
+cmp_op          = '=' | '!=' | '<>' | '<' | '>' | '<=' | '>=' ;
+additive        = multiplicative { ('+' | '-' | '||') multiplicative } ;
+multiplicative  = unary { ('*' | '/' | '%') unary } ;
+unary           = '-' unary | primary ;
+primary         = literal | column_ref | function_call | cast_expr
+                | case_expr | '(' expression ')' ;
+column_ref      = identifier | '"' dquote_body '"' ;
+literal         = string_literal | number_literal | boolean_literal | null_literal ;
+function_call   = identifier '(' [ expression { ',' expression } ] ')' ;
+cast_expr       = 'CAST' '(' expression 'AS' type_name ')' ;
+type_name       = 'TEXT' | 'NUMBER' | 'BOOLEAN' | 'DATE' | 'DATETIME' ;
+case_expr       = 'CASE' [ expression ] when_clause+ [ 'ELSE' expression ] 'END' ;
+when_clause     = 'WHEN' expression 'THEN' expression ;
+identifier      = [A-Za-z_] [A-Za-z0-9_.]* ;
+```
+
+Notes:
+- Keywords are case-insensitive. A column whose name is also a keyword
+  must be quoted: `"date"`, `"null"`.
+- Bare identifiers are case-sensitive.
+- Quoted identifiers (`"Lines of Code"`) accept any UTF-8; literal `"`
+  inside is escaped as `""`.
+- `||` is string concatenation, equivalent to `CONCAT(a, b)`.
+- `<>` is an alias for `!=`.
+- `NOT LIKE` is a first-class operator (not `NOT (a LIKE b)`).
+- Simple CASE (`CASE expr WHEN val THEN …`) desugars to searched CASE
+  during parsing; the AST has one `CaseExpr` node kind.
+- `.` is allowed inside identifiers so `a.owner`, `b.@is_leaf`, and
+  `a.SUM(calls)` parse as single tokens (commit `7e5ce23`).
+
+### Function library
+
+| Family    | Functions                                                                              |
+| --------- | -------------------------------------------------------------------------------------- |
+| String    | `\|\|`, `CONCAT`, `UPPER`, `LOWER`, `TRIM`, `LENGTH`, `SUBSTR`, `REPLACE`, `LIKE`, `NOT LIKE`, `SPLIT` |
+| Numeric   | `+ - * / %`, unary `-`, `ABS`, `ROUND`, `FLOOR`, `CEIL`                                |
+| Boolean   | `AND`, `OR`, `NOT`, `=`, `!=`, `<>`, `<`, `>`, `<=`, `>=`, `IS NULL`, `IS NOT NULL`, `IF` |
+| Null      | `COALESCE`, `NULLIF`                                                                   |
+| Array     | `ARRAY_LENGTH`, `ARRAY_CONTAINS`, `ARRAY_JOIN`, `FIRST`, `LAST`, `NTH` (all 1-based)   |
+| Date      | `TODAY`, `NOW`, `DATEDIFF` (calendar days), `DATE_ADD` (same-local-time), `DATE_TRUNC` (returns DATE), `CAST` |
+| Aggregate | `SUM(col)`, `COUNT(col)`, `AVG(col)`, `MIN(col)`, `MAX(col)`, `MEDIAN(col)`. Only column refs as arguments — see §9. |
+| System    | `@is_leaf`, `@depth`, `@child_count`, `@descendant_count` (predicates only — derived columns can't see them) |
+
+Detailed semantic notes (precise definitions for the non-obvious
+functions):
+
+- **`SPLIT(s, sep)`** — `sep` non-empty (else runtime error → null). No
+  whitespace trimming; empty elements preserved. `SPLIT('a;;b', ';')` =
+  `['a', '', 'b']`. `SPLIT('', sep)` = `['']`. Null in → null out.
+- **`DATEDIFF(a, b)`** — calendar-day difference, not elapsed
+  duration. Truncate both operands to local-time calendar dates, subtract.
+  `DATEDIFF('2026-04-15T23:59'::dt, '2026-04-14T00:01'::dt)` = 1.
+- **`DATE_ADD(d, n)`** — "same local clock time, n calendar days later".
+  Adding 1 to `2026-03-28T02:00` gives `2026-03-29T02:00` (not "+24h
+  elapsed").
+- **`DATE_TRUNC(dt, unit)`** — always returns `date`. `unit` ∈ `'day'`,
+  `'month'`, `'year'`. Diverges from many SQL systems where truncating a
+  timestamp returns a timestamp; the simplification matches the
+  data-analysis context.
+- **`NTH` / `FIRST` / `LAST`** — 1-based; return `null` on empty array
+  or out-of-bounds index, never throw.
+- **`COALESCE`, `IF`, `CASE WHEN`, `AND`, `OR`** — all short-circuiting
+  in the natural way. `IF(x IS NOT NULL, LENGTH(x), 0)` is safe.
+- **Date ↔ datetime comparisons** — allowed; `date` coerces to local
+  midnight for the comparison only. `DATEDIFF` requires both args same
+  type.
+
+### Time-varying expressions
+
+Expressions calling `TODAY()` / `NOW()` produce different results on
+different days. This is intentional. Rules:
+
+- Results are never cached across sessions.
+- A saved `.buda.zip` is a *live view*, not a frozen snapshot —
+  formatting rules using `TODAY()` reflect the current date when the file
+  is opened. The UI shows a note near any such rule.
+- Within one evaluation pass, `TODAY()` and `NOW()` are captured once via
+  the `Clock` parameter and reused for all rows.
+- The evaluator checks on `visibilitychange` events whether the date has
+  changed since the last pass and re-triggers if so. **Polling for
+  freshness while foregrounded is an explicit non-goal** — adds complexity
+  for marginal benefit in ALAN's interactive session-oriented usage.
+
+### Runtime values (RtDate / RtDatetime)
+
+JavaScript can't distinguish a calendar date from a datetime — both are
+`Date` objects. Two tagged wrappers carry the distinction through
+evaluation:
+
+```ts
+type RtDate     = { _tag: 'd';  ms: number };
+type RtDatetime = { _tag: 'dt'; ms: number };
+```
+
+All other runtime values are native JS primitives or `string[]`.
+
+### Derived column resolution
+
+Derived columns can reference each other; the dependency graph is built by
+collecting `ColumnRef` nodes per expression. `resolve.ts` does Kahn's
+topological sort; type inference runs in topological order; evaluation runs
+in the same order at query time.
+
+Cycles are reported with the full cycle path:
+
+```
+Circular dependency detected: 'full_path' -> 'short_name' -> 'full_path'
+Remove one of these references to break the cycle.
+```
+
+A draft column (currently in the editor) is included in the schema during
+editing — forward references within a single editing session are valid as
+long as no cycle forms. A draft with no name has no schema entry and can't
+be referenced.
+
+### Examples
+
+```sql
+-- Display path
+CONCAT(department, ' / ', team, ' / ', name)
+-- equivalent: department || ' / ' || team || ' / ' || name
+
+-- Filename without extension
+FIRST(SPLIT(LAST(SPLIT(file_path, '/')), '.'))
+
+-- Bucketise
+CASE
+  WHEN calls > 100 THEN 'high'
+  WHEN calls > 10  THEN 'medium'
+  ELSE                  'low'
+END
+
+-- Nodes touched in the last 30 days (boolean column)
+last_commit > DATE_ADD(TODAY(), -30)
+
+-- Stale-node colour rule
+CASE
+  WHEN DATEDIFF(TODAY(), DATE_TRUNC(last_commit, 'day')) > 180 THEN 'red'
+  WHEN DATEDIFF(TODAY(), DATE_TRUNC(last_commit, 'day')) > 90  THEN 'orange'
+  ELSE NULL
+END
+```
+
+---
+
+## 11. Expression-editor autocomplete
+
+The expression editor uses CodeMirror 6 (~110 KB gzip). Considered a
+bare textarea + portal popup (would need to re-implement caret measurement,
+in-string-literal detection, keyboard nav — CM6 gives all three for free)
+and Monaco (~3 MB gzip — overkill for one-line predicates).
+
+`ExprEditor` is used in three places that all share the same component:
+
+- Derived-column editor — Data tab schema panel
+- Rule predicate editor — RuleEditor
+- Search box — Phase 7 (planned, see ROADMAP)
+
+A `context: EditorContext` prop drives which suggestion sources are active:
+
+| Context             | Columns        | System vars     | Endpoint | Functions | Keywords | Literals |
+| ------------------- | -------------- | --------------- | -------- | --------- | -------- | -------- |
+| derived-column      | ✓ (topo order) | ✗               | ✗        | ✓         | ✓        | ✗        |
+| rule-predicate-node | ✓              | ✓               | ✗        | ✓         | ✓        | ✗        |
+| rule-predicate-edge | ✓ (with `a.`/`b.`) | ✓ (with prefix) | ✓ | ✓ | ✓ | ✗ |
+| rule-value          | ✗              | ✗               | ✗        | ✗         | ✗        | ✓        |
+| search              | ✓              | ✓               | ✗        | ✓         | ✓        | ✗        |
+
+Currently shipped (commit `636fb32`): Phase 1 — column / function / keyword
+suggestions in a single flat ordered list, single-word identifier insert
+with auto-paren for functions (`SUM` → `SUM(|)`), multi-word keywords
+(`IS NULL`, `IS NOT NULL`, `NOT LIKE`) emitted as single entries. Later
+phases add grouping with category badges, type-aware ranking, and the
+remaining suggestion sources. See [ROADMAP.md](ROADMAP.md).
+
+The autocomplete ranker is exported as a pure function from
+`autocompleteSources.ts` so the ranking logic is unit-testable without a
+CodeMirror view.
+
+`ExprEditor` accepts `showInlineErrors?: boolean`. RuleEditor passes
+`false` because it already shows its own validate-on-blur error message;
+duplicate inline errors would be confusing.
+
+---
+
+## 12. Save / load format
+
+Bundle format: a `.buda.zip` containing two files.
+
+### data.csv
+
+One row per leaf node, stable row id + hierarchy + connected:
+
+```
+__rowId,level_1,level_2,level_3,connected
+r-uuid-1,System A,A.core,A.core.rx,
+r-uuid-2,System A,A.core,A.core.tx,r-uuid-7;r-uuid-3
+r-uuid-3,System A,A.iface,,
+r-uuid-4,System B,B.engine,,
+```
+
+- `__rowId` is a stable UUID assigned at row-introduction time. Used as
+  `BudaNode.sourceRowId` so layout / collapsed state survives label
+  renames and duplicate labels (commit `ab05554`). Without stable ids,
+  joining label paths (`"A › Aa › Aa1"`) would have been the identity —
+  which breaks when two siblings share a label or when a label is
+  renamed.
+- The number of `level_*` columns equals the maximum hierarchy depth.
+- Intermediate nodes are *implied* by shared level values across rows;
+  they don't get their own row.
+- `connected` is a semicolon-separated list of target row ids for edges
+  originating from this row.
+- Node positions live in `buda.json`, not the CSV.
+
+### buda.json (v3 — current)
+
+```json
+{
+  "version": 3,
+  "activeViewId": "v1",
+  "schema": { "callerCount": "number" },
+  "derivedColumns": [
+    { "id": "dc1", "name": "depth", "expression": "ARRAY_LENGTH(SPLIT(path, '/'))" }
+  ],
+  "views": [
+    {
+      "id": "v1",
+      "name": "Default",
+      "projection": {
+        "hierarchy": ["level_1", "level_2"],
+        "edge_rule": { "type": "column", "col": "connected", "separator": ";" }
+      },
+      "layout": { "n1": { "x": 100, "y": 200 } },
+      "collapsed": ["n5"],
+      "viewport": { "x": 0, "y": 0, "zoom": 1.0 },
+      "ruleSets": {
+        "nodeColour": [{ "id": "r1", "predicate": "calls > 100", "property": "nodeColour", "value": "red" }],
+        "nodeSize": [], "nodeVisibility": [],
+        "edgeColour": [], "edgeWidth": [], "edgeVisibility": []
+      },
+      "manualOverrides": { "n3": { "nodeColour": "blue" } }
+    }
+  ]
+}
+```
+
+### Earlier versions — auto-migrated on load
+
+- **v1** — flat structure with a single projection, layout, collapsed,
+  viewport rather than a views array. Migrated to v3 by wrapping into a
+  single-element `views` and synthesising an empty schema and empty rule
+  sets.
+- **v2** — same `data.csv`; `buda.json` had `version: 2`, `activeViewId`,
+  `views[]` without schema overrides, derived columns, ruleSets, or
+  manualOverrides. Migrated to v3 by injecting empty fields.
+
+Migration runs in memory at load time; the next save writes v3 unconditionally.
+Zod schemas live in [src/loadSave.ts](src/loadSave.ts) and reject malformed
+input with a `UserFacingError` that surfaces in the UI as a banner.
+
+### Hardening
+
+`fileLimits.ts` centralises caps for zip size (`MAX_ZIP_BYTES`),
+uncompressed JSON / CSV byte counts, and CSV row / column counts. Imports
+beyond these limits fail fast with a user-facing error rather than
+attempting to decompress unbounded data. `saveGraph` sanitises CSV cells
+that begin with `=`, `+`, `-`, `@` to mitigate spreadsheet formula injection.
+
+Cell values, projection definitions, and rule predicates are NOT sanitised
+inside expressions — they're never evaluated as anything but ALAN
+expressions (no `eval`, no shell-out). The evaluator is a pure interpreter
+over a closed AST.
+
+---
+
+## 13. Store, undo / redo, immutability
+
+All persistent / semantic state lives in a single Zustand store
+(`src/store.ts`):
+
+- `views: View[]` (per-view: graph, projection, layout, collapsed,
+  viewport, ruleSets, manualOverrides)
+- `activeViewId: string`
+- `rawData: InMemoryDataSource | null`
+- `schemaOverrides: Record<string, ExprType>`
+- `derivedColumnDefs: DerivedColumnDef[]`
+
+App-level ephemeral state (selection, hover, sidebar widths, hovered rule
+id, pendingCsv) is local React state in `App.tsx`.
+
+**Mutations route through `store.mutate(draftFn)`** (Immer
+`produceWithPatches`), which records a `[forward, inverse]` patch pair on
+the undo stack. `MAX_UNDO_DEPTH = 100`. Cmd+Z / Cmd+Shift+Z (in
+`useKeyboard`) call `undo()` / `redo()` which `applyPatches` the appropriate
+direction.
+
+Non-undoable operations (`setRawData`, `replaceAll`) skip the patch stack
+entirely — reverting a CSV import is not a meaningful UX. `UndoableState` is
+a TypeScript type that excludes `rawData` and the stack itself, so patches
+only describe semantic graph/view edits.
+
+`resetStoreForTesting()` is exported for `beforeEach` in test files;
+without it the singleton store would bleed state between tests.
+
+### "View" vs "Projection" terminology
+
+The code calls the bundle of (projection columns + layout + rules +
+overrides) a **View**. The user-facing label is **Projection** (commit
+`9d351ac`). Don't rename the type to match the UI label — the label was
+chosen to reflect the user's mental model ("what's my current data
+projection?"), but internally a View is also a viewport, a layout, and a
+rule set; "View" captures all of that. The mismatch is paid for by a single
+section in [USER_MANUAL.md](USER_MANUAL.md).
+
+---
+
+## 14. Testing
+
+Every feature or fix ships with tests in the same commit. The stack:
+
+| What to test                                                  | Tool                                | Notes                                                                |
+| ------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------- |
+| Pure functions (`graph.ts`, `projection.ts`, `visibility.ts`) | Vitest                              | No DOM, runs in Node, fast                                           |
+| Algorithms with edge cases                                    | fast-check                          | Property-based; finds what hand-written tests miss                   |
+| Renderer structure (which elements exist, which classes)      | Vitest + Cytoscape headless         | `headless: true`, no browser                                         |
+| React / Cytoscape event wiring                                | Vitest + jsdom + `MockCy`           | Stateful Cy stub at [src/test-utils/mockCy.ts](src/test-utils/mockCy.ts) |
+| Expression editor + autocomplete                              | Vitest + jsdom + CodeMirror driver  | [src/test-utils/cmDriver.ts](src/test-utils/cmDriver.ts)             |
+| Interaction requiring real browser timing                     | Playwright (not yet set up)         | Only for cases the above can't cover                                 |
+
+Run before every commit:
+
+```sh
+npm test                 # whole suite
+npm run test:coverage    # coverage gate (scoped layers in vite.config.ts)
+npm run lint
+npm run build
+```
+
+A failing test or coverage gate is a build break. The lint gate is
+strict — unused expressions and `react-hooks/exhaustive-deps` violations
+are real bugs in this codebase, not style noise.
+
+The four App-level tests use `vi.mock("./renderer", () => ({ initCytoscape: () => mockCy, renderGraph: vi.fn(), applyRuleHighlight: vi.fn() }))` so renderer
+calls become assertable spies and `mockCy` provides a stateful Cytoscape stand-in
+for event wiring.
+
+Expressing tests as semantic assertions (`role`, `aria-*`, `data-testid`,
+visible text) rather than spacing values is what made the Pass 5 density
+sweep possible without test changes — every padding/margin tweak passed the
+suite as written. Continue that pattern.
+
+---
+
+## 15. Commit workflow
+
+When the user asks an agent to "commit", the workflow is:
+
+1. Run `npm test`. If any test fails, fix the failure before committing.
+2. Run `npm run test:coverage`. If coverage fails, either add the missing
+   tests or explain why the changed files should be excluded.
+3. Run `npm run lint`. Fix any errors.
+4. Run `npm run build`. Fix any errors.
+5. Stage *specific* changed files (avoid `git add -A` unless you've
+   confirmed there are no unintended files). Never commit generated
+   `coverage/` output.
+6. Write the commit message:
+   - **Title** — terse, verb-first, prefixed with a gitmoji
+     (https://gitmoji.dev/). Derived from the work done, not a restatement
+     of the user's prompt.
+     Examples: `✨ Add projection panel`,
+     `🐛 Fix connect button visibility during drag`,
+     `♻️ Decompose App.tsx into focused hooks`.
+   - **Body** — explains *why* things were implemented the way they
+     were: alternatives that didn't work, constraints encountered,
+     design decisions that aren't obvious from the diff.
+     **The body is the most important part** — future agents and
+     contributors rely on it. Many of the cross-references in this
+     document point at commits, not files, for that reason.
+
+Do NOT skip hooks (`--no-verify`) or bypass signing
+(`--no-gpg-sign`) unless the user explicitly asks for it.
+
+Tests committed separately from features are a smell. If you're writing a
+"feature" commit and a separate "add tests" commit, merge them.
+
+Both `CLAUDE.md` and `AGENTS.md` are auto-loaded by the respective agent
+runtimes (Claude Code, Codex). They point at this section.
+
+---
+
+## 16. Anti-patterns
+
+- **Bidirectional Cytoscape ↔ React state** — adding `cy.on("select", ...)`
+  / `cy.on("unselect", ...)` listeners that write to `appState`. Closes a
+  loop with the renderer's programmatic `.select()` calls and produces
+  bounce-back bugs. See §3.
+- **Reaching for `cy.elements().unselect()` to drive app state** — write
+  to `appState.selected` instead. The renderer will sync.
+- **Module-level mutable state** — caused React StrictMode
+  double-increment bugs in the early `nextId`. Keep mutable state inside
+  `Graph` or React state / refs / the Zustand store.
+- **Treating labels as stable identity** — row-backed nodes use
+  `sourceRowId` for persistence. Do not introduce features that key saved
+  state or projection reconciliation off display labels alone.
+- **Untested error paths** — `loadGraph` can receive malformed files. All
+  external input fails loudly with a user-visible message via
+  `UserFacingError`, never a silent `console.error`.
+- **Raw hex in components** — every colour goes through a semantic token
+  in `index.css` ([DESIGN.md §2](DESIGN.md#2-visual-language)). The only
+  exceptions are the canvas-side constants in `styling.ts` (Cytoscape can't
+  read CSS variables) and the 16-token graph palette.
+- **Per-row warning emission for predicate errors** — locks the React
+  render cycle on realistic-sized graphs. Batch one warning per rule per
+  pass. See `ruleEval.ts`.
+- **Reaching for `edge.source` / `edge.target`** — `BudaEdge` has `a` /
+  `b`. The translation to Cytoscape's `source` / `target` happens
+  *only* in `renderer.ts`. Reading `.source` / `.target` outside that file
+  is a bug.
+
+---
+
+## 17. Decision log
+
+The following decisions are load-bearing — changing any of them touches
+multiple files and likely several invariants. Recorded so future readers
+know they were considered, not accidental.
+
+### State management — Zustand + Immer (commit `c16bb1f`)
+
+Chosen over Redux Toolkit (heavier, more ceremony for a single-store app)
+and pure `useState` (would force prop-drilling through the component tree
+or a custom event bus). Immer's `produceWithPatches` gives undo/redo
+near-free; the alternative (snapshot-and-restore on the whole state) was
+expensive at the granularity we wanted.
+
+### Undo/redo — patch-based, not snapshot-based
+
+Patches scale with edit size, not state size. A 100-deep stack costs
+roughly the same regardless of how big each view's graph is.
+
+### MEDIAN — exact sort, not approximate (commit `0506df6`)
+
+Simple, correct, zero approximation error. Switch trigger: any single
+subtree exceeds 10 000 leaves (Phase 6 — see ROADMAP). Until then, the
+console warning fires and the sort still runs.
+
+### Colour distance — CIEDE2000, precomputed at startup (commit `c0d6814`)
+
+Used for the heterogeneous lifted-edge stripe pair. CIE76 / CIE94 produce
+visibly worse pairs at the saturated end of the palette. Computing at
+startup is cheap (16×16=256 entries) and avoids per-render distance
+calculations.
+
+### Volatile cache strategy (`runtimeRenderState`) — Map, cleared each pass
+
+A `Map<elementId, CachedStyle>` populated by `runStylePipeline` and read by
+`renderGraph`. Cleared at the start of each pipeline pass so orphaned
+overrides (from deleted nodes) GC themselves naturally. Not stored in the
+canonical graph because it's purely a render-layer optimisation; not
+stored in Cytoscape because Cytoscape isn't the source of truth.
+
+### Edge-context lexer syntax — `a.col` / `b.col` (commit `7e5ce23`)
+
+Allowed `.` inside identifiers so the prefix names are single tokens. The
+alternative (operator parsing of `.`) would have introduced a precedence
+ambiguity with arithmetic. Endpoint prefixes are the only place `.` appears
+in valid expressions today; if generic `.`-paths are ever needed, the
+ambiguity gets revisited.
+
+### Heterogeneous lifted-edge rendering (commit `a863ac5`)
+
+When the canonical edges underneath a single lifted edge disagree on colour
+or width, Cytoscape can't render multiple line styles on one edge. The
+chosen approach: paint two parallel "stripe" edges in the most distinct
+palette pair (CIEDE2000) and stamp a `⚠ N` badge on the primary. Tested
+visually; alternatives (single neutral colour + tooltip) lost too much
+information.
+
+### Master-detail rule editing — in-place, no modal (commit `9d351ac`)
+
+A rule edit replaces the rule list inside the same panel section. The
+SectionHeader stays mounted so the section anchor persists. Reasoning: a
+modal would be wrong for "edit a single line of structured data";
+in-place keeps the user oriented in the pipeline they're editing.
+
+### Tabs in the inspector (commit `0e2130c`)
+
+Hidden rather than disabled when empty (no numeric columns → no Aggregates
+tab; no rules → no Trace tab). Hiding keeps the strip honest — every
+visible tab promises content. Active tab falls back to "Data" when the
+previously-selected tab becomes hidden.
+
+### Hover highlight kept separate from `renderGraph` (commit `1333535`)
+
+Pipeline re-runs are not free; running the full reconcile diff on every
+mouse move would be wasteful. More importantly: a pipeline re-run during
+hover must NOT clear the highlight class, so the two render paths are
+intentionally orthogonal. A renderer test pins this contract.
+
+### Pass 1–5 chrome redesign (commits `0ced90f`, `0e2130c`, `1333535`, `989833c`, `4c69037`)
+
+Five sequential structural / density passes shaped the current chrome.
+Pass 1 unified the left panel from Data/Graph tabs into a single Data →
+Projection → Rules pipeline. Pass 2 turned the middle panel into the
+selection-context anchor (header + tabs + selection bar). Pass 3 made
+rules debuggable (matches counter, overridden ◆, hover highlight, applied
+vs overridden trace). Pass 4 promoted the header to a product wordmark.
+Pass 5 tightened spacing across all chrome and migrated the remaining
+hex colours to semantic tokens. See [DESIGN.md](DESIGN.md) ▸ "Pass
+history" for the user-facing rationale.

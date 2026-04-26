@@ -1,73 +1,60 @@
-# React + TypeScript + Vite
+# ALAN
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**A Layered Architecture Navigator.** A desktop-style analysis tool for
+making coupling between systems visible. Two graphs live on the same
+set of nodes — a **containment hierarchy** (where things live) and a
+**non-directional relationship graph** (how things interact). Collapse a
+node and its edges propagate upward to the visible ancestor; expand it
+and the structure unfolds again. Couplings invisible at one level become
+obvious at another.
 
-Currently, two official plugins are available:
+## Why it exists
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Complex systems fail at boundaries. Not because individual components are
+poorly designed, but because **coupling between systems that should be
+independent** goes undetected until something breaks.
 
-## React Compiler
+A water tank for a galley coffee machine and a door pressure valve share
+physical space inside an aircraft compartment. A redundant supply chain
+turns out to route both critical components through the same shipping
+lane. A "utility" module in a codebase has quietly become a hidden
+dependency for half the system. None of these couplings are visible in the
+diagrams the teams already have.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+ALAN exists to put two graphs on the same nodes and let you collapse the
+hierarchy. The picture changes; the relations stay drawn. The invisible
+becomes visible.
 
-## Expanding the ESLint configuration
+## Quickstart
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm install
+npm run dev          # open http://localhost:5173
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Drag a `.csv` onto the canvas, pick the columns that define the
+hierarchy, optionally pick a column for connectivity, and you have a
+graph. Save the session as a `.buda.zip`; re-open later, or share with a
+colleague.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Documentation
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+- **[USER_MANUAL.md](USER_MANUAL.md)** — how to use ALAN end-to-end:
+  UI tour, importing data, projections, formatting rules, manual
+  overrides, save / load, keyboard shortcuts.
+- **[DEVELOPPER.md](DEVELOPPER.md)** — architecture, render pipeline,
+  expression language, save format, testing strategy, commit
+  workflow, anti-patterns, decision log.
+- **[DESIGN.md](DESIGN.md)** — visual and interaction principles:
+  colour, typography, spacing, component patterns, canvas styling,
+  the structural pass history that shaped the current chrome.
+- **[ROADMAP.md](ROADMAP.md)** — what's shipped, what's next
+  (DuckDB, autocomplete polish, scale work), known limitations,
+  domain invariants, open questions.
+
+## License & attribution
+
+Internal tool. All commit history is public on the project's git
+repository; the commit messages carry the *why* behind the code (see
+[DEVELOPPER.md §15](DEVELOPPER.md#15-commit-workflow)). Contributions
+follow the workflow in DEVELOPPER.md.

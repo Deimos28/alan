@@ -5,7 +5,8 @@
 // directly. The CodeMirror integration is provided by `buildCompletionSource`,
 // which adapts the pure ranker into a `CompletionSource`.
 //
-// Phase 1 scope (per docs/expression-editor-autocomplete.md §7):
+// Phase 1 scope (per DEVELOPPER.md §11 + ROADMAP.md "Expression-editor
+// autocomplete" — phases 2-5 listed there):
 //   - Column names from the schema, hardcoded function list, hardcoded
 //     keyword list. Single flat list, no grouping, no badges, no type-aware
 //     ranking, no fuzzy/subsequence matching.
