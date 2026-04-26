@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeHiddenIds, getVisibleProxy, computeLiftedEdges, computeVisibility } from "./visibility";
+import { computeHiddenIds, getVisibleProxy, computeLiftedEdges, computeVisibility, computeVisualLeaves, pairKey } from "./visibility";
 import type { BudaNode, BudaEdge } from "./graph";
 
 // ---------------------------------------------------------------------------
@@ -282,5 +282,223 @@ describe("computeVisibility — ruleHiddenEdgeIds", () => {
     );
     expect(liftedEdges).toHaveLength(1);
     expect(liftedEdges[0].canonicalEdgeId).toBe("e2");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// pairKey — undirected key normalisation
+// ---------------------------------------------------------------------------
+
+describe("pairKey", () => {
+  it("returns identical keys regardless of argument order", () => {
+    expect(pairKey("x", "y")).toBe(pairKey("y", "x"));
+  });
+
+  it("differs when the pair differs", () => {
+    expect(pairKey("a", "b")).not.toBe(pairKey("a", "c"));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// computeVisualLeaves — the foundation of the Visual Leaves Only rule
+// ---------------------------------------------------------------------------
+
+describe("computeVisualLeaves", () => {
+  it("a node with no children is a visual leaf", () => {
+    const nodes = [node("a"), node("b")];
+    const vl = computeVisualLeaves(nodes, new Set(), new Set());
+    expect(vl.has("a")).toBe(true);
+    expect(vl.has("b")).toBe(true);
+  });
+
+  it("a parent that is NOT collapsed is NOT a visual leaf (expanded parent)", () => {
+    const nodes = [node("p"), node("c", "p")];
+    const vl = computeVisualLeaves(nodes, new Set(), new Set());
+    expect(vl.has("p")).toBe(false);
+    expect(vl.has("c")).toBe(true); // child is a leaf
+  });
+
+  it("a parent that IS collapsed IS a visual leaf", () => {
+    const nodes = [node("p"), node("c", "p")];
+    const vl = computeVisualLeaves(nodes, new Set(["p"]), new Set(["c"]));
+    expect(vl.has("p")).toBe(true);
+    expect(vl.has("c")).toBe(false); // child is collapse-hidden
+  });
+
+  it("a hidden node is never a visual leaf, even if it has no children", () => {
+    const nodes = [node("a")];
+    const vl = computeVisualLeaves(nodes, new Set(), new Set(["a"]));
+    expect(vl.has("a")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// computeVisibility — Visual Leaves Only rule (stage 4b).
+//
+// Fixture: groupA contains a1; groupB contains b1; four edges between them
+//   e1: a1—b1   (leaf↔leaf)
+//   e2: groupA—b1   (parent↔leaf)
+//   e3: groupA—groupB  (parent↔parent)
+//   e4: a1—groupB   (leaf↔parent)
+//
+// Spec table — only ONE edge is visible per scenario:
+//   both expanded         → a1—b1 (solid)
+//   A expanded, B collapsed → a1—groupB (dashed; merges e1+e4)
+//   A collapsed, B expanded → groupA—b1 (dashed; merges e1+e2)
+//   both collapsed         → groupA—groupB (dashed; merges all four)
+// ---------------------------------------------------------------------------
+
+describe("computeVisibility — Visual Leaves Only (stage 4b)", () => {
+  function fixture() {
+    const nodes = [
+      node("groupA"),
+      node("a1", "groupA"),
+      node("groupB"),
+      node("b1", "groupB"),
+    ];
+    const edges = [
+      edge("e1", "a1",     "b1"),
+      edge("e2", "groupA", "b1"),
+      edge("e3", "groupA", "groupB"),
+      edge("e4", "a1",     "groupB"),
+    ];
+    return { nodes, edges, nextId: 10 };
+  }
+
+  // Helper: assert exactly one rendered edge (canonical or lifted) at the
+  // expected pair, with the expected style ("solid" = canonical survives,
+  // "dashed" = lifted/merged), and report the expected underlying canonical
+  // ids in any order.
+  function assertOneVisible(
+    res: ReturnType<typeof computeVisibility>,
+    expected: { pair: [string, string]; style: "solid" | "dashed"; underlyings: string[] },
+  ) {
+    const survivingCanonical = ["e1", "e2", "e3", "e4"].filter(id => !res.hiddenEdgeIds.has(id));
+    if (expected.style === "solid") {
+      expect(survivingCanonical).toEqual(expected.underlyings);
+      expect(res.liftedEdges).toHaveLength(0);
+    } else {
+      expect(survivingCanonical).toHaveLength(0);
+      expect(res.liftedEdges).toHaveLength(1);
+      const le = res.liftedEdges[0];
+      expect(pairKey(le.a, le.b)).toBe(pairKey(...expected.pair));
+      expect([...le.underlyingCanonicalIds].sort()).toEqual([...expected.underlyings].sort());
+    }
+  }
+
+  it("scenario 1 — both expanded: only the leaf↔leaf canonical (solid) renders", () => {
+    const res = computeVisibility(fixture(), new Set());
+    assertOneVisible(res, { pair: ["a1", "b1"], style: "solid", underlyings: ["e1"] });
+  });
+
+  it("scenario 2 — A expanded, B collapsed: a1↔groupB dashed, merging e1+e4", () => {
+    const res = computeVisibility(fixture(), new Set(["groupB"]));
+    assertOneVisible(res, { pair: ["a1", "groupB"], style: "dashed", underlyings: ["e1", "e4"] });
+  });
+
+  it("scenario 3 — A collapsed, B expanded: groupA↔b1 dashed, merging e1+e2", () => {
+    const res = computeVisibility(fixture(), new Set(["groupA"]));
+    assertOneVisible(res, { pair: ["groupA", "b1"], style: "dashed", underlyings: ["e1", "e2"] });
+  });
+
+  it("scenario 4 — both collapsed: groupA↔groupB dashed, merging all four", () => {
+    const res = computeVisibility(fixture(), new Set(["groupA", "groupB"]));
+    assertOneVisible(res, {
+      pair: ["groupA", "groupB"],
+      style: "dashed",
+      underlyings: ["e1", "e2", "e3", "e4"],
+    });
+  });
+
+  // Regression / additional coverage —————————————————————————————————
+
+  it("an explicit edge between two expanded parents is culled (no canonical, no lifted)", () => {
+    // Two top-level parents with one child each, NO leaf↔leaf edges. The
+    // sole canonical edge is parent↔parent with both expanded. Result:
+    // nothing visible.
+    const nodes = [
+      node("p1"), node("c1", "p1"),
+      node("p2"), node("c2", "p2"),
+    ];
+    const edges = [edge("e", "p1", "p2")];
+    const res = computeVisibility({ nodes, edges, nextId: 5 }, new Set());
+    expect(res.hiddenEdgeIds.has("e")).toBe(true);
+    expect(res.liftedEdges).toHaveLength(0);
+  });
+
+  it("an explicit edge between two collapsed parents survives as a single dashed merged edge", () => {
+    const nodes = [
+      node("p1"), node("c1", "p1"),
+      node("p2"), node("c2", "p2"),
+    ];
+    const edges = [edge("e", "p1", "p2")];
+    const res = computeVisibility(
+      { nodes, edges, nextId: 5 },
+      new Set(["p1", "p2"]),
+    );
+    expect(res.hiddenEdgeIds.has("e")).toBe(true); // suppressed as canonical
+    expect(res.liftedEdges).toHaveLength(1);
+    expect(res.liftedEdges[0].underlyingCanonicalIds).toEqual(["e"]);
+  });
+
+  it("an explicit edge between expanded and collapsed parents is culled", () => {
+    const nodes = [
+      node("p1"), node("c1", "p1"),
+      node("p2"), node("c2", "p2"),
+    ];
+    const edges = [edge("e", "p1", "p2")];
+    // p1 expanded, p2 collapsed
+    const res = computeVisibility({ nodes, edges, nextId: 5 }, new Set(["p2"]));
+    expect(res.hiddenEdgeIds.has("e")).toBe(true);
+    expect(res.liftedEdges).toHaveLength(0);
+  });
+
+  it("a leaf↔leaf edge with no parent involvement still renders solid (no false positive merging)", () => {
+    const nodes = [node("a"), node("b")];
+    const edges = [edge("e", "a", "b")];
+    const res = computeVisibility({ nodes, edges, nextId: 3 }, new Set());
+    expect(res.hiddenEdgeIds.has("e")).toBe(false);
+    expect(res.liftedEdges).toHaveLength(0);
+  });
+
+  it("Step 6 still lifts inner-canonical edges when only one side has hidden descendants", () => {
+    // p1 collapsed with child a1; p2 is a top-level leaf (no children).
+    // Edge a1—p2: a1 is hidden, p2 is a leaf. Lifts to p1—p2. Both visual
+    // leaves (p1 collapsed parent, p2 leaf) → renders dashed.
+    const nodes = [node("p1"), node("a1", "p1"), node("p2")];
+    const edges = [edge("e", "a1", "p2")];
+    const res = computeVisibility({ nodes, edges, nextId: 4 }, new Set(["p1"]));
+    expect(res.hiddenEdgeIds.has("e")).toBe(true);
+    expect(res.liftedEdges).toHaveLength(1);
+    expect(pairKey(res.liftedEdges[0].a, res.liftedEdges[0].b))
+      .toBe(pairKey("p1", "p2"));
+    expect(res.liftedEdges[0].underlyingCanonicalIds).toEqual(["e"]);
+  });
+
+  it("a lifted edge whose proxy lands on an expanded parent is dropped", () => {
+    // p1 expanded with child a1; collapsed p2 with child b1. Edge a1—b1.
+    // After lift: a1—p2 (b1 collapse-hidden lifts to p2). a1 is a visual
+    // leaf, p2 is a collapsed parent (visual leaf) — keep this one. But
+    // contrast with the case where the lift would land on an expanded
+    // parent: that's what this test guards. We invert the collapse — p1
+    // collapsed (a1 hidden), p2 expanded (b1 visible). Edge a1—b1 →
+    // proxy a1 to p1, b1 stays. Lifted p1—b1: b1 visual leaf, p1 visual
+    // leaf → keep. Now add a second edge a1—p2 (parent endpoint). It
+    // would lift to p1—p2; p2 is an expanded parent → dropped.
+    const nodes = [
+      node("p1"), node("a1", "p1"),
+      node("p2"), node("b1", "p2"),
+    ];
+    const edges = [
+      edge("e1", "a1", "b1"),
+      edge("e2", "a1", "p2"),
+    ];
+    const res = computeVisibility({ nodes, edges, nextId: 5 }, new Set(["p1"]));
+    // e1 lifts to p1—b1 (kept)
+    // e2 would lift to p1—p2 (p2 expanded parent) → dropped
+    expect(res.liftedEdges).toHaveLength(1);
+    expect(pairKey(res.liftedEdges[0].a, res.liftedEdges[0].b))
+      .toBe(pairKey("p1", "b1"));
+    expect(res.liftedEdges[0].underlyingCanonicalIds).toEqual(["e1"]);
   });
 });

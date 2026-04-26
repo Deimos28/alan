@@ -131,6 +131,40 @@ export function pairKey(p: string, q: string): string {
 }
 
 // ---------------------------------------------------------------------------
+// Visual leaves — the foundation of the "Visual Leaves Only" rule.
+//
+// A node is a *visual leaf* when it is the most concrete representation of
+// itself currently visible on the canvas:
+//   - It has no children in the canonical graph (a true leaf), OR
+//   - It has children but is collapsed, so its descendants are hidden and
+//     the node itself stands in for them.
+//
+// Hidden nodes are never visual leaves.
+//
+// Edges only render between visual leaves. A canonical edge whose endpoint
+// is an *expanded parent* (has children, not collapsed) creates the
+// "compound graph hairball": the abstract parent-to-parent line competes
+// visually with the granular child-to-child edges that already encode the
+// same relationship at higher fidelity. Step 5 culls such edges.
+// ---------------------------------------------------------------------------
+
+export function computeVisualLeaves(
+  nodes: BudaNode[],
+  collapsed: Set<string>,
+  hiddenIds: Set<string>,
+): Set<string> {
+  const hasChildren = new Set<string>();
+  for (const n of nodes) if (n.parent !== null) hasChildren.add(n.parent);
+  const out = new Set<string>();
+  for (const n of nodes) {
+    if (hiddenIds.has(n.id)) continue;
+    if (!hasChildren.has(n.id)) out.add(n.id);   // true leaf
+    else if (collapsed.has(n.id)) out.add(n.id); // collapsed parent
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // computeVisibility — convenience wrapper returning everything at once.
 // ---------------------------------------------------------------------------
 
@@ -154,6 +188,7 @@ export function computeVisibility(
   const hiddenIds = new Set([...collapseHidden, ...ruleHiddenNodeIds]);
 
   const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
+  const visualLeaves = computeVisualLeaves(graph.nodes, collapsed, hiddenIds);
 
   // Edge lifting only applies to collapse-hidden endpoints.
   // Edges ineligible for lifting (spec §4.2–4.4):
@@ -168,20 +203,75 @@ export function computeVisibility(
       !ruleHiddenNodeIds.has(e.b) &&
       !ruleHiddenEdgeIds.has(e.id),
   );
-  const liftedEdges = computeLiftedEdges(eligibleForLift, nodeMap, collapseHidden);
+  let liftedEdges = computeLiftedEdges(eligibleForLift, nodeMap, collapseHidden);
 
-  // Canonical edge hidden if either endpoint is in the combined hidden set,
-  // OR the edge is itself rule-hidden by an edgeVisibility rule / override.
+  // -----------------------------------------------------------------------
+  // Step 5 — Visual Leaves Only canonical cull.
+  // A canonical edge renders only if BOTH endpoints are visual leaves. This
+  // subsumes the legacy "endpoint hidden" cull (hidden nodes aren't visual
+  // leaves) and adds the expanded-parent cull (the hairball fix). Edges
+  // explicitly rule-hidden via edgeVisibility are also culled.
+  // -----------------------------------------------------------------------
   const hiddenEdgeIds = new Set(
     graph.edges
       .filter(
         (e) =>
-          hiddenIds.has(e.a) ||
-          hiddenIds.has(e.b) ||
+          !visualLeaves.has(e.a) ||
+          !visualLeaves.has(e.b) ||
           ruleHiddenEdgeIds.has(e.id),
       )
       .map((e) => e.id),
   );
+
+  // -----------------------------------------------------------------------
+  // Step 6 (post-lift) — drop lifted edges with an expanded-parent endpoint.
+  // The lifted-edge analogue of the visual-leaves rule: a lifted edge that
+  // would land on an expanded parent is just as much hairball noise as a
+  // canonical edge would have been.
+  // -----------------------------------------------------------------------
+  liftedEdges = liftedEdges.filter(
+    (le) => visualLeaves.has(le.a) && visualLeaves.has(le.b),
+  );
+
+  // -----------------------------------------------------------------------
+  // Step 7 — Canonical-wins-as-dashed merge.
+  // For each surviving canonical edge whose endpoints involve at least one
+  // collapsed parent, the rendered visual should be the dashed lifted style
+  // (signalling "abstraction over hidden content"). If a lifted edge already
+  // exists at the same pairKey, absorb the canonical's id into its
+  // underlyingCanonicalIds so the inspector reaches it; otherwise synthesise
+  // a new lifted entry from the canonical. Either way the canonical's
+  // direct render is suppressed.
+  //
+  // The leaf↔leaf case (no collapsed parent) skips this — the canonical
+  // renders solid as before.
+  // -----------------------------------------------------------------------
+  const liftedByPair = new Map<string, LiftedEdge>();
+  for (const le of liftedEdges) liftedByPair.set(pairKey(le.a, le.b), le);
+
+  for (const e of graph.edges) {
+    if (hiddenEdgeIds.has(e.id)) continue; // already culled by Step 5
+    const aIsCollapsedParent = collapsed.has(e.a);
+    const bIsCollapsedParent = collapsed.has(e.b);
+    if (!aIsCollapsedParent && !bIsCollapsedParent) continue; // pure leaf↔leaf, render solid
+
+    const key = pairKey(e.a, e.b);
+    const existing = liftedByPair.get(key);
+    if (existing) {
+      existing.underlyingCanonicalIds.push(e.id);
+    } else {
+      const synthesised: LiftedEdge = {
+        id: `lifted:${e.id}`,
+        a: e.a,
+        b: e.b,
+        canonicalEdgeId: e.id,
+        underlyingCanonicalIds: [e.id],
+      };
+      liftedEdges.push(synthesised);
+      liftedByPair.set(key, synthesised);
+    }
+    hiddenEdgeIds.add(e.id);
+  }
 
   return { hiddenIds, liftedEdges, hiddenEdgeIds };
 }

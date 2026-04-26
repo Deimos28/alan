@@ -1,0 +1,3 @@
+__rowId,group,leaf,connected_to
+a1,GroupA,a1,rows:b1;GroupB
+b1,GroupB,b1,GroupA

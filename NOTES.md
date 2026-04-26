@@ -12,6 +12,18 @@ in the current stage. Keep one-liners; the goal is to remember, not to plan.
   the same anchor (text-valign:"bottom") so the canvas reads consistently.
   Don't move labels inside the rectangle or above the border.
 
+## Fixtures
+
+- `case-l-visual-leaves.csv` — exercises the Visual Leaves Only rule
+  (ARCHITECTURE.md). Import settings: hierarchy = `group`, `leaf`; edge
+  column = `connected_to`. Produces three of the four spec edges
+  (`a1—b1`, `a1—groupB`, `groupA—b1`). The fourth, `groupA—groupB`,
+  cannot come from the CSV — `buildGraphFromProjection` always uses the
+  row's leaf as the edge source. Create it manually after import:
+  shift-select the two group nodes on the canvas and click "Connect
+  nodes". Then exercise the four collapse states from ARCHITECTURE.md's
+  Visual Leaves Only worked example.
+
 ## From stage 2
 
 - Inspector Reset buttons at `text-[11px]` are tertiary in spirit but

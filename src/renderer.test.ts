@@ -669,3 +669,69 @@ describe("renderGraph — stage 1 visual contracts", () => {
     expect(parseFloat(cy.getElementById(nodeId).style("border-width") as string)).toBe(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Stage 4b — Visual Leaves Only (e2e through the renderer)
+//
+// The pure-function logic is exhaustively tested in visibility.test.ts. This
+// block confirms the renderer integrates correctly: the cy instance ends up
+// with the right edges hidden and the right lifted edges added.
+// ---------------------------------------------------------------------------
+
+describe("renderGraph — Visual Leaves Only (stage 4b)", () => {
+  let cy: Core;
+  beforeEach(() => { cy = headless(); });
+
+  it("scenario 1 (both expanded): only the leaf↔leaf canonical edge displays", () => {
+    // Build the 4-edge fixture from the spec: groupA{a1}, groupB{b1},
+    // edges e1 a1-b1, e2 groupA-b1, e3 groupA-groupB, e4 a1-groupB.
+    const r1 = addNode(emptyGraph(), { x: 0,   y: 0 }, null, "groupA");
+    const r2 = addNode(r1.graph,     { x: 10,  y: 10 }, r1.nodeId, "a1");
+    const r3 = addNode(r2.graph,     { x: 100, y: 0 }, null, "groupB");
+    const r4 = addNode(r3.graph,     { x: 110, y: 10 }, r3.nodeId, "b1");
+    const r5 = addEdge(r4.graph, r2.nodeId, r4.nodeId);                 // e1 a1-b1
+    const r6 = addEdge(r5.graph, r1.nodeId, r4.nodeId);                 // e2 groupA-b1
+    const r7 = addEdge(r6.graph, r1.nodeId, r3.nodeId);                 // e3 groupA-groupB
+    const r8 = addEdge(r7.graph, r2.nodeId, r3.nodeId);                 // e4 a1-groupB
+    const [e1, e2, e3, e4] = r8.graph.edges.map(e => e.id);
+    renderGraph(cy, r8.graph, defaultAppState());
+
+    // e1 (a1-b1) is the only canonical that should display.
+    expect(cy.getElementById(e1).style("display")).toBe("element");
+    expect(cy.getElementById(e2).style("display")).toBe("none");
+    expect(cy.getElementById(e3).style("display")).toBe("none");
+    expect(cy.getElementById(e4).style("display")).toBe("none");
+    // No lifted edges because nothing is collapsed / hidden.
+    expect(cy.edges(".lifted").length).toBe(0);
+  });
+
+  it("scenario 4 (both collapsed): one dashed lifted edge replaces all four canonical", () => {
+    const r1 = addNode(emptyGraph(), { x: 0,   y: 0 }, null, "groupA");
+    const r2 = addNode(r1.graph,     { x: 10,  y: 10 }, r1.nodeId, "a1");
+    const r3 = addNode(r2.graph,     { x: 100, y: 0 }, null, "groupB");
+    const r4 = addNode(r3.graph,     { x: 110, y: 10 }, r3.nodeId, "b1");
+    const r5 = addEdge(r4.graph, r2.nodeId, r4.nodeId);
+    const r6 = addEdge(r5.graph, r1.nodeId, r4.nodeId);
+    const r7 = addEdge(r6.graph, r1.nodeId, r3.nodeId);
+    const r8 = addEdge(r7.graph, r2.nodeId, r3.nodeId);
+    const canonicalIds = r8.graph.edges.map(e => e.id);
+
+    const appState: AppState = {
+      ...defaultAppState(),
+      collapsed: new Set([r1.nodeId, r3.nodeId]),
+    };
+    renderGraph(cy, r8.graph, appState);
+
+    // Every canonical edge should be hidden.
+    for (const id of canonicalIds) {
+      expect(cy.getElementById(id).style("display")).toBe("none");
+    }
+    // Exactly one lifted edge should exist, with both endpoints at the
+    // collapsed parents.
+    const lifted = cy.edges(".lifted");
+    expect(lifted.length).toBe(1);
+    const liftedEl = lifted[0];
+    const endpoints = [liftedEl.data("source"), liftedEl.data("target")].sort();
+    expect(endpoints).toEqual([r1.nodeId, r3.nodeId].sort());
+  });
+});

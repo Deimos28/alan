@@ -28,6 +28,74 @@ write to `appState`. When the renderer calls `.select()` programmatically, it
 fires those events, creating a loop. The current design is safe precisely because
 those listeners don't exist.
 
+## Visual Leaves Only
+
+Edges only render between **visual leaves**. A node is a visual leaf when
+it is the most concrete representation of itself currently visible on the
+canvas:
+
+- it has no children in the canonical graph (a true leaf), OR
+- it has children but is collapsed (its descendants are hidden, so it
+  stands in for them).
+
+A node that is hidden (collapse-hidden, rule-hidden) is not a visual leaf.
+A node with visible children — an *expanded parent* — is also not a visual
+leaf, because the canvas already shows the more concrete representation of
+its descendants.
+
+This rule fixes the "compound graph hairball": an explicit edge between two
+expanded parents (e.g. `GroupA → GroupB`) draws a high-level abstract line
+on top of however many granular child-to-child edges already encode that
+same relationship at higher fidelity. Culling the abstract edge lets the
+fidelity speak for itself.
+
+The rule has three sub-rules, executed in `computeVisibility`
+(`src/visibility.ts`):
+
+1. **Step 5 — canonical cull.** Render a canonical edge only if both
+   endpoints are visual leaves. (Subsumes the legacy "endpoint hidden" cull
+   because hidden nodes aren't visual leaves either.)
+
+2. **Step 6 post-filter — drop lifted edges with expanded-parent endpoints.**
+   The lifted-edge analogue of the canonical cull: a lifted edge that would
+   land on an expanded parent is just as much hairball noise.
+
+3. **Step 7 — canonical-wins-as-dashed merge.** For each surviving canonical
+   edge whose endpoints involve at least one collapsed parent, the rendered
+   visual is the dashed lifted style (signalling abstraction over hidden
+   content). If a lifted edge already exists at the same `pairKey`, the
+   canonical's id is absorbed into its `underlyingCanonicalIds` so the
+   inspector can still reach it; otherwise a new lifted entry is synthesised
+   from the canonical. Either way the canonical's direct render is
+   suppressed. The leaf↔leaf case (no collapsed parent involved) skips this
+   — those edges render solid.
+
+### Worked example
+
+Fixture (4 edges between two parents and their children — see
+`case-l-visual-leaves.csv`):
+
+```
+groupA { a1 }   groupB { b1 }
+edges:  a1—b1   groupA—b1   groupA—groupB   a1—groupB
+```
+
+| Collapse state | Visible edge | Style | Underlying canonical IDs |
+|---|---|---|---|
+| both expanded | `a1—b1` | solid | one |
+| A expanded, B collapsed | `a1—groupB` | **dashed** | two (lift of `a1—b1` + canonical `a1—groupB`) |
+| A collapsed, B expanded | `groupA—b1` | **dashed** | two (lift of `a1—b1` + canonical `groupA—b1`) |
+| both collapsed | `groupA—groupB` | **dashed** | all four |
+
+In every collapsed scenario the user sees one dashed edge; clicking it
+opens the inspector and reveals every canonical edge it represents.
+Heterogeneous styling (the existing `⚠ N` stripe for disagreeing rule
+colours) carries over via the renderer's existing
+`runtimeRenderState`-driven logic.
+
+The pure algorithm is in `computeVisibility`; the four scenarios are pinned
+in `visibility.test.ts` ("Visual Leaves Only (stage 4b)").
+
 ## Edges are undirected
 
 `BudaEdge` stores its two endpoints as `{ a, b }`, not `{ source, target }`.
