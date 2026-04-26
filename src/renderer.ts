@@ -256,13 +256,17 @@ export function renderGraph(
     }
   }
 
-  // Add missing canonical edges.
+  // Add missing canonical edges. Cytoscape's edge data API requires the
+  // keys `source` and `target`; this is the single translation boundary
+  // where our undirected `(edge.a, edge.b)` shape is mapped to the
+  // library's directed naming. Order is incidental — a bidirectional
+  // visual treatment in the stylesheet keeps edges undirected on screen.
   for (const edge of graph.edges) {
     const cached = runtimeRenderState.get(edge.id);
     if (cy.getElementById(edge.id).length === 0) {
       const added = cy.add({
         group: "edges",
-        data: { id: edge.id, source: edge.source, target: edge.target },
+        data: { id: edge.id, source: edge.a, target: edge.b },
       });
       if (cached?.colour) added.style("line-color", cached.colour);
       if (cached?.width !== undefined) added.style("width", cached.width);
@@ -314,13 +318,15 @@ export function renderGraph(
     const existing = cy.getElementById(lifted.id);
     if (
       existing.length === 0 ||
-      existing.data("source") !== lifted.source ||
-      existing.data("target") !== lifted.target
+      existing.data("source") !== lifted.a ||
+      existing.data("target") !== lifted.b
     ) {
       existing.remove();
       cy.add({
         group: "edges",
-        data: { id: lifted.id, source: lifted.source, target: lifted.target },
+        // Cytoscape boundary translation: undirected (lifted.a, lifted.b)
+        // → directed source/target.
+        data: { id: lifted.id, source: lifted.a, target: lifted.b },
         classes: "lifted",
       });
     }
@@ -373,13 +379,13 @@ export function renderGraph(
       const stripeExisting = cy.getElementById(stripeId);
       if (
         stripeExisting.length === 0 ||
-        stripeExisting.data("source") !== lifted.source ||
-        stripeExisting.data("target") !== lifted.target
+        stripeExisting.data("source") !== lifted.a ||
+        stripeExisting.data("target") !== lifted.b
       ) {
         stripeExisting.remove();
         cy.add({
           group: "edges",
-          data: { id: stripeId, source: lifted.source, target: lifted.target },
+          data: { id: stripeId, source: lifted.a, target: lifted.b },
           classes: "lifted",
         });
       }

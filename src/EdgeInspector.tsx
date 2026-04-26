@@ -35,7 +35,7 @@ const VIS_TOKENS:   VisibilityToken[] = ["visible","hidden"];
 // ---------------------------------------------------------------------------
 // Local aliases — Section / Row are the shared inspector primitives.
 // EdgeInspector's label column is narrower than NodeInspector's (60 vs 110)
-// because edge labels (Source / Target) are short.
+// because edge endpoint labels (a, b) are short.
 // ---------------------------------------------------------------------------
 
 const Section = InspectorSection;
@@ -138,8 +138,8 @@ function OverrideTokenGroup<T extends string>({
 
 interface Props {
   edge: BudaEdge;
-  sourceNode: BudaNode | undefined;
-  targetNode: BudaNode | undefined;
+  aNode: BudaNode | undefined;
+  bNode: BudaNode | undefined;
   overrides: ManualOverrides[string];
   hasAnyOverride: boolean;
   onSetOverride: (property: TargetProperty, value: StyleToken) => void;
@@ -157,20 +157,20 @@ interface Props {
 // ---------------------------------------------------------------------------
 
 export default function EdgeInspector({
-  edge, sourceNode, targetNode,
+  edge, aNode, bNode,
   overrides, hasAnyOverride,
   onSetOverride, onClearOverride, onClearAllOverrides,
   trace, ruleSets,
 }: Props) {
-  const aLabel = sourceNode?.label ?? edge.source;
-  const bLabel = targetNode?.label ?? edge.target;
+  const aLabel = aNode?.label ?? edge.a;
+  const bLabel = bNode?.label ?? edge.b;
 
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Header */}
       <div className="px-8 py-6 border-b border-(--color-divider) flex items-center gap-2">
         <span className="flex-1 text-sm font-semibold text-(--color-fg-strong) overflow-hidden text-ellipsis whitespace-nowrap">
-          Edge: {aLabel} → {bLabel}
+          Edge: {aLabel} — {bLabel}
         </span>
         {hasAnyOverride && (
           <span title="Manual overrides active" className="text-sm text-(--color-override)">◆</span>
@@ -188,10 +188,11 @@ export default function EdgeInspector({
         />
       )}
 
-      {/* ENDPOINTS */}
+      {/* ENDPOINTS — labels mirror the predicate language (a, b). Edges
+          are undirected; the order is incidental, with no semantic. */}
       <Section title="Endpoints">
-        <Row label="source" value={aLabel} />
-        <Row label="target" value={bLabel} />
+        <Row label="a" value={aLabel} />
+        <Row label="b" value={bLabel} />
       </Section>
 
       {/* STYLE OVERRIDE */}

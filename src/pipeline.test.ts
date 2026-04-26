@@ -87,7 +87,7 @@ describe("runStylePipeline — runtimeRenderState population", () => {
   it("edge rule `a.level_1 = 'Node n1'` fires on a manually-created two-node graph", () => {
     const n1: BudaNode = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
     const n2: BudaNode = { id: "n2", label: "Node n2", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
-    const graph: Graph = { nodes: [n1, n2], edges: [{ id: "e1", source: "n1", target: "n2" }], nextId: 3 };
+    const graph: Graph = { nodes: [n1, n2], edges: [{ id: "e1", a: "n1", b: "n2" }], nextId: 3 };
     const ruleSets: ViewRuleSets = {
       ...emptyViewRuleSets(),
       edgeColour: [{ id: "r1", predicate: "a.level_1 = 'Node n1'", property: "edgeColour", value: "red" }],
@@ -101,7 +101,7 @@ describe("runStylePipeline — runtimeRenderState population", () => {
     // Regression guard: old behaviour preserved when projection is absent.
     const n1: BudaNode = { id: "n1", label: "Node n1", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
     const n2: BudaNode = { id: "n2", label: "Node n2", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
-    const graph: Graph = { nodes: [n1, n2], edges: [{ id: "e1", source: "n1", target: "n2" }], nextId: 3 };
+    const graph: Graph = { nodes: [n1, n2], edges: [{ id: "e1", a: "n1", b: "n2" }], nextId: 3 };
     const ruleSets: ViewRuleSets = {
       ...emptyViewRuleSets(),
       edgeColour: [{ id: "r1", predicate: "a.level_1 = 'Node n1'", property: "edgeColour", value: "red" }],
@@ -335,7 +335,7 @@ describe("runStylePipeline — partial ruleSets", () => {
 
 function mkGraphWithEdge(
   nodes: BudaNode[],
-  edge: { id: string; source: string; target: string },
+  edge: { id: string; a: string; b: string },
 ): Graph {
   return { nodes, edges: [edge], nextId: nodes.length + 2 };
 }
@@ -347,7 +347,7 @@ describe("runStylePipeline — edge rules", () => {
     mkRow("rb", { owner: "product",  calls: "30" }),
   ];
   const nodes = [mkLeaf("na", "ra"), mkLeaf("nb", "rb")];
-  const edge  = { id: "e1", source: "na", target: "nb" };
+  const edge  = { id: "e1", a: "na", b: "nb" };
   const graph = mkGraphWithEdge(nodes, edge);
 
   it("writes a CachedEdgeStyle entry for every canonical edge", () => {
@@ -409,7 +409,7 @@ describe("runStylePipeline — edge rules", () => {
   it("edge rule evaluates symmetrically — a.owner != b.owner fires regardless of edge direction", () => {
     const reversed = {
       ...graph,
-      edges: [{ id: "e1", source: "nb", target: "na" }], // direction flipped
+      edges: [{ id: "e1", a: "nb", b: "na" }], // endpoint order flipped
     };
     const ruleSets: ViewRuleSets = {
       ...emptyViewRuleSets(),
@@ -427,7 +427,7 @@ describe("runStylePipeline — edge rules", () => {
     // set; a skipped edge stays absent from runtimeRenderState.
     const broken: Graph = {
       nodes: [mkLeaf("na", "ra")],
-      edges: [{ id: "e1", source: "na", target: "missing" }],
+      edges: [{ id: "e1", a: "na", b: "missing" }],
       nextId: 5,
     };
     const ruleSets: ViewRuleSets = {

@@ -85,8 +85,8 @@ export function runStylePipeline(
   // (e.g. an edge into a collapsed grouping node) — null data, real
   // aggregates and system vars.
   for (const edge of graph.edges) {
-    const nodeA = nodeById.get(edge.source);
-    const nodeB = nodeById.get(edge.target);
+    const nodeA = nodeById.get(edge.a);
+    const nodeB = nodeById.get(edge.b);
     // Defensive: if either endpoint is missing (stale graph state), the
     // edge can't be styled. Skip — the renderer will cull it anyway.
     if (!nodeA || !nodeB) continue;

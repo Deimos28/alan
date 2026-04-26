@@ -319,7 +319,7 @@ describe("Phase 5 — edge inspector", () => {
       mutate(draft => {
         const view = draft.views.find(v => v.id === draft.activeViewId);
         if (!view) return;
-        view.graph.edges.push({ id: "e-test", source: a, target: b });
+        view.graph.edges.push({ id: "e-test", a, b });
         view.graph.nextId = view.graph.nextId + 1;
       });
     });
@@ -330,10 +330,10 @@ describe("Phase 5 — edge inspector", () => {
     render(<App />);
     const edgeId = await addTwoNodesAndEdge();
     await selectNodeInCy(edgeId); // Cy tap handler routes by id, same helper works for edges
-    // Header format: "Edge: <srcLabel> → <tgtLabel>". Labels are "Node n1" /
-    // "Node n2" (default). The arrow uniquely identifies the EdgeInspector
-    // header since Cy labels don't contain "→".
-    expect(screen.getByText(/Edge: .*→.*/)).toBeTruthy();
+    // Header format: "Edge: <aLabel> — <bLabel>". Labels are "Node n1" /
+    // "Node n2" (default). The em-dash uniquely identifies the
+    // EdgeInspector header since Cy labels don't contain " — ".
+    expect(screen.getByText(/Edge: .* — .*/)).toBeTruthy();
   });
 
   it("EdgeInspector override pickers write to manualOverrides keyed by edge id", async () => {

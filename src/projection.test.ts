@@ -104,8 +104,8 @@ describe("buildGraphFromProjection", () => {
     expect(g.edges).toHaveLength(1);
     const a = g.nodes.find((n) => n.label === "A")!;
     const b = g.nodes.find((n) => n.label === "B")!;
-    expect(g.edges[0].source).toBe(a.id);
-    expect(g.edges[0].target).toBe(b.id);
+    expect(g.edges[0].a).toBe(a.id);
+    expect(g.edges[0].b).toBe(b.id);
   });
 
   it("silently drops edges to unknown targets", () => {
@@ -226,8 +226,8 @@ describe("buildGraphFromProjection (properties)", () => {
         const g = buildGraphFromProjection(rawData(rows, colNames), colNames);
         const idSet = new Set(g.nodes.map((n) => n.id));
         for (const edge of g.edges) {
-          expect(idSet.has(edge.source)).toBe(true);
-          expect(idSet.has(edge.target)).toBe(true);
+          expect(idSet.has(edge.a)).toBe(true);
+          expect(idSet.has(edge.b)).toBe(true);
         }
       }),
     );

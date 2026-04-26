@@ -154,13 +154,19 @@ export function graphToRawData(graph: Graph): InMemoryDataSource {
   const maxDepth = Math.max(...graph.nodes.map((n) => pathMap.get(n.id)!.length));
   const hierarchyCols = Array.from({ length: maxDepth }, (_, i) => `level_${i + 1}`);
 
+  // Edges are undirected, but `graphToRawData` exports each row's outgoing
+  // links into a single `connected` column — by convention, we serialise
+  // the edge from the `a` endpoint's row, and the resulting CSV reads the
+  // same way it does on import (one row's leaf "connects to" some other
+  // node). The choice of a-as-source is purely a serialisation convention
+  // and carries no semantic.
   const srcToTargets = new Map<string, string[]>();
   for (const edge of graph.edges) {
-    const targetStableKey = stableKeyMap.get(edge.target);
+    const targetStableKey = stableKeyMap.get(edge.b);
     if (!targetStableKey) continue;
-    const list = srcToTargets.get(edge.source) ?? [];
+    const list = srcToTargets.get(edge.a) ?? [];
     list.push(targetStableKey);
-    srcToTargets.set(edge.source, list);
+    srcToTargets.set(edge.a, list);
   }
 
   const rows: RawRow[] = leafNodes.map((node) => {
@@ -273,7 +279,9 @@ export function buildGraphFromProjection(
       [...stableKeyToId.entries()].find(([key]) => key.startsWith(`${targetKey}:depth:`))?.[1] ??
       pathKeyToId.get(targetKey);
     if (srcId && tgtId) {
-      edges.push({ id: newId(), source: srcId, target: tgtId });
+      // Edges are undirected; we name the row's leaf as `a` and the
+      // connected target as `b` purely to mirror the CSV input order.
+      edges.push({ id: newId(), a: srcId, b: tgtId });
     }
   }
 

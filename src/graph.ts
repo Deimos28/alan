@@ -14,10 +14,24 @@ export interface BudaNode {
   annotation: boolean; // true = user-created, not derived from source data
 }
 
+/**
+ * Edges in ALAN are undirected. We store each edge as a pair of node IDs
+ * named `a` and `b`; the order is incidental (it reflects creation order,
+ * usually source-first from CSV import or click order in the UI), and no
+ * downstream code is allowed to attach semantic meaning to a-vs-b.
+ *
+ * The names match the predicate language: edge predicates reference the two
+ * endpoints as `a.foo` and `b.foo`, evaluated symmetrically as `f(a,b) ∨
+ * f(b,a)` so authors don't need to think about which one is which.
+ *
+ * Cytoscape's API requires `source`/`target`. The renderer is the single
+ * translation point that maps `(edge.a, edge.b)` → `{source, target}` when
+ * adding edges to the cy instance. No other file uses those names.
+ */
 export interface BudaEdge {
   id: string;
-  source: string; // node id
-  target: string; // node id
+  a: string; // node id
+  b: string; // node id
 }
 
 export interface Graph {
@@ -108,15 +122,15 @@ export function isAncestorOf(graph: Graph, candidateAncestor: string, nodeId: st
 
 export function addEdge(
   graph: Graph,
-  source: string,
-  target: string,
+  a: string,
+  b: string,
 ): { graph: Graph; edgeId: string | null } {
   // Disallow edges between a node and any of its ancestors/descendants.
-  if (isAncestorOf(graph, source, target) || isAncestorOf(graph, target, source)) {
+  if (isAncestorOf(graph, a, b) || isAncestorOf(graph, b, a)) {
     return { graph, edgeId: null };
   }
   const id = `n${graph.nextId}`;
-  const edge: BudaEdge = { id, source, target };
+  const edge: BudaEdge = { id, a, b };
   return {
     graph: { ...graph, nextId: graph.nextId + 1, edges: [...graph.edges, edge] },
     edgeId: id,
@@ -150,8 +164,8 @@ export function deleteElements(graph: Graph, selectedIds: Set<string>): Graph {
   const edges = graph.edges.filter(
     (e) =>
       !selectedIds.has(e.id) &&
-      !removedNodeIds.has(e.source) &&
-      !removedNodeIds.has(e.target)
+      !removedNodeIds.has(e.a) &&
+      !removedNodeIds.has(e.b)
   );
 
   return { ...graph, nodes, edges };
@@ -305,7 +319,7 @@ export function copyElements(graph: Graph, selectedIds: Set<string>): Clipboard 
   }
   const nodes = graph.nodes.filter((n) => captured.has(n.id));
   const edges = graph.edges.filter(
-    (e) => captured.has(e.source) && captured.has(e.target),
+    (e) => captured.has(e.a) && captured.has(e.b),
   );
   return { nodes, edges };
 }
@@ -332,8 +346,8 @@ export function pasteElements(graph: Graph, clipboard: Clipboard): Graph {
 
   const newEdges: BudaEdge[] = clipboard.edges.map((e) => ({
     id: `n${nextId++}`,
-    source: idMap.get(e.source)!,
-    target: idMap.get(e.target)!,
+    a: idMap.get(e.a)!,
+    b: idMap.get(e.b)!,
   }));
 
   return {

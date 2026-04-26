@@ -7,35 +7,35 @@ import type { BudaEdge, BudaNode } from "./graph";
 
 afterEach(() => { cleanup(); });
 
-const edge: BudaEdge = { id: "e1", source: "n1", target: "n2" };
+const edge: BudaEdge = { id: "e1", a: "n1", b: "n2" };
 const nA: BudaNode = { id: "n1", label: "Alpha", position: { x: 0, y: 0 }, parent: null, sourceRowId: null, annotation: true };
 const nB: BudaNode = { id: "n2", label: "Beta",  position: { x: 0, y: 0 }, parent: null, sourceRowId: null, annotation: true };
 
 describe("EdgeInspector", () => {
-  it("renders the header with source → target labels", () => {
+  it("renders the header with the two endpoint labels separated by an em-dash", () => {
     render(
-      <EdgeInspector edge={edge} sourceNode={nA} targetNode={nB}
+      <EdgeInspector edge={edge} aNode={nA} bNode={nB}
         overrides={{}} hasAnyOverride={false}
         onSetOverride={vi.fn()} onClearOverride={vi.fn()} onClearAllOverrides={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Edge: Alpha → Beta/)).toBeTruthy();
+    expect(screen.getByText(/Edge: Alpha — Beta/)).toBeTruthy();
   });
 
   it("falls back to endpoint ids when node objects are missing", () => {
     render(
-      <EdgeInspector edge={edge} sourceNode={undefined} targetNode={undefined}
+      <EdgeInspector edge={edge} aNode={undefined} bNode={undefined}
         overrides={{}} hasAnyOverride={false}
         onSetOverride={vi.fn()} onClearOverride={vi.fn()} onClearAllOverrides={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Edge: n1 → n2/)).toBeTruthy();
+    expect(screen.getByText(/Edge: n1 — n2/)).toBeTruthy();
   });
 
   it("clicking a colour swatch fires onSetOverride('edgeColour', token)", () => {
     const onSet = vi.fn();
     render(
-      <EdgeInspector edge={edge} sourceNode={nA} targetNode={nB}
+      <EdgeInspector edge={edge} aNode={nA} bNode={nB}
         overrides={{}} hasAnyOverride={false}
         onSetOverride={onSet} onClearOverride={vi.fn()} onClearAllOverrides={vi.fn()}
       />,
@@ -47,7 +47,7 @@ describe("EdgeInspector", () => {
   it("clicking a width button fires onSetOverride('edgeWidth', token)", () => {
     const onSet = vi.fn();
     render(
-      <EdgeInspector edge={edge} sourceNode={nA} targetNode={nB}
+      <EdgeInspector edge={edge} aNode={nA} bNode={nB}
         overrides={{}} hasAnyOverride={false}
         onSetOverride={onSet} onClearOverride={vi.fn()} onClearAllOverrides={vi.fn()}
       />,
@@ -59,7 +59,7 @@ describe("EdgeInspector", () => {
   it("clicking a visibility button fires onSetOverride('edgeVisibility', token)", () => {
     const onSet = vi.fn();
     render(
-      <EdgeInspector edge={edge} sourceNode={nA} targetNode={nB}
+      <EdgeInspector edge={edge} aNode={nA} bNode={nB}
         overrides={{}} hasAnyOverride={false}
         onSetOverride={onSet} onClearOverride={vi.fn()} onClearAllOverrides={vi.fn()}
       />,
@@ -70,7 +70,7 @@ describe("EdgeInspector", () => {
 
   it("shows the ◆ marker and 'Reset all' button when an override exists", () => {
     render(
-      <EdgeInspector edge={edge} sourceNode={nA} targetNode={nB}
+      <EdgeInspector edge={edge} aNode={nA} bNode={nB}
         overrides={{ edgeColour: "red" }} hasAnyOverride={true}
         onSetOverride={vi.fn()} onClearOverride={vi.fn()} onClearAllOverrides={vi.fn()}
       />,
@@ -82,7 +82,7 @@ describe("EdgeInspector", () => {
   it("per-property Reset fires onClearOverride for the right property", () => {
     const onClear = vi.fn();
     render(
-      <EdgeInspector edge={edge} sourceNode={nA} targetNode={nB}
+      <EdgeInspector edge={edge} aNode={nA} bNode={nB}
         overrides={{ edgeColour: "red" }} hasAnyOverride={true}
         onSetOverride={vi.fn()} onClearOverride={onClear} onClearAllOverrides={vi.fn()}
       />,
@@ -98,7 +98,7 @@ describe("EdgeInspector", () => {
   it("'Reset all overrides' fires onClearAllOverrides", () => {
     const onClearAll = vi.fn();
     render(
-      <EdgeInspector edge={edge} sourceNode={nA} targetNode={nB}
+      <EdgeInspector edge={edge} aNode={nA} bNode={nB}
         overrides={{ edgeColour: "red", edgeWidth: "thick" }} hasAnyOverride={true}
         onSetOverride={vi.fn()} onClearOverride={vi.fn()} onClearAllOverrides={onClearAll}
       />,
@@ -109,7 +109,7 @@ describe("EdgeInspector", () => {
 
   it("current colour token highlights its swatch with the accent ring", () => {
     render(
-      <EdgeInspector edge={edge} sourceNode={nA} targetNode={nB}
+      <EdgeInspector edge={edge} aNode={nA} bNode={nB}
         overrides={{ edgeColour: "red" }} hasAnyOverride={true}
         onSetOverride={vi.fn()} onClearOverride={vi.fn()} onClearAllOverrides={vi.fn()}
       />,

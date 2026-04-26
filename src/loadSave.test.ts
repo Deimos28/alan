@@ -363,7 +363,7 @@ describe("loadGraph", () => {
     const sourceLeaf = leaves.find((leaf) => leaf.sourceRowId === "row-1");
     expect(sourceLeaf?.position).toEqual({ x: 333, y: 444 });
     expect(graph.edges).toHaveLength(1);
-    expect(graph.edges[0].source).toBe(sourceLeaf?.id);
+    expect(graph.edges[0].a).toBe(sourceLeaf?.id);
   });
 
   it("loads v2 files with multiple views", async () => {

@@ -254,9 +254,12 @@ function DerivedTable({ graph }: { graph: Graph }) {
   const idToLabel = new Map(graph.nodes.map((n) => [n.id, n.label]));
   const srcToTargets = new Map<string, string[]>();
   for (const edge of graph.edges) {
-    const list = srcToTargets.get(edge.source) ?? [];
-    list.push(idToLabel.get(edge.target) ?? edge.target);
-    srcToTargets.set(edge.source, list);
+    // Edges are undirected; for the derived "Connected" column we list
+    // the b-endpoint label against the a-endpoint's row, mirroring the
+    // CSV serialisation convention used by graphToRawData.
+    const list = srcToTargets.get(edge.a) ?? [];
+    list.push(idToLabel.get(edge.b) ?? edge.b);
+    srcToTargets.set(edge.a, list);
   }
 
   const rows = leafNodes.map((node) => ({

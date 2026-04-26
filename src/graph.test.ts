@@ -125,8 +125,8 @@ describe("addEdge", () => {
     const { graph: g2, nodeId: b } = addNode(g1, { x: 1, y: 1 });
     const { graph: g3 } = addEdge(g2, a, b);
     expect(g3.edges).toHaveLength(1);
-    expect(g3.edges[0].source).toBe(a);
-    expect(g3.edges[0].target).toBe(b);
+    expect(g3.edges[0].a).toBe(a);
+    expect(g3.edges[0].b).toBe(b);
   });
 
   it("returns the new edge's id", () => {
@@ -551,8 +551,8 @@ describe("pasteElements", () => {
     const g4 = pasteElements(g3, cb);
     const pastedEdge = g4.edges[1];
     const pastedIds = new Set(g4.nodes.slice(2).map((n) => n.id));
-    expect(pastedIds.has(pastedEdge.source)).toBe(true);
-    expect(pastedIds.has(pastedEdge.target)).toBe(true);
+    expect(pastedIds.has(pastedEdge.a)).toBe(true);
+    expect(pastedIds.has(pastedEdge.b)).toBe(true);
   });
 
   it("remaps parent references within the clipboard", () => {

@@ -10,8 +10,8 @@ function node(id: string, parent: string | null = null): BudaNode {
   return { id, label: id, parent, sourceRowId: null, position: { x: 0, y: 0 }, annotation: true };
 }
 
-function edge(id: string, source: string, target: string): BudaEdge {
-  return { id, source, target };
+function edge(id: string, a: string, b: string): BudaEdge {
+  return { id, a, b };
 }
 
 // ---------------------------------------------------------------------------
@@ -105,8 +105,8 @@ describe("computeLiftedEdges", () => {
     const hidden = new Set(["child"]);
     const lifted = computeLiftedEdges(edges, nodeMap, hidden);
     expect(lifted).toHaveLength(1);
-    expect(lifted[0].source).toBe("parent");
-    expect(lifted[0].target).toBe("other");
+    expect(lifted[0].a).toBe("parent");
+    expect(lifted[0].b).toBe("other");
     expect(lifted[0].id).toBe("lifted:e1");
   });
 
@@ -115,7 +115,7 @@ describe("computeLiftedEdges", () => {
     const edges = [edge("e1", "a", "child")];
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     const lifted = computeLiftedEdges(edges, nodeMap, new Set(["child"]));
-    expect(lifted[0].target).toBe("parent");
+    expect(lifted[0].b).toBe("parent");
   });
 
   it("drops a lifted edge when both proxies are the same node (self-loop)", () => {
@@ -141,8 +141,8 @@ describe("computeVisibility", () => {
     const { hiddenIds, hiddenEdgeIds, liftedEdges } = computeVisibility(graph, new Set(["a"]));
     expect(hiddenIds.has("b")).toBe(true);
     expect(hiddenEdgeIds.has("e1")).toBe(true);
-    expect(liftedEdges[0].source).toBe("a");
-    expect(liftedEdges[0].target).toBe("c");
+    expect(liftedEdges[0].a).toBe("a");
+    expect(liftedEdges[0].b).toBe("c");
   });
 
   it("produces no lifted edges when both endpoints are visible", () => {
@@ -161,8 +161,8 @@ describe("computeVisibility", () => {
     const graph = { nodes, edges, nextId: 5 };
     const { liftedEdges } = computeVisibility(graph, new Set(["n8"]));
     expect(liftedEdges).toHaveLength(1);
-    expect(liftedEdges[0].source).toBe("n8");
-    expect(liftedEdges[0].target).toBe("c");
+    expect(liftedEdges[0].a).toBe("n8");
+    expect(liftedEdges[0].b).toBe("c");
   });
 
   it("deduplicates when both endpoints are inside different collapsed ancestors that share the same visible proxy pair", () => {
@@ -173,8 +173,8 @@ describe("computeVisibility", () => {
     const graph = { nodes, edges, nextId: 5 };
     const { liftedEdges } = computeVisibility(graph, new Set(["p1", "p2"]));
     expect(liftedEdges).toHaveLength(1);
-    expect(liftedEdges[0].source).toBe("p1");
-    expect(liftedEdges[0].target).toBe("p2");
+    expect(liftedEdges[0].a).toBe("p1");
+    expect(liftedEdges[0].b).toBe("p2");
   });
 });
 
@@ -216,8 +216,8 @@ describe("computeVisibility — ruleHiddenIds", () => {
     const graph = { nodes, edges, nextId: 5 };
     const { liftedEdges } = computeVisibility(graph, new Set(["parent"]), new Set(["x"]));
     expect(liftedEdges).toHaveLength(1);
-    expect(liftedEdges[0].source).toBe("parent");
-    expect(liftedEdges[0].target).toBe("other");
+    expect(liftedEdges[0].a).toBe("parent");
+    expect(liftedEdges[0].b).toBe("other");
   });
 
   it("collapse-hidden + rule-hidden on same node: edge is removed not lifted", () => {

@@ -810,8 +810,8 @@ export default function App() {
   const edgeTrace = useMemo((): Partial<Record<TargetProperty, RuleEvalResult>> => {
     if (!selectedEdge) return {};
     const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
-    const a = nodeById.get(selectedEdge.source);
-    const b = nodeById.get(selectedEdge.target);
+    const a = nodeById.get(selectedEdge.a);
+    const b = nodeById.get(selectedEdge.b);
     if (!a || !b) return {};
     const ctxAB = buildEdgeContext(a, b, augmentedData.rows, effectiveSchema, augmentedData.separator, rollupData.rollup, rollupData.sysVars, effectiveProjection, nodeById);
     const ctxBA = buildEdgeContext(b, a, augmentedData.rows, effectiveSchema, augmentedData.separator, rollupData.rollup, rollupData.sysVars, effectiveProjection, nodeById);
@@ -1204,8 +1204,8 @@ export default function App() {
               <div className="shrink-0 max-h-1/2 overflow-y-auto custom-scrollbar border-t border-(--color-divider)">
                 <EdgeInspector
                   edge={selectedEdge}
-                  sourceNode={graph.nodes.find(n => n.id === selectedEdge.source)}
-                  targetNode={graph.nodes.find(n => n.id === selectedEdge.target)}
+                  aNode={graph.nodes.find(n => n.id === selectedEdge.a)}
+                  bNode={graph.nodes.find(n => n.id === selectedEdge.b)}
                   overrides={activeView.manualOverrides[selectedEdge.id] ?? {}}
                   hasAnyOverride={overriddenIds.has(selectedEdge.id)}
                   onSetOverride={(property, value) => handleSetOverride(selectedEdge.id, property, value)}

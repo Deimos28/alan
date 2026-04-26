@@ -28,6 +28,27 @@ write to `appState`. When the renderer calls `.select()` programmatically, it
 fires those events, creating a loop. The current design is safe precisely because
 those listeners don't exist.
 
+## Edges are undirected
+
+`BudaEdge` stores its two endpoints as `{ a, b }`, not `{ source, target }`.
+The order is incidental — it reflects whatever creation order the CSV import
+or "Connect nodes" UI produced — and **no code is allowed to attach semantic
+meaning to a-vs-b**. The predicate language already evaluates edge rules
+symmetrically (`f(a, b) ∨ f(b, a)`), so a rule like `a.owner != b.owner`
+fires regardless of which endpoint the canonical edge happens to list first.
+
+For undirected equality between two edges, normalise via `pairKey` from
+`visibility.ts`: `pairKey(x, y) === pairKey(y, x)`. This is used by
+`computeLiftedEdges` so two canonical edges that lift to the same proxy
+pair merge regardless of stored order.
+
+**Cytoscape exception.** Cytoscape's edge data API requires `source` /
+`target` keys. The renderer (`src/renderer.ts`) is the single translation
+boundary that maps `(edge.a, edge.b)` → `{ source, target }` when adding
+edges to the cy instance. No other file uses those names. If you find
+yourself reaching for `edge.source` / `edge.target` outside renderer.ts,
+you're either reading old code (rename it) or working at the wrong layer.
+
 ## Layer model
 
 ```
