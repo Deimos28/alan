@@ -47,3 +47,8 @@ jsdom + `MockCy`. See
 
 Before any visual or interaction decision, consult [DESIGN.md](DESIGN.md).
 If it's silent on a choice, follow [DESIGN.md §8](DESIGN.md#8-when-this-document-is-silent).
+
+
+## Documenting
+
+Every time a new feature or bug fix is added, the corresponding documentation(s) should be amended or corrected.
