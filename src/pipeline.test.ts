@@ -438,3 +438,72 @@ describe("runStylePipeline — edge rules", () => {
     expect(runtimeRenderState.has("e1")).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// runStylePipeline — ruleStats (matches / wins) — Stage 3
+//
+// The Rules panel reads these to surface "matches N" and "overridden by
+// later rule" without re-evaluating predicates. Wins is intentionally
+// last-match-wins per property cascade and ignores manual overrides
+// (overrides are a separate per-element layer).
+// ---------------------------------------------------------------------------
+
+describe("runStylePipeline — ruleStats", () => {
+  it("counts matches per rule across all nodes whose predicate fires", () => {
+    const graph = mkGraph([mkLeaf("n1", "r1"), mkLeaf("n2", "r2"), mkLeaf("n3", "r3")]);
+    const rows  = [mkRow("r1", { kind: "a" }), mkRow("r2", { kind: "a" }), mkRow("r3", { kind: "b" })];
+    const schema: Schema = { kind: "string" };
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      nodeColour: [
+        { id: "rA", predicate: "kind = 'a'", property: "nodeColour", value: "red"  },
+        { id: "rB", predicate: "kind = 'b'", property: "nodeColour", value: "blue" },
+      ],
+    };
+    const { ruleStats } = runStylePipeline(graph, ruleSets, {}, rows, schema, SEP);
+    expect(ruleStats.matches.get("rA")).toEqual(new Set(["n1", "n2"]));
+    expect(ruleStats.matches.get("rB")).toEqual(new Set(["n3"]));
+  });
+
+  it("records wins under the LAST firing rule per element (last-match-wins)", () => {
+    // Two rules in the same property — both fire for n1; only the second wins.
+    const graph = mkGraph([mkLeaf("n1", "r1")]);
+    const rows  = [mkRow("r1", { kind: "x" })];
+    const schema: Schema = { kind: "string" };
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      nodeColour: [
+        { id: "rEarly", predicate: "TRUE", property: "nodeColour", value: "red"  },
+        { id: "rLate",  predicate: "TRUE", property: "nodeColour", value: "blue" },
+      ],
+    };
+    const { ruleStats } = runStylePipeline(graph, ruleSets, {}, rows, schema, SEP);
+    // Both fire so both have a match …
+    expect(ruleStats.matches.get("rEarly")).toEqual(new Set(["n1"]));
+    expect(ruleStats.matches.get("rLate")).toEqual(new Set(["n1"]));
+    // … but only the LAST one wins for that element.
+    expect(ruleStats.wins.get("rEarly") ?? new Set()).toEqual(new Set());
+    expect(ruleStats.wins.get("rLate")).toEqual(new Set(["n1"]));
+  });
+
+  it("treats edge rules the same way — element ids are edge ids", () => {
+    const a = mkLeaf("a", "ra");
+    const b = mkLeaf("b", "rb");
+    const graph: Graph = {
+      nodes: [a, b],
+      edges: [{ id: "e1", a: "a", b: "b" }],
+      nextId: 4,
+    };
+    const rows = [mkRow("ra"), mkRow("rb")];
+    const schema: Schema = {};
+    const ruleSets: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      edgeColour: [
+        { id: "eR", predicate: "TRUE", property: "edgeColour", value: "red" },
+      ],
+    };
+    const { ruleStats } = runStylePipeline(graph, ruleSets, {}, rows, schema, SEP);
+    expect(ruleStats.matches.get("eR")).toEqual(new Set(["e1"]));
+    expect(ruleStats.wins.get("eR")).toEqual(new Set(["e1"]));
+  });
+});

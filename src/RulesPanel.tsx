@@ -3,8 +3,21 @@
 //
 // Displays a flat list of every rule across all six target properties, in
 // evaluation order per property. Each row shows the property name (bold,
-// dark) followed by a truncated predicate (lighter), the token value, and
-// reorder/delete controls.
+// dark) followed by a truncated predicate (lighter), the token value, a
+// "matches N" counter, and reorder/delete controls.
+//
+// Stage 3 additions (rule-debuggability pass):
+//   • "matches N" counter sits next to the value chip — answers
+//     "is this rule reaching anything?" at a glance. Computed by the
+//     style pipeline and passed in via `ruleStats`.
+//   • A rule that fires for some elements but never wins for any of them
+//     (every match is overridden by a later rule for the same property)
+//     gets a muted "overridden" tag. This catches dead rules that were
+//     promoted past by a later, broader rule.
+//   • Hovering a row temporarily highlights the matching nodes/edges on
+//     the canvas — onHoverRule / onUnhoverRule are wired upstream to a
+//     renderer call that toggles a CSS class. State remains one-way
+//     (React → Cytoscape); no listener writes back.
 //
 // Visual choices:
 //   • Property label dark + medium weight; predicate muted — primary/
@@ -16,6 +29,7 @@
 
 import type { ViewRuleSets, TargetProperty, StyleToken } from "./styling";
 import type { StyleRule } from "./styling";
+import type { RuleStats } from "./pipeline";
 import { PALETTE } from "./styling";
 import SectionHeader from "./ui/SectionHeader";
 
@@ -68,10 +82,18 @@ function truncatePredicate(pred: string, maxLen = 22): string {
 interface Props {
   ruleSets: ViewRuleSets;
   selectedRuleId: string | null;
+  /** Per-rule match / win counts from the latest pipeline run. Optional —
+   *  rendered as "—" when absent (e.g. before the first pipeline run). */
+  ruleStats?: RuleStats;
   onSelectRule: (id: string, property: TargetProperty) => void;
   onAddRule: (property: TargetProperty) => void;
   onDeleteRule: (id: string, property: TargetProperty) => void;
   onMoveRule: (id: string, property: TargetProperty, direction: "up" | "down") => void;
+  /** Fired when the cursor enters / leaves a rule row. Upstream uses
+   *  these to drive the canvas highlight; the panel itself is stateless
+   *  with respect to hover. */
+  onHoverRule?: (id: string) => void;
+  onUnhoverRule?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -81,15 +103,28 @@ interface Props {
 export default function RulesPanel({
   ruleSets,
   selectedRuleId,
+  ruleStats,
   onSelectRule,
   onAddRule,
   onDeleteRule,
   onMoveRule,
+  onHoverRule,
+  onUnhoverRule,
 }: Props) {
   const allRules: { rule: StyleRule; property: TargetProperty; index: number; total: number }[] = [];
   for (const prop of PROP_ORDER) {
     const rules = ruleSets[prop] ?? [];
     rules.forEach((rule, i) => allRules.push({ rule, property: prop, index: i, total: rules.length }));
+  }
+
+  /** Returns "matches N" + whether the rule is fully overridden by later
+   *  rules in the same property cascade (matched something but never
+   *  won). */
+  function ruleMeta(ruleId: string): { matchCount: number; overridden: boolean } {
+    if (!ruleStats) return { matchCount: 0, overridden: false };
+    const matches = ruleStats.matches.get(ruleId)?.size ?? 0;
+    const wins    = ruleStats.wins.get(ruleId)?.size ?? 0;
+    return { matchCount: matches, overridden: matches > 0 && wins === 0 };
   }
 
   return (
@@ -123,11 +158,14 @@ export default function RulesPanel({
       <div className="overflow-y-auto">
         {allRules.map(({ rule, property, index, total }) => {
           const isSelected = rule.id === selectedRuleId;
+          const { matchCount, overridden } = ruleMeta(rule.id);
           return (
             <div
               key={rule.id}
               data-testid={`rule-row-${rule.id}`}
               onClick={() => onSelectRule(rule.id, property)}
+              onMouseEnter={() => onHoverRule?.(rule.id)}
+              onMouseLeave={() => onUnhoverRule?.()}
               className={[
                 "group flex items-center gap-3 pl-7 pr-5 py-2.5 cursor-pointer text-[11px] border-l-2 transition-colors",
                 isSelected
@@ -144,6 +182,37 @@ export default function RulesPanel({
               <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-(--color-fg-muted) font-mono">
                 {truncatePredicate(rule.predicate)}
               </span>
+
+              {/* Match count + overridden badge.
+                  Faint when matchCount = 0 so the eye treats "this rule
+                  isn't reaching anything" as low-priority info; bold
+                  enough at >0 to read at a glance. The overridden badge
+                  uses the violet override token to mirror the same
+                  semantic anywhere it appears (tree marker, inspector
+                  trace, here). */}
+              <span
+                data-testid={`rule-matches-${rule.id}`}
+                title={
+                  overridden
+                    ? `Matches ${matchCount} but every match is overridden by a later rule`
+                    : `Matches ${matchCount} elements`
+                }
+                className={[
+                  "shrink-0 text-[10px] tabular-nums whitespace-nowrap",
+                  matchCount === 0 ? "text-(--color-fg-faint)" : "text-(--color-fg-muted)",
+                ].join(" ")}
+              >
+                {matchCount}
+              </span>
+              {overridden && (
+                <span
+                  data-testid={`rule-overridden-${rule.id}`}
+                  title="Every match is overridden by a later rule for the same property"
+                  className="shrink-0 text-[9px] uppercase tracking-wider text-(--color-override) leading-none"
+                >
+                  ◆
+                </span>
+              )}
 
               {/* Value chip */}
               <ValueChip property={property} value={rule.value} />

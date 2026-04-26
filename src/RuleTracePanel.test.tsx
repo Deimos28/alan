@@ -69,7 +69,7 @@ describe("RuleTracePanel", () => {
     expect(screen.getByText("@is_leaf")).toBeTruthy();
   });
 
-  it("shows ✓ for a fired rule and · for one that didn't fire", () => {
+  it("shows ✓ for the winning fired rule and · for one that didn't fire", () => {
     const rules: StyleRule[] = [
       { id: "r1", predicate: "A", property: "nodeColour", value: "red"  },
       { id: "r2", predicate: "B", property: "nodeColour", value: "blue" },
@@ -91,8 +91,37 @@ describe("RuleTracePanel", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Toggle rule trace" }));
-    expect(screen.getByTitle("Fired")).toBeTruthy();
+    // The single fired rule is also the winner, so its title is "Applied".
+    expect(screen.getByTitle("Applied (winning rule)")).toBeTruthy();
     expect(screen.getByTitle("Did not fire")).toBeTruthy();
+  });
+
+  it("distinguishes ✓ applied from ◆ overridden when two rules fire in the same property cascade", () => {
+    // Both rules fire — last-match-wins, so r1 fired but is overridden by r2.
+    const rules: StyleRule[] = [
+      { id: "r1", predicate: "A", property: "nodeColour", value: "red"  },
+      { id: "r2", predicate: "B", property: "nodeColour", value: "blue" },
+    ];
+    const trace: RuleEvalResult = {
+      value: "blue",
+      overrideApplied: false,
+      warnings: [],
+      trace: [
+        { ruleId: "r1", predicateResult: true, fired: true, value: "red"  },
+        { ruleId: "r2", predicateResult: true, fired: true, value: "blue" },
+      ],
+    };
+    render(
+      <RuleTracePanel
+        traceByProperty={{ nodeColour: trace }}
+        ruleSets={ruleSetsWith(rules)}
+        propertyOrder={["nodeColour", "nodeSize", "nodeVisibility"]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Toggle rule trace" }));
+    // r2 (last firing) is "Applied"; r1 (earlier firing) is "Overridden".
+    expect(screen.getByTitle("Applied (winning rule)")).toBeTruthy();
+    expect(screen.getByTitle("Fired but overridden by a later rule")).toBeTruthy();
   });
 
   it("shows ⚠ for a rule whose predicate errored", () => {

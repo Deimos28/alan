@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Core } from "cytoscape";
-import { initCytoscape, renderGraph } from "./renderer";
+import { initCytoscape, renderGraph, applyRuleHighlight } from "./renderer";
 import {
   defaultAppState,
   addNode,
@@ -35,7 +35,7 @@ import type { ExprType } from "./expr/types";
 import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
 import ViewSwitcher from "./ViewSwitcher";
 import SectionHeader from "./ui/SectionHeader";
-import { runStylePipeline } from "./pipeline";
+import { runStylePipeline, type RuleStats } from "./pipeline";
 import { computeRollup, buildNodeContext, buildEdgeContext } from "./aggregate";
 import { evaluateRuleSet, evaluateEdgeRuleSet } from "./ruleEval";
 import type { RuleEvalResult } from "./ruleEval";
@@ -99,6 +99,19 @@ export default function App() {
   // Used to re-snapshot computedColours from runtimeRenderState without
   // adding runtimeRenderState (a mutable singleton) to a useMemo dep.
   const [pipelineVersion, setPipelineVersion] = useState(0);
+
+  // ---- Rule statistics from the most recent pipeline run ----
+  // Drives the Rules panel's "matches N" counter, the overridden-by-later
+  // indicator, and rule-hover highlighting on the canvas. Stored in state
+  // (rather than recomputed on demand) so a single pipeline pass powers
+  // every consumer; recomputing inside RulesPanel would be O(rules ×
+  // elements) per render.
+  const [ruleStats, setRuleStats] = useState<RuleStats>(() => ({ matches: new Map(), wins: new Map() }));
+
+  // ---- Hovered rule id — populated when the user hovers a rule row. ----
+  // Pure UI state; no listener writes back from Cytoscape. The render-side
+  // effect below reads this and toggles a CSS class on matching elements.
+  const [hoveredRuleId, setHoveredRuleId] = useState<string | null>(null);
 
   // ---- Middle panel width (tree + inspector) ----
   const [middleWidth, setMiddleWidth] = useState(280);
@@ -223,7 +236,7 @@ export default function App() {
   useEffect(() => {
     if (!cyRef.current) return;
     // Step 4 — Style: evaluate rule sets and populate runtimeRenderState.
-    const { ruleHiddenNodeIds, ruleHiddenEdgeIds } = runStylePipeline(
+    const { ruleHiddenNodeIds, ruleHiddenEdgeIds, ruleStats: nextStats } = runStylePipeline(
       graph,
       activeView.ruleSets,
       activeView.manualOverrides,
@@ -234,9 +247,20 @@ export default function App() {
     );
     // Steps 5-7 — Cull / Lift / Render.
     renderGraph(cyRef.current, graph, appState, ruleHiddenNodeIds, ruleHiddenEdgeIds);
+    setRuleStats(nextStats);
     // Bump version so computedColours useMemo re-snapshots runtimeRenderState.
     setPipelineVersion(v => v + 1);
   }, [graph, appState, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema, effectiveProjection]);
+
+  // Rule-hover highlight — separate effect so the cursor moving between
+  // rule rows doesn't trigger a full pipeline + renderGraph reconcile. Only
+  // a CSS class flips on the matching elements; renderer.ts owns the
+  // Cytoscape API call. Data flow stays one-way (React → renderer).
+  useEffect(() => {
+    if (!cyRef.current) return;
+    const ids = hoveredRuleId ? ruleStats.matches.get(hoveredRuleId) ?? new Set<string>() : new Set<string>();
+    applyRuleHighlight(cyRef.current, ids);
+  }, [hoveredRuleId, ruleStats]);
 
   // -----------------------------------------------------------------------
   // View switching — snapshot current state, restore new view's state
@@ -1092,10 +1116,13 @@ export default function App() {
               <RulesPanel
                 ruleSets={activeView.ruleSets}
                 selectedRuleId={null}
+                ruleStats={ruleStats}
                 onSelectRule={(id, property) => setLeftPanelMode({ kind: "rule", id, property })}
                 onAddRule={handleAddRule}
                 onDeleteRule={handleDeleteRule}
                 onMoveRule={handleMoveRule}
+                onHoverRule={setHoveredRuleId}
+                onUnhoverRule={() => setHoveredRuleId(null)}
               />
             ) : (() => {
               const allRules = [

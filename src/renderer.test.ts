@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import cytoscape from "cytoscape";
 import type { Core } from "cytoscape";
-import { renderGraph, STYLESHEET } from "./renderer";
+import { renderGraph, STYLESHEET, applyRuleHighlight } from "./renderer";
 import { addNode, addEdge, emptyGraph, defaultAppState } from "./graph";
 import type { Graph, AppState } from "./graph";
 
@@ -733,5 +733,85 @@ describe("renderGraph — Visual Leaves Only (stage 4b)", () => {
     const liftedEl = lifted[0];
     const endpoints = [liftedEl.data("source"), liftedEl.data("target")].sort();
     expect(endpoints).toEqual([r1.nodeId, r3.nodeId].sort());
+  });
+});
+
+// ---------------------------------------------------------------------------
+// applyRuleHighlight — Stage 3
+//
+// React owns hoveredRuleId; the renderer just paints a CSS class on the
+// matching elements. The function is one-way: no Cytoscape listener
+// writes back into the React state. These tests pin the contract so a
+// future Stage X regression can't reintroduce bidirectional state.
+// ---------------------------------------------------------------------------
+
+describe("applyRuleHighlight", () => {
+  let cy: Core;
+  let graph: Graph;
+  let appState: AppState;
+
+  beforeEach(() => {
+    cy = headless();
+    cy.add({ group: "nodes", data: { id: "n1" }, position: { x: 0, y: 0 } });
+    cy.add({ group: "nodes", data: { id: "n2" }, position: { x: 0, y: 0 } });
+    cy.add({ group: "edges", data: { id: "e1", source: "n1", target: "n2" } });
+    graph    = { nodes: [], edges: [], nextId: 1 };
+    appState = defaultAppState();
+  });
+
+  it("adds .rule-hover-match to every id in the highlight set", () => {
+    applyRuleHighlight(cy, new Set(["n1", "e1"]));
+    expect(cy.getElementById("n1").hasClass("rule-hover-match")).toBe(true);
+    expect(cy.getElementById("e1").hasClass("rule-hover-match")).toBe(true);
+    // n2 was not in the set — no class.
+    expect(cy.getElementById("n2").hasClass("rule-hover-match")).toBe(false);
+  });
+
+  it("clears stale highlights when called with an empty set", () => {
+    applyRuleHighlight(cy, new Set(["n1"]));
+    expect(cy.getElementById("n1").hasClass("rule-hover-match")).toBe(true);
+    applyRuleHighlight(cy, new Set());
+    expect(cy.getElementById("n1").hasClass("rule-hover-match")).toBe(false);
+  });
+
+  it("ignores ids that don't exist in the cy instance (defensive)", () => {
+    expect(() => applyRuleHighlight(cy, new Set(["does-not-exist"]))).not.toThrow();
+    expect(cy.elements(".rule-hover-match")).toHaveLength(0);
+  });
+
+  it("renderGraph does NOT clear rule-hover-match — the two paths are independent", () => {
+    // The hover effect (applyRuleHighlight) and the pipeline render
+    // (renderGraph) intentionally do not interfere; otherwise a pipeline
+    // re-run during hover would flicker the highlight off. Pin that.
+    cy.getElementById("n1").addClass("rule-hover-match");
+    renderGraph(cy, graph, appState);
+    // n1 has been removed because it's not in the empty graph; assert
+    // the symmetric case where the node IS in the graph.
+    cy.add({ group: "nodes", data: { id: "k" }, position: { x: 0, y: 0 } });
+    cy.getElementById("k").addClass("rule-hover-match");
+    const graphWithK: Graph = { nodes: [{ id: "k", label: "K", parent: null, sourceRowId: null, position: { x: 0, y: 0 }, annotation: false }], edges: [], nextId: 2 };
+    renderGraph(cy, graphWithK, appState);
+    expect(cy.getElementById("k").hasClass("rule-hover-match")).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Stylesheet — rule-hover-match contract
+// ---------------------------------------------------------------------------
+
+describe("STYLESHEET — rule-hover-match", () => {
+  it("declares an overlay treatment for both nodes and edges", () => {
+    const nodeRule = STYLESHEET.find(s => s.selector === "node.rule-hover-match");
+    const edgeRule = STYLESHEET.find(s => s.selector === "edge.rule-hover-match");
+    expect(nodeRule).toBeTruthy();
+    expect(edgeRule).toBeTruthy();
+    // Soft violet halo, not a colour swap, so per-node colours stay
+    // legible underneath the highlight. The cytoscape `StylesheetCSS`
+    // type doesn't model overlay-* keys, so we read through a generic
+    // record cast — what we want to assert is the key's presence.
+    const nodeCss = nodeRule!.css as Record<string, unknown>;
+    const edgeCss = edgeRule!.css as Record<string, unknown>;
+    expect(nodeCss["overlay-color"]).toBeDefined();
+    expect(edgeCss["overlay-color"]).toBeDefined();
   });
 });

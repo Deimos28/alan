@@ -198,4 +198,127 @@ describe("RulesPanel", () => {
     expect(row.className).toMatch(/border-l-\(--color-accent\)/);
     expect(row.className).toMatch(/bg-\(--color-panel-active\)/);
   });
+
+  // -------------------------------------------------------------------------
+  // Stage 3 additions — match counter, overridden badge, hover handlers
+  // -------------------------------------------------------------------------
+
+  it("renders 'matches N' for each rule when ruleStats is provided", () => {
+    const rs = ruleSets(
+      [{ id: "r1", predicate: "TRUE", property: "nodeColour", value: "red" }],
+      [{ id: "r2", predicate: "@is_leaf", property: "nodeSize", value: "xl" }],
+    );
+    const ruleStats = {
+      matches: new Map([
+        ["r1", new Set(["n1", "n2", "n3"])],
+        ["r2", new Set(["n4"])],
+      ]),
+      wins: new Map([
+        ["r1", new Set(["n1", "n2", "n3"])],
+        ["r2", new Set(["n4"])],
+      ]),
+    };
+    render(
+      <RulesPanel
+        ruleSets={rs}
+        selectedRuleId={null}
+        ruleStats={ruleStats}
+        onSelectRule={vi.fn()}
+        onAddRule={vi.fn()}
+        onDeleteRule={vi.fn()}
+        onMoveRule={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("rule-matches-r1").textContent).toBe("3");
+    expect(screen.getByTestId("rule-matches-r2").textContent).toBe("1");
+  });
+
+  it("shows the overridden ◆ badge on rules that match elements but never win the cascade", () => {
+    const rs = ruleSets([
+      { id: "r1", predicate: "TRUE", property: "nodeColour", value: "red"  },
+      { id: "r2", predicate: "TRUE", property: "nodeColour", value: "blue" },
+    ]);
+    // r1 fires for both nodes but is overridden by r2 every time.
+    const ruleStats = {
+      matches: new Map([
+        ["r1", new Set(["n1", "n2"])],
+        ["r2", new Set(["n1", "n2"])],
+      ]),
+      wins: new Map([
+        // r1 wins on no element; r2 wins on both.
+        ["r2", new Set(["n1", "n2"])],
+      ]),
+    };
+    render(
+      <RulesPanel
+        ruleSets={rs}
+        selectedRuleId={null}
+        ruleStats={ruleStats}
+        onSelectRule={vi.fn()}
+        onAddRule={vi.fn()}
+        onDeleteRule={vi.fn()}
+        onMoveRule={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("rule-overridden-r1")).toBeTruthy();
+    expect(screen.queryByTestId("rule-overridden-r2")).toBeNull();
+  });
+
+  it("does NOT show the overridden badge on a rule with zero matches (it's not 'overridden', it just doesn't fire)", () => {
+    const rs = ruleSets([
+      { id: "r1", predicate: "FALSE", property: "nodeColour", value: "red" },
+    ]);
+    const ruleStats = { matches: new Map(), wins: new Map() };
+    render(
+      <RulesPanel
+        ruleSets={rs}
+        selectedRuleId={null}
+        ruleStats={ruleStats}
+        onSelectRule={vi.fn()}
+        onAddRule={vi.fn()}
+        onDeleteRule={vi.fn()}
+        onMoveRule={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId("rule-overridden-r1")).toBeNull();
+    expect(screen.getByTestId("rule-matches-r1").textContent).toBe("0");
+  });
+
+  it("hover handlers fire onHoverRule(id) on mouseenter and onUnhoverRule() on mouseleave", () => {
+    const rs = ruleSets([{ id: "r1", predicate: "TRUE", property: "nodeColour", value: "red" }]);
+    const onHover = vi.fn();
+    const onUnhover = vi.fn();
+    render(
+      <RulesPanel
+        ruleSets={rs}
+        selectedRuleId={null}
+        onSelectRule={vi.fn()}
+        onAddRule={vi.fn()}
+        onDeleteRule={vi.fn()}
+        onMoveRule={vi.fn()}
+        onHoverRule={onHover}
+        onUnhoverRule={onUnhover}
+      />,
+    );
+    const row = screen.getByTestId("rule-row-r1");
+    fireEvent.mouseEnter(row);
+    expect(onHover).toHaveBeenCalledWith("r1");
+    fireEvent.mouseLeave(row);
+    expect(onUnhover).toHaveBeenCalledOnce();
+  });
+
+  it("renders matches as 0 when ruleStats is omitted (e.g. before the first pipeline run)", () => {
+    const rs = ruleSets([{ id: "r1", predicate: "TRUE", property: "nodeColour", value: "red" }]);
+    render(
+      <RulesPanel
+        ruleSets={rs}
+        selectedRuleId={null}
+        onSelectRule={vi.fn()}
+        onAddRule={vi.fn()}
+        onDeleteRule={vi.fn()}
+        onMoveRule={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("rule-matches-r1").textContent).toBe("0");
+  });
 });

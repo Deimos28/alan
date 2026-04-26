@@ -73,6 +73,29 @@ export const STYLESHEET: StylesheetCSS[] = [
     },
   },
   {
+    // rule-hover-match — temporary highlight applied while the user hovers
+    // a rule row in the Rules panel. Visually distinct from selection
+    // (3 px accent ring) and tree-hover (2 px sky-blue border): a soft
+    // violet overlay halo so multiple matches stay readable as a group
+    // without obscuring per-node colour. Uses --color-override (#7c3aed)
+    // because rule-style cause/effect is a violet-coded concept across
+    // the rest of the app (override badge, override-applied trace marker).
+    selector: "node.rule-hover-match",
+    css: {
+      "overlay-color": "#7c3aed",
+      "overlay-opacity": 0.18,
+      "overlay-padding": 6,
+    },
+  },
+  {
+    selector: "edge.rule-hover-match",
+    css: {
+      "overlay-color": "#7c3aed",
+      "overlay-opacity": 0.25,
+      "overlay-padding": 4,
+    },
+  },
+  {
     selector: "node.cy-drop-target",
     css: {
       "border-color": "#f59e0b",
@@ -411,4 +434,33 @@ export function renderGraph(
       e.remove();
     }
   });
+}
+
+// ---------------------------------------------------------------------------
+// applyRuleHighlight — toggle the .rule-hover-match class on the elements
+// that match a hovered rule.
+//
+// Kept separate from renderGraph for cost reasons: rule-hover changes don't
+// touch the canonical graph at all, and we don't want the full add/remove
+// reconcile pass to run every time the cursor moves between rule rows.
+// This function only adds/removes classes, so it stays O(elements) on the
+// remove side and O(matches) on the add side.
+//
+// As with the rest of the renderer, this function is one-way: React sets
+// the desired highlight set, the renderer paints it. There is no Cytoscape
+// listener writing back into hoveredRuleId.
+// ---------------------------------------------------------------------------
+
+const RULE_HOVER_CLASS = "rule-hover-match";
+
+export function applyRuleHighlight(
+  cy: Core,
+  highlightedIds: Set<string>,
+): void {
+  cy.elements(`.${RULE_HOVER_CLASS}`).removeClass(RULE_HOVER_CLASS);
+  if (highlightedIds.size === 0) return;
+  for (const id of highlightedIds) {
+    const el = cy.getElementById(id);
+    if (el.length > 0) el.addClass(RULE_HOVER_CLASS);
+  }
 }

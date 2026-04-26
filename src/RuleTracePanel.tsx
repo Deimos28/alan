@@ -73,13 +73,16 @@ function ValueChip({ property, value }: { property: TargetProperty; value: Style
   return <span className="text-[10px] italic text-(--color-fg-muted)">{value}</span>;
 }
 
+type Status = "applied" | "overridden" | "not-fired" | "null" | "error";
+
 /** Render the status icon for a single rule's trace entry. */
-function StatusIcon({ status }: { status: "fired" | "not-fired" | "null" | "error" }) {
-  const styles: Record<typeof status, { char: string; colour: string; title: string }> = {
-    fired:       { char: "✓", colour: "var(--color-success)", title: "Fired" },
+function StatusIcon({ status }: { status: Status }) {
+  const styles: Record<Status, { char: string; colour: string; title: string }> = {
+    applied:     { char: "✓", colour: "var(--color-success)",   title: "Applied (winning rule)" },
+    overridden:  { char: "◆", colour: "var(--color-override)",  title: "Fired but overridden by a later rule" },
     "not-fired": { char: "·", colour: "var(--color-fg-subtle)", title: "Did not fire" },
     null:        { char: "∅", colour: "var(--color-fg-subtle)", title: "Null (skipped)" },
-    error:       { char: "⚠", colour: "var(--color-warning)", title: "Predicate error" },
+    error:       { char: "⚠", colour: "var(--color-warning)",   title: "Predicate error" },
   };
   const s = styles[status];
   return (
@@ -94,20 +97,34 @@ function StatusIcon({ status }: { status: "fired" | "not-fired" | "null" | "erro
 }
 
 /**
- * Classify a single trace entry. Distinguishes "not fired because predicate
- * returned false" (dot) from "not fired because predicate was null/empty"
- * (∅) so the reader can spot missing-data issues. Errors are kept separate
- * from invalid-token cases even though both surface as ⚠, because the
- * failure mode differs.
+ * Classify a single trace entry inside a property's rule cascade.
+ *
+ * Last-match-wins: among all fired rules for a property, only the latest
+ * one actually shapes the property; earlier fired rules were overridden.
+ * Distinguishing applied vs overridden makes "this rule lit up but was
+ * superseded" a one-glance read.
+ *
+ * Predicate-null and predicate-error remain separate from regular
+ * not-fired so missing-data and authoring-error cases are visible.
  */
 function classify(
   predicateResult: boolean | null | "error",
   fired: boolean,
-): "fired" | "not-fired" | "null" | "error" {
+  isLastFired: boolean,
+): Status {
   if (predicateResult === "error") return "error";
-  if (fired) return "fired";
+  if (fired) return isLastFired ? "applied" : "overridden";
   if (predicateResult === null) return "null";
   return "not-fired";
+}
+
+/** Index of the last rule whose trace entry has `fired === true`. -1 if
+ *  nothing fired. Caller passes per-property arrays. */
+function lastFiredIndex(trace: RuleEvalResult["trace"]): number {
+  for (let i = trace.length - 1; i >= 0; i--) {
+    if (trace[i].fired) return i;
+  }
+  return -1;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +146,7 @@ function TraceBody({
         const rules = ruleSets[prop] ?? [];
         const result = traceByProperty[prop];
         if (!result) return null;
+        const lastIdx = lastFiredIndex(result.trace);
         return (
           <div key={prop}>
             <div className="text-[10px] font-semibold text-(--color-fg-muted) mb-1">
@@ -137,7 +155,7 @@ function TraceBody({
             {rules.map((rule, i) => {
               const entry = result.trace[i];
               if (!entry) return null;
-              const status = classify(entry.predicateResult, entry.fired);
+              const status = classify(entry.predicateResult, entry.fired, i === lastIdx);
               return (
                 <div
                   key={rule.id}
@@ -147,7 +165,12 @@ function TraceBody({
                   <span
                     className={[
                       "flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[10px]",
-                      entry.fired ? "text-(--color-fg)" : "text-(--color-fg-subtle)",
+                      // Applied row reads at full strength; overridden /
+                      // fired-but-superseded reads at muted strength so the
+                      // eye lands on the winning rule first.
+                      status === "applied"
+                        ? "text-(--color-fg) font-semibold"
+                        : "text-(--color-fg-subtle)",
                     ].join(" ")}
                   >
                     {truncatePredicate(rule.predicate)}

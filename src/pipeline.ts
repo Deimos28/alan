@@ -27,9 +27,54 @@ import { evaluateRuleSet, evaluateEdgeRuleSet } from "./ruleEval";
 // runStylePipeline
 // ---------------------------------------------------------------------------
 
+/** Per-rule statistics computed during evaluation, used by the Rules panel
+ *  to surface "matches N", overridden-by-later-rule indicators, and rule-hover
+ *  highlighting on the canvas. The element ids are nodes for node-property
+ *  rules and edges for edge-property rules — the consumer disambiguates by
+ *  looking up the rule's `property`. */
+export interface RuleStats {
+  /** Element ids whose predicate evaluated true for this rule (regardless
+   *  of whether a later rule overrides the value). */
+  matches: Map<string, Set<string>>;
+  /** Element ids where this rule's value actually won the property cascade
+   *  for that element — i.e. it fired and no later rule for the same
+   *  property fired on the same element. Manual overrides are NOT folded in
+   *  here; "wins" answers "did this rule have an effect" before the
+   *  per-element override layer. */
+  wins: Map<string, Set<string>>;
+}
+
 export interface PipelineResult {
   ruleHiddenNodeIds: Set<string>;
   ruleHiddenEdgeIds: Set<string>;
+  ruleStats: RuleStats;
+}
+
+function emptyRuleStats(): RuleStats {
+  return { matches: new Map(), wins: new Map() };
+}
+
+/** Walk a single property's per-element trace and accumulate matches +
+ *  the last-firing rule's win on that element. Pure; testable. */
+function recordTrace(
+  stats: RuleStats,
+  elementId: string,
+  trace: { ruleId: string; fired: boolean }[],
+): void {
+  let lastFiredId: string | null = null;
+  for (const entry of trace) {
+    if (entry.fired) {
+      const set = stats.matches.get(entry.ruleId) ?? new Set<string>();
+      set.add(elementId);
+      stats.matches.set(entry.ruleId, set);
+      lastFiredId = entry.ruleId;
+    }
+  }
+  if (lastFiredId !== null) {
+    const set = stats.wins.get(lastFiredId) ?? new Set<string>();
+    set.add(elementId);
+    stats.wins.set(lastFiredId, set);
+  }
 }
 
 export function runStylePipeline(
@@ -53,6 +98,10 @@ export function runStylePipeline(
   // Step 4 — style evaluation.
   const ruleHiddenNodeIds = new Set<string>();
   const ruleHiddenEdgeIds = new Set<string>();
+  // Per-rule stats — populated alongside the per-element evaluations below
+  // so we don't need a second O(rules × elements) pass to power the Rules
+  // panel's match counts and hover highlighting.
+  const ruleStats = emptyRuleStats();
 
   const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
 
@@ -70,6 +119,10 @@ export function runStylePipeline(
     const visResult = evaluateRuleSet(
       ruleSets.nodeVisibility ?? [], "nodeVisibility", ctx, overrides.nodeVisibility,
     );
+
+    recordTrace(ruleStats, node.id, colourResult.trace);
+    recordTrace(ruleStats, node.id, sizeResult.trace);
+    recordTrace(ruleStats, node.id, visResult.trace);
 
     const colour = colourResult.value ? PALETTE[colourResult.value as ColourToken] : undefined;
     const size   = sizeResult.value   ? SIZE_PX[sizeResult.value   as SizeToken]   : undefined;
@@ -105,6 +158,10 @@ export function runStylePipeline(
       ruleSets.edgeVisibility ?? [], "edgeVisibility", ctxAB, ctxBA, overrides.edgeVisibility,
     );
 
+    recordTrace(ruleStats, edge.id, colourResult.trace);
+    recordTrace(ruleStats, edge.id, widthResult.trace);
+    recordTrace(ruleStats, edge.id, visResult.trace);
+
     const colour = colourResult.value ? PALETTE[colourResult.value  as ColourToken] : undefined;
     const width  = widthResult.value  ? WIDTH_PX[widthResult.value  as WidthToken]  : undefined;
     const hidden = visResult.value === "hidden";
@@ -113,5 +170,5 @@ export function runStylePipeline(
     if (hidden) ruleHiddenEdgeIds.add(edge.id);
   }
 
-  return { ruleHiddenNodeIds, ruleHiddenEdgeIds };
+  return { ruleHiddenNodeIds, ruleHiddenEdgeIds, ruleStats };
 }

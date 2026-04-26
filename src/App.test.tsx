@@ -21,6 +21,7 @@ let mockCy: MockCy;
 vi.mock("./renderer", () => ({
   initCytoscape: () => mockCy,
   renderGraph: vi.fn(),
+  applyRuleHighlight: vi.fn(),
 }));
 
 beforeEach(() => { mockCy = new MockCy(); resetStoreForTesting(); });
