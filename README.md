@@ -52,9 +52,13 @@ colleague.
   (DuckDB, autocomplete polish, scale work), known limitations,
   domain invariants, open questions.
 
-## License & attribution
+## License
 
-Internal tool. All commit history is public on the project's git
-repository; the commit messages carry the *why* behind the code (see
-[DEVELOPPER.md §15](DEVELOPPER.md#15-commit-workflow)). Contributions
-follow the workflow in DEVELOPPER.md.
+Apache License 2.0. See [LICENSE](LICENSE) for the full text.
+Copyright © 2026 Charles-Edouard Cady.
+
+Contributions are accepted under the same license; see
+[DEVELOPPER.md §15](DEVELOPPER.md#15-commit-workflow) for the
+commit workflow and the rules every contributor (human or agent)
+is expected to honour. The commit history carries the *why* behind
+every load-bearing decision.
