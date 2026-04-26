@@ -1036,19 +1036,11 @@ export default function App() {
           className="h-full overflow-hidden flex flex-col bg-(--color-panel) border-r border-(--color-divider)"
           style={{ width: sidebarWidth, flexShrink: 0 }}
         >
-          {/* Workspace actions — Save / Load anchor the panel. The single
-              vertical pipeline below (Data → Projection → Formatting Rules)
-              replaced an earlier Data/Graph tab split: tabs hid the
-              causal flow between stages and made selection-of-rule and
-              cell-editing feel disconnected. The pipeline reads top-down
-              the same way the data flows. */}
-          <div className="px-6 pt-3 pb-3 flex gap-1.5 border-b border-(--color-divider)">
-            <Button size="sm" fullWidth onClick={handleSave}>Save</Button>
-            <Button size="sm" fullWidth onClick={handleOpenClick}>
-              {rawData ? "Reload…" : "Load…"}
-            </Button>
-          </div>
-
+          {/* Save / Load moved to the bottom status bar (right-aligned).
+              The left panel is now pure pipeline — Data → Projection →
+              Formatting Rules — with no global-action chrome at the top
+              competing for the eye. The status bar is global and visible
+              everywhere, which is also where Save / Load belong. */}
           <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col">
 
             {/* ── 1. DATA ────────────────────────────────────────────── */}
@@ -1299,51 +1291,65 @@ export default function App() {
         </div>
       </div>
 
-      {/* Status bar — global, app-wide, fixed at the bottom. Replaces a
-          floating frosted-glass tip box that used to live inside the
-          canvas at bottom: 16px and could obscure low-zoom graph
-          content. Now it's a thin h-7 bar (28 px) on its own row, so
-          the canvas reclaims the centre and the tip never overlaps a
-          node. Subtle: --color-panel background, --color-fg-muted
-          text, single divider line above. Matches the chrome surface
-          system in DESIGN.md §2 — no new colour token needed. */}
-      <div
-        role="status"
-        aria-live="polite"
-        className="h-7 shrink-0 border-t border-(--color-divider) bg-(--color-panel) flex items-center px-4 text-[11px] text-(--color-fg-muted) leading-none select-none"
-      >
-        {isDragging
-          ? "Drop onto another node to reparent it"
-          : appState.selected.size === 0
-          ? "⌘/Ctrl+click to add a node · Shift+drag to box-select"
-          : appState.selected.size === 1
-          ? "Click on node in list to rename · ⌘/Ctrl+click to add a child · Delete to remove"
-          : appState.selected.size === 2
-          ? "Click “Connect nodes” to link them"
-          : "⌘C copy · ⌘X cut · Delete to remove"}
-      </div>
+      {/* Status bar — global, app-wide, anchored at the bottom of the
+          root layout.
+            Left:  contextual help text (selection-aware tip).
+            Right: action group: optional Connect nodes (primary, when
+                   exactly two non-ancestor-related nodes are selected),
+                   then Reload/Load, then Save.
+          Order matters: Save sits at the very right because it's the
+          most-frequent action and the eye lands there last; Connect is
+          left-most in the action group because it's transient (only
+          visible during a 2-node selection) and merging a transient
+          button into the group prevents a jarring layout shift between
+          a fixed header and a floating CTA — the previous design.
 
-      {appState.selected.size === 2 && (() => {
-        const [id1, id2] = [...appState.selected];
-        const ancestorRelated = isAncestorOf(graph, id1, id2) || isAncestorOf(graph, id2, id1);
-        if (ancestorRelated) return null;
+          Height bumped from h-7 → h-9 (28 → 36 px) so the size="sm"
+          buttons (28 px tall) fit with a 4 px gap above and below.
+          DESIGN.md §2's spacing tiers (small / medium / large) survive
+          unchanged; only the status bar grew, the rest of the chrome
+          is byte-identical to the previous pass. */}
+      {(() => {
+        const showConnect = appState.selected.size === 2 && (() => {
+          const [id1, id2] = [...appState.selected];
+          return !isAncestorOf(graph, id1, id2) && !isAncestorOf(graph, id2, id1);
+        })();
         return (
-          // Floating CTA — fixed-position wrapper handles placement; the
-          // Button component handles the visual tier. The wrapper retains
-          // the box-shadow so the button reads as elevated above the canvas.
           <div
-            className="fixed left-1/2 bottom-15 -translate-x-1/2 z-[1000] pointer-events-auto rounded-(--radius-control) shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
+            role="status"
+            aria-live="polite"
+            className="h-9 shrink-0 border-t border-(--color-divider) bg-(--color-panel) flex items-center justify-between gap-3 pl-4 pr-2 text-[11px] text-(--color-fg-muted) leading-none select-none"
           >
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => {
-                setGraph((prev) => { const { graph: next } = addEdge(prev, id1, id2); return next; });
-                setAppState((prev) => ({ ...prev, selected: new Set() }));
-              }}
-            >
-              Connect nodes
-            </Button>
+            <span className="overflow-hidden text-ellipsis whitespace-nowrap min-w-0">
+              {isDragging
+                ? "Drop onto another node to reparent it"
+                : appState.selected.size === 0
+                ? "⌘/Ctrl+click to add a node · Shift+drag to box-select"
+                : appState.selected.size === 1
+                ? "Click on node in list to rename · ⌘/Ctrl+click to add a child · Delete to remove"
+                : appState.selected.size === 2
+                ? "Click “Connect nodes” to link them"
+                : "⌘C copy · ⌘X cut · Delete to remove"}
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {showConnect && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    const [id1, id2] = [...appState.selected];
+                    setGraph((prev) => { const { graph: next } = addEdge(prev, id1, id2); return next; });
+                    setAppState((prev) => ({ ...prev, selected: new Set() }));
+                  }}
+                >
+                  Connect nodes
+                </Button>
+              )}
+              <Button size="sm" onClick={handleOpenClick}>
+                {rawData ? "Reload…" : "Load…"}
+              </Button>
+              <Button size="sm" onClick={handleSave}>Save</Button>
+            </div>
           </div>
         );
       })()}
