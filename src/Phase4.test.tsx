@@ -47,6 +47,15 @@ async function selectNodeInCy(id: string) {
   await act(async () => { mockCy.trigger("tap", evt); });
 }
 
+/** Click a tab in the inspector tab strip (Data / System / Style / Trace …).
+ * The inspector now hides each section behind a tab, so most assertions
+ * about override pickers / system vars / trace need a tab click first. */
+async function clickInspectorTab(name: string) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("tab", { name }));
+  });
+}
+
 function getActiveView() {
   const { views, activeViewId } = useBudaStore.getState();
   return views.find(v => v.id === activeViewId)!;
@@ -206,7 +215,8 @@ describe("Phase 4 — manual override precedence", () => {
 
     await selectNodeInCy(nodeId);
 
-    // Inspector should now show the node. Click the pink swatch.
+    // The override pickers live on the inspector's Style tab.
+    await clickInspectorTab("Style");
     const overrideSwatch = screen.getByLabelText("Override colour pink");
     await act(async () => { fireEvent.click(overrideSwatch); });
 
@@ -220,6 +230,7 @@ describe("Phase 4 — manual override precedence", () => {
     const nodeId = getActiveView().graph.nodes[0].id;
     await selectNodeInCy(nodeId);
 
+    await clickInspectorTab("Style");
     await act(async () => {
       fireEvent.click(screen.getByLabelText("Override colour red"));
     });
@@ -237,6 +248,7 @@ describe("Phase 4 — manual override precedence", () => {
     await addRootNode();
     const nodeId = getActiveView().graph.nodes[0].id;
     await selectNodeInCy(nodeId);
+    await clickInspectorTab("Style");
     await act(async () => {
       fireEvent.click(screen.getByLabelText("Override colour blue"));
     });
@@ -259,6 +271,7 @@ describe("Phase 4 — tree indicators", () => {
     const nodeId = getActiveView().graph.nodes[0].id;
     await selectNodeInCy(nodeId);
 
+    await clickInspectorTab("Style");
     await act(async () => {
       fireEvent.click(screen.getByLabelText("Override colour pink"));
     });
@@ -281,12 +294,14 @@ describe("Phase 4 — tree indicators", () => {
 // ---------------------------------------------------------------------------
 
 describe("Phase 4 — node inspector", () => {
-  it("selecting a node shows its system variables", async () => {
+  it("selecting a node shows its system variables on the System tab", async () => {
     render(<App />);
     await addRootNode();
     const nodeId = getActiveView().graph.nodes[0].id;
     await selectNodeInCy(nodeId);
 
+    // System variables live on the System tab.
+    await clickInspectorTab("System");
     // is_leaf / depth / child_count / descendant_count rows visible
     // (display labels lost the @ prefix in stage 3 — internal sysVars
     // keys still use @-form for predicate-expression compatibility).
@@ -345,7 +360,8 @@ describe("Phase 5 — edge inspector", () => {
     render(<App />);
     const edgeId = await addTwoNodesAndEdge();
     await selectNodeInCy(edgeId);
-    // Click a red colour swatch → onSetOverride("edgeColour", "red")
+    // Override pickers live on the Style tab; Endpoints is the default.
+    await clickInspectorTab("Style");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Override colour red" }));
     });
@@ -358,15 +374,17 @@ describe("Phase 5 — edge inspector", () => {
 // ---------------------------------------------------------------------------
 
 describe("Phase 5 — rule trace panel", () => {
-  it("NodeInspector shows no 'Rule Trace' header when the view has no rules", async () => {
+  it("NodeInspector omits the Trace tab when the view has no rules", async () => {
     render(<App />);
     await addRootNode();
     const nodeId = getActiveView().graph.nodes[0].id;
     await selectNodeInCy(nodeId);
-    expect(screen.queryByRole("button", { name: "Toggle rule trace" })).toBeNull();
+    // The Trace tab is hidden (rather than disabled) when no node-property
+    // rules exist — the strip's promise is "every visible tab has content".
+    expect(screen.queryByRole("tab", { name: "Trace" })).toBeNull();
   });
 
-  it("NodeInspector shows a collapsed 'Rule Trace' header when the view has at least one rule", async () => {
+  it("NodeInspector exposes the Trace tab when the view has at least one rule, and clicking it reveals the trace", async () => {
     render(<App />);
     await addRootNode();
 
@@ -382,13 +400,12 @@ describe("Phase 5 — rule trace panel", () => {
     const nodeId = getActiveView().graph.nodes[0].id;
     await selectNodeInCy(nodeId);
 
-    const toggle = screen.getByRole("button", { name: "Toggle rule trace" });
-    expect(toggle).toBeTruthy();
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    const traceTab = screen.getByRole("tab", { name: "Trace" });
+    expect(traceTab).toBeTruthy();
+    expect(traceTab.getAttribute("aria-selected")).toBe("false");
 
-    // Expand it and check the rule row appears.
-    await act(async () => { fireEvent.click(toggle); });
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await clickInspectorTab("Trace");
+    expect(traceTab.getAttribute("aria-selected")).toBe("true");
     // The default new rule has predicate "" which renders as "(always)".
     // It also appears in the left-panel RulesPanel row, so there are >=2 matches.
     expect(screen.getAllByText("(always)").length).toBeGreaterThanOrEqual(1);

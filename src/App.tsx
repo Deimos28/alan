@@ -776,6 +776,22 @@ export default function App() {
     return graph.nodes.find(n => n.id === id) ?? null;
   }, [appState.selected, graph.nodes]);
 
+  // Ancestor labels root → immediate parent, used as the inspector's
+  // breadcrumb subtitle. Empty when the selected node is a root. Computed
+  // here so NodeInspector stays pure; passing the full graph would couple
+  // it to graph traversal it doesn't otherwise need.
+  const selectedNodeParentPath = useMemo((): string[] => {
+    if (!selectedNode) return [];
+    const byId = new Map(graph.nodes.map(n => [n.id, n]));
+    const path: string[] = [];
+    let cursor = selectedNode.parent ? byId.get(selectedNode.parent) : undefined;
+    while (cursor) {
+      path.unshift(cursor.label);
+      cursor = cursor.parent ? byId.get(cursor.parent) : undefined;
+    }
+    return path;
+  }, [selectedNode, graph.nodes]);
+
   // The single selected edge (for the EdgeInspector). Only populated when
   // exactly one element is selected AND it isn't a node — nodes and edges
   // share the `nextId` sequence so we disambiguate by lookup.
@@ -986,9 +1002,13 @@ export default function App() {
       )}
 
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
-        {/* Left panel */}
+        {/* Left panel — slightly tinted (--color-panel) so the middle
+            panel beside it reads as the primary content surface (white).
+            The shift is ~1 % luminance — barely noticeable on its own,
+            but it makes "this column is editor chrome, that column is
+            what you're inspecting" obvious without heavy borders. */}
         <div
-          className="h-full overflow-hidden flex flex-col bg-white border-r border-(--color-divider)"
+          className="h-full overflow-hidden flex flex-col bg-(--color-panel) border-r border-(--color-divider)"
           style={{ width: sidebarWidth, flexShrink: 0 }}
         >
           {/* Workspace actions — Save / Load anchor the panel. The single
@@ -1187,6 +1207,7 @@ export default function App() {
                   schema={effectiveSchema}
                   overrides={activeView.manualOverrides[selectedNode.id] ?? {}}
                   hasAnyOverride={overriddenIds.has(selectedNode.id)}
+                  parentPath={selectedNodeParentPath}
                   onSetOverride={(property, value) => handleSetOverride(selectedNode.id, property, value)}
                   onClearOverride={(property) => handleClearOverride(selectedNode.id, property)}
                   onClearAllOverrides={() => handleClearAllOverrides(selectedNode.id)}

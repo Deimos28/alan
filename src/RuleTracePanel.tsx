@@ -1,11 +1,18 @@
 // ---------------------------------------------------------------------------
-// RuleTracePanel — collapsible section rendered inside NodeInspector /
-// EdgeInspector. Shows, for the currently selected element, which rules
+// RuleTracePanel — shows, for the currently selected element, which rules
 // fired, which didn't fire, and which errored (spec §5.8).
 //
-// For each property that has at least one rule, we render one row per rule
-// in evaluation order, plus a summary line showing the final resolved value
-// (and whether a manual override trumped the rule cascade).
+// For each property that has at least one rule, renders one row per rule
+// in evaluation order, plus a summary line showing the final resolved
+// value (and whether a manual override trumped the rule cascade).
+//
+// Visibility modes:
+//   • Default — wrapped in a collapsible "Rule Trace" toggle so the trace
+//     can sit inside a long-scroll inspector without dominating the
+//     viewport.
+//   • alwaysExpanded — render trace content directly with no toggle. Used
+//     when a parent surface (e.g. the inspector's Trace tab) already
+//     gates visibility, so an extra toggle would be redundant.
 // ---------------------------------------------------------------------------
 
 import { useState } from "react";
@@ -24,9 +31,12 @@ interface Props {
   /** The active view's rule sets, so we can display each rule's predicate
    * and value next to its trace entry. */
   ruleSets: ViewRuleSets;
-  /** Restrict which target properties are rendered. Defaults to the three
-   * property families appropriate to the inspector kind (node or edge). */
+  /** Restrict which target properties are rendered. */
   propertyOrder: TargetProperty[];
+  /** When true, render the trace body directly with no collapsible toggle.
+   *  Use when a parent surface (e.g. an inspector tab) already gates
+   *  visibility. */
+  alwaysExpanded?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -54,31 +64,29 @@ function truncatePredicate(pred: string, maxLen = 28): string {
 function ValueChip({ property, value }: { property: TargetProperty; value: StyleToken }) {
   if (property === "nodeColour" || property === "edgeColour") {
     return (
-      <span style={{
-        display: "inline-block",
-        width: 10, height: 10, borderRadius: 2,
-        background: PALETTE[value as ColourToken] ?? "#999",
-        border: "1px solid rgba(0,0,0,0.15)",
-        flexShrink: 0,
-      }} />
+      <span
+        className="inline-block w-2.5 h-2.5 rounded-sm border border-black/15 shrink-0"
+        style={{ background: PALETTE[value as ColourToken] ?? "#999" }}
+      />
     );
   }
-  return <span style={{ fontSize: 10, color: "#6b7280", fontStyle: "italic" }}>{value}</span>;
+  return <span className="text-[10px] italic text-(--color-fg-muted)">{value}</span>;
 }
 
 /** Render the status icon for a single rule's trace entry. */
 function StatusIcon({ status }: { status: "fired" | "not-fired" | "null" | "error" }) {
   const styles: Record<typeof status, { char: string; colour: string; title: string }> = {
-    fired:       { char: "✓", colour: "#16a34a", title: "Fired" },
-    "not-fired": { char: "·", colour: "#9ca3af", title: "Did not fire" },
-    null:        { char: "∅", colour: "#9ca3af", title: "Null (skipped)" },
-    error:       { char: "⚠", colour: "#f59e0b", title: "Predicate error" },
+    fired:       { char: "✓", colour: "var(--color-success)", title: "Fired" },
+    "not-fired": { char: "·", colour: "var(--color-fg-subtle)", title: "Did not fire" },
+    null:        { char: "∅", colour: "var(--color-fg-subtle)", title: "Null (skipped)" },
+    error:       { char: "⚠", colour: "var(--color-warning)", title: "Predicate error" },
   };
   const s = styles[status];
   return (
     <span
       title={s.title}
-      style={{ color: s.colour, fontWeight: 600, width: 12, display: "inline-block", textAlign: "center" }}
+      style={{ color: s.colour }}
+      className="font-semibold w-3 inline-block text-center"
     >
       {s.char}
     </span>
@@ -106,119 +114,122 @@ function classify(
 // Component
 // ---------------------------------------------------------------------------
 
-export default function RuleTracePanel({ traceByProperty, ruleSets, propertyOrder }: Props) {
+function TraceBody({
+  visibleProps,
+  traceByProperty,
+  ruleSets,
+}: {
+  visibleProps: TargetProperty[];
+  traceByProperty: Partial<Record<TargetProperty, RuleEvalResult>>;
+  ruleSets: ViewRuleSets;
+}) {
+  return (
+    <div className="px-8 py-4 flex flex-col gap-3">
+      {visibleProps.map(prop => {
+        const rules = ruleSets[prop] ?? [];
+        const result = traceByProperty[prop];
+        if (!result) return null;
+        return (
+          <div key={prop}>
+            <div className="text-[10px] font-semibold text-(--color-fg-muted) mb-1">
+              {PROP_LABEL[prop]}
+            </div>
+            {rules.map((rule, i) => {
+              const entry = result.trace[i];
+              if (!entry) return null;
+              const status = classify(entry.predicateResult, entry.fired);
+              return (
+                <div
+                  key={rule.id}
+                  className="flex items-center gap-2 text-[11px] py-px"
+                >
+                  <StatusIcon status={status} />
+                  <span
+                    className={[
+                      "flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[10px]",
+                      entry.fired ? "text-(--color-fg)" : "text-(--color-fg-subtle)",
+                    ].join(" ")}
+                  >
+                    {truncatePredicate(rule.predicate)}
+                  </span>
+                  <ValueChip property={prop} value={rule.value} />
+                  {entry.errorMessage && (
+                    <span
+                      title={entry.errorMessage}
+                      className="text-[9px] text-(--color-warning) max-w-20 overflow-hidden text-ellipsis whitespace-nowrap"
+                    >
+                      {entry.errorMessage}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+            {/* Summary: final value + override marker */}
+            <div className="text-[10px] text-(--color-fg-muted) pl-5 mt-px flex items-center gap-1">
+              <span>→ final:</span>
+              {result.value === null ? (
+                <span className="text-(--color-fg-faint)">(default)</span>
+              ) : (
+                <>
+                  <ValueChip property={prop} value={result.value} />
+                  <span>{result.value}</span>
+                </>
+              )}
+              {result.overrideApplied && (
+                <span className="text-(--color-override)" title="Manual override applied">
+                  ◆ override
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function RuleTracePanel({
+  traceByProperty,
+  ruleSets,
+  propertyOrder,
+  alwaysExpanded = false,
+}: Props) {
   const [expanded, setExpanded] = useState(false);
 
-  // Only render properties that have at least one rule AND a trace.
-  const visibleProps = propertyOrder.filter(p => {
-    const rules = ruleSets[p] ?? [];
-    return rules.length > 0;
-  });
+  // Only render properties that have at least one rule.
+  const visibleProps = propertyOrder.filter(p => (ruleSets[p] ?? []).length > 0);
 
   // Don't render the section header at all if there's nothing to show.
   if (visibleProps.length === 0) return null;
 
+  if (alwaysExpanded) {
+    return (
+      <TraceBody
+        visibleProps={visibleProps}
+        traceByProperty={traceByProperty}
+        ruleSets={ruleSets}
+      />
+    );
+  }
+
   return (
-    <div style={{ borderBottom: "1px solid #f3f4f6", paddingBottom: 8 }}>
+    <div className="border-b border-(--color-divider) pb-2">
       <button
         type="button"
         onClick={() => setExpanded(v => !v)}
         aria-expanded={expanded}
         aria-label="Toggle rule trace"
-        style={{
-          width: "100%",
-          padding: "8px 12px 4px",
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          fontSize: 10,
-          fontWeight: 700,
-          textTransform: "uppercase",
-          letterSpacing: "0.07em",
-          color: "#9ca3af",
-          textAlign: "left",
-        }}
+        className="w-full px-3 pt-2 pb-1 bg-transparent border-0 cursor-pointer flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-(--color-fg-subtle) text-left"
       >
-        <span style={{ fontSize: 9 }}>{expanded ? "▼" : "▶"}</span>
+        <span className="text-[9px]">{expanded ? "▼" : "▶"}</span>
         Rule Trace
       </button>
-
       {expanded && (
-        <div style={{ padding: "0 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-          {visibleProps.map(prop => {
-            const rules = ruleSets[prop] ?? [];
-            const result = traceByProperty[prop];
-            if (!result) return null;
-            return (
-              <div key={prop}>
-                <div style={{ fontSize: 10, fontWeight: 600, color: "#6b7280", marginBottom: 2 }}>
-                  {PROP_LABEL[prop]}
-                </div>
-                {rules.map((rule, i) => {
-                  const entry = result.trace[i];
-                  if (!entry) return null;
-                  const status = classify(entry.predicateResult, entry.fired);
-                  return (
-                    <div
-                      key={rule.id}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        fontSize: 11,
-                        padding: "1px 0",
-                      }}
-                    >
-                      <StatusIcon status={status} />
-                      <span style={{
-                        flex: 1,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        color: entry.fired ? "#374151" : "#9ca3af",
-                        fontFamily: "monospace",
-                        fontSize: 10,
-                      }}>
-                        {truncatePredicate(rule.predicate)}
-                      </span>
-                      <ValueChip property={prop} value={rule.value} />
-                      {entry.errorMessage && (
-                        <span
-                          title={entry.errorMessage}
-                          style={{ color: "#f59e0b", fontSize: 9, maxWidth: 80, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                        >
-                          {entry.errorMessage}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-                {/* Summary: final value + override marker */}
-                <div style={{
-                  fontSize: 10,
-                  color: "#6b7280",
-                  paddingLeft: 18,
-                  marginTop: 1,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 4,
-                }}>
-                  <span>→ final:</span>
-                  {result.value === null
-                    ? <span style={{ color: "#d1d5db" }}>(default)</span>
-                    : <><ValueChip property={prop} value={result.value} /><span>{result.value}</span></>
-                  }
-                  {result.overrideApplied && (
-                    <span style={{ color: "#7c3aed" }} title="Manual override applied">◆ override</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <TraceBody
+          visibleProps={visibleProps}
+          traceByProperty={traceByProperty}
+          ruleSets={ruleSets}
+        />
       )}
     </div>
   );

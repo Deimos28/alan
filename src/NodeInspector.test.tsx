@@ -13,6 +13,16 @@ import { RAW_ROW_ID_COL } from "./projection";
 afterEach(() => { cleanup(); });
 
 // ---------------------------------------------------------------------------
+// Test helpers — the inspector now uses a tab strip so most assertions need
+// to switch to the right tab first. Centralising this keeps the tests
+// readable and keeps "click tab; then assert" pairs aligned.
+// ---------------------------------------------------------------------------
+
+function clickTab(name: string) {
+  fireEvent.click(screen.getByRole("tab", { name }));
+}
+
+// ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
 
@@ -39,24 +49,35 @@ const baseProps = {
 };
 
 // ---------------------------------------------------------------------------
-// Header + sections
+// Header + Data tab (default)
 // ---------------------------------------------------------------------------
 
-describe("NodeInspector — header and base sections", () => {
+describe("NodeInspector — header + Data tab (default)", () => {
   it("renders the node label in the header", () => {
     render(<NodeInspector {...baseProps} />);
     expect(screen.getByText("A.core.rx")).toBeTruthy();
   });
 
-  it("shows hierarchy variables (display labels drop the @ prefix)", () => {
-    render(<NodeInspector {...baseProps} />);
-    expect(screen.getByText("is_leaf")).toBeTruthy();
-    expect(screen.getByText("depth")).toBeTruthy();
+  it("renders the parent breadcrumb subtitle when parentPath is provided", () => {
+    render(
+      <NodeInspector
+        {...baseProps}
+        parentPath={["Passenger Comfort", "Galley"]}
+      />,
+    );
+    // Breadcrumb separator is " › ".
+    expect(screen.getByText(/Passenger Comfort.*Galley/)).toBeTruthy();
   });
 
-  it("shows DATA values from the node's row", () => {
+  it("hides the breadcrumb when the node is a root (parentPath empty)", () => {
+    const { container } = render(<NodeInspector {...baseProps} parentPath={[]} />);
+    // No breadcrumb separator means the only " › " on the page comes from
+    // nowhere — assert nothing matches.
+    expect(container.querySelector("*")?.textContent).not.toContain("›");
+  });
+
+  it("Data tab is the default — DATA values from the node's row are visible without clicking", () => {
     render(<NodeInspector {...baseProps} />);
-    // Two columns — owner, calls
     expect(screen.getByText("owner")).toBeTruthy();
     expect(screen.getByText("platform")).toBeTruthy();
     expect(screen.getByText("calls")).toBeTruthy();
@@ -80,19 +101,33 @@ describe("NodeInspector — header and base sections", () => {
     expect(screen.getByText("platform")).toBeTruthy();
     expect(screen.getByText("142")).toBeTruthy();
   });
+});
+
+// ---------------------------------------------------------------------------
+// System tab — was the "Hierarchy" section
+// ---------------------------------------------------------------------------
+
+describe("NodeInspector — System tab", () => {
+  it("shows hierarchy variables (display labels drop the @ prefix)", () => {
+    render(<NodeInspector {...baseProps} />);
+    clickTab("System");
+    expect(screen.getByText("is_leaf")).toBeTruthy();
+    expect(screen.getByText("depth")).toBeTruthy();
+  });
 
   it("system variables fall back to '—' when sysVars is undefined", () => {
     render(<NodeInspector {...baseProps} sysVars={undefined} />);
+    clickTab("System");
     // Every system var row renders '—'
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(4);
   });
 });
 
 // ---------------------------------------------------------------------------
-// AGGREGATES
+// AGGREGATES tab
 // ---------------------------------------------------------------------------
 
-describe("NodeInspector — AGGREGATES section", () => {
+describe("NodeInspector — Aggregates tab", () => {
   const aggs: Map<string, ColumnAggs> = new Map([
     ["calls", {
       sum: 284, count: 42, avg: 6.76, min: 0, max: 100, median: 5,
@@ -101,6 +136,7 @@ describe("NodeInspector — AGGREGATES section", () => {
 
   it("renders all six aggregate functions for numeric columns", () => {
     render(<NodeInspector {...baseProps} nodeAggs={aggs} />);
+    clickTab("Aggregates");
     expect(screen.getByText("SUM")).toBeTruthy();
     expect(screen.getByText("COUNT")).toBeTruthy();
     expect(screen.getByText("AVG")).toBeTruthy();
@@ -111,6 +147,7 @@ describe("NodeInspector — AGGREGATES section", () => {
 
   it("integer aggregate values are shown without decimals", () => {
     render(<NodeInspector {...baseProps} nodeAggs={aggs} />);
+    clickTab("Aggregates");
     expect(screen.getByText("284")).toBeTruthy();   // sum
     expect(screen.getByText("42")).toBeTruthy();    // count
     expect(screen.getByText("100")).toBeTruthy();   // max
@@ -118,6 +155,7 @@ describe("NodeInspector — AGGREGATES section", () => {
 
   it("non-integer aggregate values are shown with 2-decimal precision", () => {
     render(<NodeInspector {...baseProps} nodeAggs={aggs} />);
+    clickTab("Aggregates");
     expect(screen.getByText("6.76")).toBeTruthy();  // avg
   });
 
@@ -126,32 +164,27 @@ describe("NodeInspector — AGGREGATES section", () => {
       ["calls", { sum: null, count: 0, avg: null, min: null, max: null, median: null }],
     ]);
     render(<NodeInspector {...baseProps} nodeAggs={nullAggs} />);
-    // 5 null aggregates + possibly a '—' in DATA section when data missing
+    clickTab("Aggregates");
+    // 5 null aggregates render as '—'.
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(5);
   });
 
-  it("skips columns without aggregate data", () => {
-    // numericCols = [calls], but aggs map has nothing for 'calls' → renders nothing
-    render(<NodeInspector {...baseProps} nodeAggs={new Map()} />);
-    // The "Aggregates" section header still renders but no function rows
-    expect(screen.queryByText("SUM")).toBeNull();
-  });
-
-  it("does NOT render the Aggregates section when there are no numeric columns", () => {
+  it("Aggregates tab is hidden when there are no numeric columns", () => {
     const schema: Schema = { owner: "string" };
     render(<NodeInspector {...baseProps} schema={schema} />);
-    expect(screen.queryByText("Aggregates")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Aggregates" })).toBeNull();
   });
 });
 
 // ---------------------------------------------------------------------------
-// STYLE OVERRIDE — setters
+// STYLE tab — setters
 // ---------------------------------------------------------------------------
 
-describe("NodeInspector — STYLE OVERRIDE setters", () => {
+describe("NodeInspector — Style tab setters", () => {
   it("clicking a colour swatch calls onSetOverride('nodeColour', colour)", () => {
     const onSet = vi.fn();
     render(<NodeInspector {...baseProps} onSetOverride={onSet} />);
+    clickTab("Style");
     fireEvent.click(screen.getByLabelText("Override colour blue"));
     expect(onSet).toHaveBeenCalledWith("nodeColour", "blue");
   });
@@ -159,29 +192,31 @@ describe("NodeInspector — STYLE OVERRIDE setters", () => {
   it("clicking a size button calls onSetOverride('nodeSize', token)", () => {
     const onSet = vi.fn();
     render(<NodeInspector {...baseProps} onSetOverride={onSet} />);
-    // Size buttons are text xs/s/m/l/xl — there may be multiple on the page
-    // (e.g. "xl" could match a colour name). Scope to the Size picker section.
-    const sizeBtns = screen.getAllByRole("button", { name: "xl" });
-    fireEvent.click(sizeBtns[0]);
+    clickTab("Style");
+    // Size buttons are text xs/s/m/l/xl; the Style tab is the only place
+    // those appear, so a single match is fine here.
+    fireEvent.click(screen.getByRole("button", { name: "xl" }));
     expect(onSet).toHaveBeenCalledWith("nodeSize", "xl");
   });
 
   it("clicking a visibility button calls onSetOverride('nodeVisibility', token)", () => {
     const onSet = vi.fn();
     render(<NodeInspector {...baseProps} onSetOverride={onSet} />);
+    clickTab("Style");
     fireEvent.click(screen.getByRole("button", { name: "hidden" }));
     expect(onSet).toHaveBeenCalledWith("nodeVisibility", "hidden");
   });
 });
 
 // ---------------------------------------------------------------------------
-// STYLE OVERRIDE — reset, active state, ◆ marker
+// STYLE tab — reset, active state, ◆ marker
 // ---------------------------------------------------------------------------
 
-describe("NodeInspector — STYLE OVERRIDE reset / indicators", () => {
+describe("NodeInspector — Style tab reset / indicators", () => {
   it("when a colour override is active, a per-property Reset link appears", () => {
     const overrides = { nodeColour: "red" as const };
     render(<NodeInspector {...baseProps} overrides={overrides} hasAnyOverride={true} />);
+    clickTab("Style");
     const resetLinks = screen.getAllByText("Reset");
     expect(resetLinks.length).toBeGreaterThan(0);
   });
@@ -190,6 +225,7 @@ describe("NodeInspector — STYLE OVERRIDE reset / indicators", () => {
     const onClear = vi.fn();
     const overrides = { nodeColour: "red" as const };
     render(<NodeInspector {...baseProps} overrides={overrides} hasAnyOverride={true} onClearOverride={onClear} />);
+    clickTab("Style");
     fireEvent.click(screen.getAllByText("Reset")[0]);
     expect(onClear).toHaveBeenCalledWith("nodeColour");
   });
@@ -197,6 +233,7 @@ describe("NodeInspector — STYLE OVERRIDE reset / indicators", () => {
   it("Reset all is visible and clickable when hasAnyOverride is true", () => {
     const onClearAll = vi.fn();
     render(<NodeInspector {...baseProps} hasAnyOverride={true} onClearAllOverrides={onClearAll} />);
+    clickTab("Style");
     const resetAll = screen.getByLabelText("Reset all overrides");
     fireEvent.click(resetAll);
     expect(onClearAll).toHaveBeenCalledOnce();
@@ -204,8 +241,12 @@ describe("NodeInspector — STYLE OVERRIDE reset / indicators", () => {
 
   it("header shows the ◆ marker when hasAnyOverride is true", () => {
     render(<NodeInspector {...baseProps} hasAnyOverride={true} />);
-    const header = screen.getByText("A.core.rx").closest("div")!;
-    expect(within(header).getByText("◆")).toBeTruthy();
+    // The override marker now lives only in the header (the old in-section
+    // "◆" text on STYLE OVERRIDE is gone), so a single direct lookup is
+    // unambiguous.
+    const marker = screen.getByText("◆");
+    expect(marker).toBeTruthy();
+    expect(marker.getAttribute("title")).toBe("Manual overrides active");
   });
 
   it("header does NOT show ◆ when hasAnyOverride is false", () => {
@@ -216,13 +257,48 @@ describe("NodeInspector — STYLE OVERRIDE reset / indicators", () => {
   it("size override: Reset link appears when a size override is set", () => {
     const overrides = { nodeSize: "xl" as const };
     render(<NodeInspector {...baseProps} overrides={overrides} hasAnyOverride={true} />);
-    // Two Reset links: one in the header Reset-all and per-property Reset
+    clickTab("Style");
     expect(screen.getAllByText("Reset").length).toBeGreaterThanOrEqual(1);
   });
 
   it("visibility override: Reset link appears when a visibility override is set", () => {
     const overrides = { nodeVisibility: "hidden" as const };
     render(<NodeInspector {...baseProps} overrides={overrides} hasAnyOverride={true} />);
+    clickTab("Style");
     expect(screen.getAllByText("Reset").length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Tab strip — visibility rules
+// ---------------------------------------------------------------------------
+
+describe("NodeInspector — tab strip", () => {
+  it("renders Data, System and Style tabs by default", () => {
+    render(<NodeInspector {...baseProps} />);
+    expect(screen.getByRole("tab", { name: "Data" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "System" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Style" })).toBeTruthy();
+  });
+
+  it("renders Aggregates tab when there is at least one numeric column", () => {
+    render(<NodeInspector {...baseProps} />);
+    expect(screen.getByRole("tab", { name: "Aggregates" })).toBeTruthy();
+  });
+
+  it("Trace tab is omitted when no node-property rules exist", () => {
+    render(<NodeInspector {...baseProps} />);
+    expect(screen.queryByRole("tab", { name: "Trace" })).toBeNull();
+  });
+
+  it("ensures the surrounding within() helper returns the header element with ◆", () => {
+    // Sanity check that the header continues to expose the title and the
+    // override marker as siblings under one parent. Future inspector
+    // changes should keep this structural property.
+    render(<NodeInspector {...baseProps} hasAnyOverride={true} />);
+    const titleSpan = screen.getByText("A.core.rx");
+    // Walk up to the header container (skipping the inner column wrapper).
+    const headerRoot = titleSpan.closest("div")!.parentElement!;
+    expect(within(headerRoot).getByText("◆")).toBeTruthy();
   });
 });

@@ -1,26 +1,13 @@
 // ---------------------------------------------------------------------------
-// InspectorSection / InspectorRow — primitives shared by NodeInspector and
-// EdgeInspector to keep their internal rhythm identical.
-//
-// Padding: 16 px horizontal, 12 px top under the section label, 16 px under
-// content. Section label is 11 px uppercase muted, the same treatment used
-// by the left-panel SectionHeader so the two surfaces feel coherent.
+// InspectorRow — shared label/value row used by NodeInspector and
+// EdgeInspector inside their tab bodies. The inspector previously stacked
+// these inside an `InspectorSection` wrapper; that wrapper went away when
+// the inspectors moved to a tab-strip layout (the tab itself is now the
+// section anchor), but the row primitive is still shared so the two
+// inspectors keep identical rhythm.
 // ---------------------------------------------------------------------------
 
 import type { ReactNode } from "react";
-
-export function InspectorSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="border-b border-(--color-divider) pb-5">
-      <div className="px-8 pt-6 pb-3 text-[11px] font-semibold uppercase tracking-wider text-(--color-fg-subtle)">
-        {title}
-      </div>
-      <div className="px-8 flex flex-col gap-2">
-        {children}
-      </div>
-    </div>
-  );
-}
 
 export function InspectorRow({
   label,

@@ -8,29 +8,42 @@
  * --------------------------------------------------------------------------- */
 
 .side-panel-node {
-  padding: 6px 12px;
+  /* Slightly more breathing room than the previous 6 / 12 pair: the tree is
+     now the middle panel's primary content surface, so rows can afford the
+     extra height — feels less crammed when the inspector below is rich. */
+  padding: 7px 12px;
   font-size: 13px;
-  color: #111827;
+  color: var(--color-fg);
   display: flex;
   align-items: center;
   gap: 8px;
   border-radius: 6px;
-  margin: 0 16px;
+  margin: 1px 16px;
   cursor: default;
   user-select: none;
+  /* Reserve the 2 px slot the accent bar will fill on selection so the
+     label doesn't shift horizontally as the user clicks between rows.
+     Using box-shadow rather than border-left keeps the 6px radius round
+     on the right while drawing a sharp accent on the left. */
+  box-shadow: inset 2px 0 0 transparent;
+  transition: background 120ms, color 120ms, box-shadow 120ms;
 }
 
 .side-panel-node:hover {
-  background: #f3f4f6;
+  background: var(--color-panel-hover);
 }
 
 .side-panel-node--hovered {
-  background: #f3f4f6;
+  background: var(--color-panel-hover);
 }
 
 .side-panel-node--selected {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--color-panel-active);
+  color: var(--color-accent-hover);
+  font-weight: 500;
+  /* 2 px accent left bar — the canonical "you are here" affordance per
+     DESIGN.md §3 row patterns. Selection takes precedence over hover. */
+  box-shadow: inset 2px 0 0 var(--color-accent);
 }
 
 .side-panel-node--selected:hover {

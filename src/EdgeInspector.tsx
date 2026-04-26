@@ -2,13 +2,12 @@
 // EdgeInspector — inspector panel shown in the middle panel when a single
 // edge is selected.
 //
-// Sections (top → bottom):
-//   RULE TRACE      — collapsible; auto-hidden if no rules apply.
-//                     Surfaces *why* the edge looks the way it does.
-//   ENDPOINTS       — labels of the two connected nodes
-//   STYLE OVERRIDE  — per-property colour/width/visibility pickers
+// Layout mirrors NodeInspector: prominent header (endpoint pair), tab strip,
+// one tab body at a time. Edges have fewer dimensions of metadata so the
+// tab set is smaller — Endpoints | Style | Trace.
 // ---------------------------------------------------------------------------
 
+import { useState } from "react";
 import type { BudaEdge, BudaNode } from "./graph";
 import type {
   TargetProperty, StyleToken,
@@ -18,7 +17,15 @@ import type {
 import type { RuleEvalResult } from "./ruleEval";
 import { PALETTE } from "./styling";
 import RuleTracePanel from "./RuleTracePanel";
-import { InspectorSection, InspectorRow } from "./ui/InspectorSection";
+import { InspectorRow } from "./ui/InspectorSection";
+import InspectorHeader from "./ui/InspectorHeader";
+import InspectorTabs, { type InspectorTab } from "./ui/InspectorTabs";
+
+// ---------------------------------------------------------------------------
+// Tab identifiers
+// ---------------------------------------------------------------------------
+
+type TabId = "endpoints" | "style" | "trace";
 
 // ---------------------------------------------------------------------------
 // Token sets for the override pickers
@@ -31,18 +38,6 @@ const COLOUR_TOKENS: ColourToken[] = [
 ];
 const WIDTH_TOKENS: WidthToken[]      = ["hairline","thin","medium","thick","heavy"];
 const VIS_TOKENS:   VisibilityToken[] = ["visible","hidden"];
-
-// ---------------------------------------------------------------------------
-// Local aliases — Section / Row are the shared inspector primitives.
-// EdgeInspector's label column is narrower than NodeInspector's (60 vs 110)
-// because edge endpoint labels (a, b) are short.
-// ---------------------------------------------------------------------------
-
-const Section = InspectorSection;
-
-function Row({ label, value }: { label: string; value: import("react").ReactNode }) {
-  return <InspectorRow label={label} value={value} labelWidth={60} />;
-}
 
 // ---------------------------------------------------------------------------
 // Override picker sub-components
@@ -133,6 +128,22 @@ function OverrideTokenGroup<T extends string>({
 }
 
 // ---------------------------------------------------------------------------
+// Tab body wrapper
+// ---------------------------------------------------------------------------
+
+function TabPanel({ id, children }: { id: TabId; children: React.ReactNode }) {
+  return (
+    <div
+      role="tabpanel"
+      id={`inspector-panel-${id}`}
+      className="px-8 py-5 flex flex-col gap-2"
+    >
+      {children}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Props
 // ---------------------------------------------------------------------------
 
@@ -156,6 +167,8 @@ interface Props {
 // EdgeInspector
 // ---------------------------------------------------------------------------
 
+const EDGE_TRACE_PROPS: TargetProperty[] = ["edgeColour", "edgeWidth", "edgeVisibility"];
+
 export default function EdgeInspector({
   edge, aNode, bNode,
   overrides, hasAnyOverride,
@@ -165,77 +178,89 @@ export default function EdgeInspector({
   const aLabel = aNode?.label ?? edge.a;
   const bLabel = bNode?.label ?? edge.b;
 
-  return (
-    <div className="flex-1 overflow-y-auto">
-      {/* Header */}
-      <div className="px-8 py-6 border-b border-(--color-divider) flex items-center gap-2">
-        <span className="flex-1 text-sm font-semibold text-(--color-fg-strong) overflow-hidden text-ellipsis whitespace-nowrap">
-          Edge: {aLabel} — {bLabel}
-        </span>
-        {hasAnyOverride && (
-          <span title="Manual overrides active" className="text-sm text-(--color-override)">◆</span>
-        )}
-      </div>
+  const traceHasContent = !!ruleSets && EDGE_TRACE_PROPS.some(p => (ruleSets[p] ?? []).length > 0);
 
-      {/* RULE TRACE — at the top so the inspector explains *why* the edge
-          looks the way it does. RuleTracePanel returns null when no rules
-          apply, so this is invisible noise-free in the no-rules case. */}
-      {trace && ruleSets && (
-        <RuleTracePanel
-          traceByProperty={trace}
-          ruleSets={ruleSets}
-          propertyOrder={["edgeColour", "edgeWidth", "edgeVisibility"]}
-        />
+  const tabs: InspectorTab<TabId>[] = [
+    { id: "endpoints", label: "Endpoints" },
+    { id: "style",     label: "Style" },
+    { id: "trace",     label: "Trace", hidden: !traceHasContent },
+  ];
+
+  const [active, setActive] = useState<TabId>("endpoints");
+  const visibleIds = new Set(tabs.filter(t => !t.hidden).map(t => t.id));
+  const effectiveActive: TabId = visibleIds.has(active) ? active : "endpoints";
+
+  return (
+    <div className="flex-1 overflow-y-auto custom-scrollbar">
+      <InspectorHeader
+        title={`Edge: ${aLabel} — ${bLabel}`}
+        subtitle="Connection"
+        overrideMarker={hasAnyOverride}
+      />
+      <InspectorTabs tabs={tabs} active={effectiveActive} onSelect={setActive} />
+
+      {effectiveActive === "endpoints" && (
+        // Edges are undirected; a/b labels mirror the predicate language
+        // and are intentionally not directional.
+        <TabPanel id="endpoints">
+          <InspectorRow label="a" labelWidth={60} value={aLabel} />
+          <InspectorRow label="b" labelWidth={60} value={bLabel} />
+        </TabPanel>
       )}
 
-      {/* ENDPOINTS — labels mirror the predicate language (a, b). Edges
-          are undirected; the order is incidental, with no semantic. */}
-      <Section title="Endpoints">
-        <Row label="a" value={aLabel} />
-        <Row label="b" value={bLabel} />
-      </Section>
+      {effectiveActive === "style" && (
+        <TabPanel id="style">
+          {hasAnyOverride && (
+            <button
+              type="button"
+              onClick={onClearAllOverrides}
+              aria-label="Reset all overrides"
+              className="self-start text-[11px] text-(--color-fg-muted) hover:text-(--color-fg) cursor-pointer transition-colors"
+            >
+              Reset all
+            </button>
+          )}
 
-      {/* STYLE OVERRIDE */}
-      <Section title={`Style Override${hasAnyOverride ? " ◆" : ""}`}>
-        {hasAnyOverride && (
-          <button
-            type="button"
-            onClick={onClearAllOverrides}
-            aria-label="Reset all overrides"
-            className="self-start text-[11px] text-(--color-fg-muted) hover:text-(--color-fg) cursor-pointer transition-colors"
-          >
-            Reset all
-          </button>
-        )}
+          <div className="text-[11px] text-(--color-fg-muted) mt-1">Colour</div>
+          <OverrideColourPicker
+            current={overrides?.edgeColour as ColourToken | undefined}
+            active={!!overrides?.edgeColour}
+            onSet={(v) => onSetOverride("edgeColour", v)}
+            onReset={() => onClearOverride("edgeColour")}
+          />
 
-        <div className="text-[11px] text-(--color-fg-muted) mt-1">Colour</div>
-        <OverrideColourPicker
-          current={overrides?.edgeColour as ColourToken | undefined}
-          active={!!overrides?.edgeColour}
-          onSet={(v) => onSetOverride("edgeColour", v)}
-          onReset={() => onClearOverride("edgeColour")}
-        />
+          <div className="text-[11px] text-(--color-fg-muted) mt-2">Width</div>
+          <OverrideTokenGroup
+            tokens={WIDTH_TOKENS}
+            current={overrides?.edgeWidth as WidthToken | undefined}
+            active={!!overrides?.edgeWidth}
+            onSet={(v) => onSetOverride("edgeWidth", v)}
+            onReset={() => onClearOverride("edgeWidth")}
+            padX="px-2.5"
+          />
 
-        <div className="text-[11px] text-(--color-fg-muted) mt-2">Width</div>
-        <OverrideTokenGroup
-          tokens={WIDTH_TOKENS}
-          current={overrides?.edgeWidth as WidthToken | undefined}
-          active={!!overrides?.edgeWidth}
-          onSet={(v) => onSetOverride("edgeWidth", v)}
-          onReset={() => onClearOverride("edgeWidth")}
-          padX="px-2.5"
-        />
+          <div className="text-[11px] text-(--color-fg-muted) mt-2">Visibility</div>
+          <OverrideTokenGroup
+            tokens={VIS_TOKENS}
+            current={overrides?.edgeVisibility as VisibilityToken | undefined}
+            active={!!overrides?.edgeVisibility}
+            onSet={(v) => onSetOverride("edgeVisibility", v)}
+            onReset={() => onClearOverride("edgeVisibility")}
+            padX="px-3"
+          />
+        </TabPanel>
+      )}
 
-        <div className="text-[11px] text-(--color-fg-muted) mt-2">Visibility</div>
-        <OverrideTokenGroup
-          tokens={VIS_TOKENS}
-          current={overrides?.edgeVisibility as VisibilityToken | undefined}
-          active={!!overrides?.edgeVisibility}
-          onSet={(v) => onSetOverride("edgeVisibility", v)}
-          onReset={() => onClearOverride("edgeVisibility")}
-          padX="px-3"
-        />
-      </Section>
+      {effectiveActive === "trace" && trace && ruleSets && (
+        <div role="tabpanel" id="inspector-panel-trace">
+          <RuleTracePanel
+            traceByProperty={trace}
+            ruleSets={ruleSets}
+            propertyOrder={EDGE_TRACE_PROPS}
+            alwaysExpanded
+          />
+        </div>
+      )}
     </div>
   );
 }
