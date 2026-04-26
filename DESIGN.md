@@ -300,7 +300,12 @@ Unicode glyphs only:
 - ⚠ — predicate error or heterogeneous lifted-edge badge,
   `--color-warning`
 - ↑ ↓ × — reorder, delete (row-hover only)
-- ▶ ▾ — collapsed / expanded chevrons in the tree
+- Tree expand/collapse — small inline-SVG chevron (1.75 px stroke,
+  same shape as Wikimedia Codex `mw-ui-icon-wikimedia-expand`) that
+  rotates 90° between collapsed (right) and expanded (down). Stroke
+  glyph rather than a Unicode filled triangle so it matches the rest
+  of the chrome's line-art icon set; the SVG lives inline in
+  `NodeTree.tsx` to avoid pulling in an icon library.
 - › — breadcrumb separator in the inspector header subtitle
 - ⌕ — magnifier prefix in the status-bar search box (U+2315 SYSTEM
   MARK MAGNIFIER, line-art monochrome — no emoji)

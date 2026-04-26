@@ -2,6 +2,40 @@ import { useState, useRef, useEffect } from "react";
 import type { BudaNode } from "./graph";
 import { DEFAULT_NODE_COLOUR } from "./styling";
 
+// ---------------------------------------------------------------------------
+// Chevron — small inline SVG used by tree rows + the virtual Root row to
+// signal collapsed (›) vs expanded (⌄) state. Replaces the previous
+// Unicode filled triangles (▸ / ▾), which read as solid blocks against
+// the dense tree register and didn't match the chrome's overall stroke-
+// only icon style. The shape mirrors the Wikimedia Codex
+// `mw-ui-icon-wikimedia-expand` chevron — a 1.5 px stroke chevron that
+// rotates 90° between states. CSS `transition` on the wrapper handles
+// the rotation; the SVG itself stays mounted across state changes.
+// ---------------------------------------------------------------------------
+
+function Chevron({ expanded }: { expanded: boolean }) {
+  return (
+    <svg
+      width="11"
+      height="11"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{
+        transform: expanded ? "rotate(90deg)" : "rotate(0deg)",
+        transition: "transform 120ms ease",
+      }}
+    >
+      {/* Right-pointing chevron at rest; rotates 90° clockwise to point
+          down when expanded. Centered on (8,8). */}
+      <polyline points="6 4 10 8 6 12" />
+    </svg>
+  );
+}
+
 interface Props {
   nodes: BudaNode[];
   selectedIds: Set<string>;
@@ -164,8 +198,9 @@ function TreeRow({
           className="side-panel-node__chevron"
           style={{ visibility: hasChildren ? "visible" : "hidden" }}
           onClick={(e) => { e.stopPropagation(); onToggle(node.id); }}
+          aria-hidden="true"
         >
-          {isExpanded ? "▾" : "▸"}
+          <Chevron expanded={isExpanded} />
         </span>
         <span style={{
           width: 8,
@@ -293,7 +328,10 @@ export default function NodeTree({ nodes, selectedIds, collapsedIds, hoveredId, 
     <div className="py-1">
       <div className="side-panel-root">
         <span className="side-panel-root__chevron" aria-hidden="true">
-          ▾
+          {/* The virtual root is always "expanded" — its sole job is to
+              communicate "this is the top of the tree" while matching
+              the SVG chevron used by every real row below. */}
+          <Chevron expanded={true} />
         </span>
         <span className="side-panel-root__label">Root</span>
         <button

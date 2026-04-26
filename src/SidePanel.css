@@ -51,12 +51,14 @@
 }
 
 .side-panel-node__chevron {
-  font-size: 15px;
+  /* Sized to match the SVG inside (11×11 glyph in a 18 px hit area).
+     `font-size` removed — the previous value was for the Unicode
+     triangle; the SVG carries its own width / height. */
   line-height: 1;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
-  color: #4b5563;
+  color: var(--color-fg-muted);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -66,8 +68,8 @@
 }
 
 .side-panel-node__chevron:hover {
-  color: #111827;
-  background: #e5e7eb;
+  color: var(--color-fg-strong);
+  background: var(--color-panel-hover);
 }
 
 .side-panel-node__add-child {
@@ -128,15 +130,14 @@
 }
 
 .side-panel-root__chevron {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
   line-height: 1;
-  color: #4b5563;
+  color: var(--color-fg-muted);
 }
 
 .side-panel-root__label {
