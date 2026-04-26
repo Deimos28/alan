@@ -166,6 +166,45 @@ The same node-vs-row mapping is also what the
 [load/save format](#12-save--load-format) uses to anchor stable
 identity through projection rebuilds.
 
+### Search drives selection
+
+The status-bar search box (`SearchBox` primitive in
+[src/ui/SearchBox.tsx](src/ui/SearchBox.tsx)) writes to
+`appState.selected` on every keystroke and on every mode flip.
+Architecturally this is the same pattern as a click-select — the
+search expression resolves to an id set, and `setAppState` sets
+`selected` to that set. No new dimension of state.
+
+Two modes (`SearchMode = "name" | "expression"`):
+
+- **Name** — `node.label.toLowerCase().includes(query.toLowerCase())`.
+  O(nodes).
+- **Expression** — parse the predicate once, then per node call
+  `buildNodeContext` and `evaluate(ast, ctx, clock)`. A node matches
+  iff the predicate returns `true`. Per-node parse / runtime errors
+  are silenced (no match for that node) so the search input stays
+  forgiving while the user is typing.
+
+Mode flip in App.tsx converts the query string in either direction:
+
+- `nameToExpr(s)` → `LOWER(@label) LIKE '%<lower(s)>%'` with single
+  quotes doubled per the DSL escape rule.
+- `exprToName(s)` extracts the inner literal when the expression has
+  the canonical `^LOWER\(@label\)\s+LIKE\s+'%(.*)%'$` shape;
+  otherwise returns `""` (the user typed something elaborate that
+  doesn't round-trip).
+
+The DSL `@label` system variable (added to `NodeSystemVars` and
+`SYSTEM_VARS_SCHEMA` in `aggregate.ts`) is what makes the canonical
+expression shape work — no other column reliably resolves to "the
+node's display label" because the label is the value of the
+projection column at the node's depth, which differs per node.
+
+`handleUseSearchAsRule` promotes the current query into a new
+`nodeColour` rule. Name-mode queries auto-convert via `nameToExpr`
+first so the new rule's predicate is always a real DSL expression.
+The user lands in the RuleEditor with the predicate pre-filled.
+
 ---
 
 ## 4. File map
@@ -529,6 +568,13 @@ the domain.
 `computeRollup` (`src/aggregate.ts`) does a post-order DFS over the
 canonical graph. Per-leaf, non-null cell values feed two accumulators:
 
+> System variables (per node): `@is_leaf`, `@depth`, `@child_count`,
+> `@descendant_count`, `@label`. The first four describe the node's
+> place in the hierarchy; `@label` carries its display label and is
+> used by the search-box expression mode (`LOWER(@label) LIKE '…'`).
+> The full list lives in `SYSTEM_VARS_SCHEMA` and is merged into the
+> node-rule type-check schema by `RuleEditor`.
+
 - `anyCount` — count of non-null values of any type, used for `COUNT`.
 - `numericValues` — every numeric value in the subtree, source for
   `SUM` / `AVG` / `MIN` / `MAX` / `MEDIAN`.
@@ -688,7 +734,7 @@ Notes:
 | Array     | `ARRAY_LENGTH`, `ARRAY_CONTAINS`, `ARRAY_JOIN`, `FIRST`, `LAST`, `NTH` (all 1-based)   |
 | Date      | `TODAY`, `NOW`, `DATEDIFF` (calendar days), `DATE_ADD` (same-local-time), `DATE_TRUNC` (returns DATE), `CAST` |
 | Aggregate | `SUM(col)`, `COUNT(col)`, `AVG(col)`, `MIN(col)`, `MAX(col)`, `MEDIAN(col)`. Only column refs as arguments — see §9. |
-| System    | `@is_leaf`, `@depth`, `@child_count`, `@descendant_count` (predicates only — derived columns can't see them) |
+| System    | `@is_leaf`, `@depth`, `@child_count`, `@descendant_count`, `@label` (predicates only — derived columns can't see them) |
 
 Detailed semantic notes (precise definitions for the non-obvious
 functions):

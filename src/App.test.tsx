@@ -327,7 +327,12 @@ describe("App — unified pipeline panel", () => {
       fireEvent.click(emptyCell!);
     });
 
-    const input = screen.getByRole<HTMLInputElement>("textbox");
+    // The search box also renders an <input type="text">, so scope the
+    // textbox query to the table-cell editor rather than relying on
+    // getByRole("textbox") which would now be ambiguous.
+    const input = document.querySelector(
+      "input.table-view__cell-input",
+    ) as HTMLInputElement;
     await act(async () => {
       fireEvent.change(input, { target: { value: "eee" } });
       fireEvent.keyDown(input, { key: "Enter" });
@@ -713,5 +718,138 @@ describe("App — load error UX", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/Failed to load BuDa file/i);
     expect(alert.textContent).toMatch(/missing data\.csv or buda\.json/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+
+function getSearchInput(): HTMLInputElement {
+  return screen.getByLabelText<HTMLInputElement>(/Search nodes/);
+}
+
+describe("App — search", () => {
+  it("name mode: typing replaces selection with substring matches against node.label", async () => {
+    render(<App />);
+    // Build three nodes: Node n1, Node n2, Node n3.
+    for (let i = 0; i < 3; i++) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+      });
+    }
+
+    const input = getSearchInput();
+    await act(async () => { fireEvent.change(input, { target: { value: "n2" } }); });
+
+    // Selection is now exactly the node whose label contains "n2".
+    const { views, activeViewId } = useBudaStore.getState();
+    const view = views.find(v => v.id === activeViewId)!;
+    const n2 = view.graph.nodes.find(n => n.label === "Node n2")!;
+    // The inspector header reflects the selected node — single match.
+    expect(screen.getAllByText("Node n2").length).toBeGreaterThan(0);
+    // The selected row in the data table corresponds to n2.
+    const row = screen.getByTestId(`row-${n2.id}`);
+    expect(row.className).toMatch(/table-view__row--selected/);
+  });
+
+  it("clearing the search query clears the selection", async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+    const input = getSearchInput();
+    await act(async () => { fireEvent.change(input, { target: { value: "n1" } }); });
+    // Confirm a selection exists.
+    expect(screen.getByText(/Click on node in list to rename/)).toBeTruthy();
+    // Clear → status-bar tip flips back to the no-selection variant.
+    await act(async () => { fireEvent.change(input, { target: { value: "" } }); });
+    expect(screen.getByText(/⌘\/Ctrl\+click to add a node/)).toBeTruthy();
+  });
+
+  it("toggling to expression mode converts the name query to LOWER(@label) LIKE …", async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+    const input = getSearchInput();
+    await act(async () => { fireEvent.change(input, { target: { value: "Alice" } }); });
+
+    const toggle = screen.getByRole("switch", { name: /Click to switch to expression mode/ });
+    await act(async () => { fireEvent.click(toggle); });
+
+    // The input now carries the canonical expression form, lower-cased.
+    const expr = screen.getByLabelText<HTMLInputElement>(/Search nodes/);
+    expect(expr.value).toBe("LOWER(@label) LIKE '%alice%'");
+  });
+
+  it("toggling back from expression mode recovers the literal when the predicate has the canonical shape", async () => {
+    render(<App />);
+    const input = getSearchInput();
+    // Start in expression mode and type the canonical form directly.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: /Click to switch to expression mode/ }));
+    });
+    await act(async () => {
+      fireEvent.change(getSearchInput(), { target: { value: "LOWER(@label) LIKE '%alice%'" } });
+    });
+    // Flip back; the input shows the inner literal.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: /Click to switch to name mode/ }));
+    });
+    expect(getSearchInput().value).toBe("alice");
+    // Same input shape as the original name form — round-trippable.
+    expect(input).toBe(input); // (sanity)
+  });
+
+  it("expression mode: predicate evaluates against node context (e.g. @is_leaf)", async () => {
+    render(<App />);
+    // Build a parent → child structure so n1 is non-leaf and n2 is leaf.
+    await act(async () => {
+      mockCy.trigger("tap", { target: mockCy, originalEvent: { ctrlKey: true }, position: { x: 100, y: 100 } });
+    });
+    const { views: v1, activeViewId: a1 } = useBudaStore.getState();
+    const parentId = v1.find(v => v.id === a1)!.graph.nodes[0].id;
+    await act(async () => {
+      mockCy.trigger("tap", nodeTap(parentId, { ctrlKey: true }));
+    });
+    const { views: v2, activeViewId: a2 } = useBudaStore.getState();
+    const view = v2.find(v => v.id === a2)!;
+    const childId = view.graph.nodes.find(n => n.parent === parentId)!.id;
+
+    // Switch to expression mode and search for leaves.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: /Click to switch to expression mode/ }));
+    });
+    await act(async () => {
+      fireEvent.change(getSearchInput(), { target: { value: "@is_leaf" } });
+    });
+
+    // Only the child is a visual leaf; the parent has children.
+    const childRow = screen.getByTestId(`row-${childId}`);
+    expect(childRow.className).toMatch(/table-view__row--selected/);
+  });
+
+  it("'Use as rule' appears once a query has matches, and clicking it seeds a new nodeColour rule", async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+    await act(async () => {
+      fireEvent.change(getSearchInput(), { target: { value: "n1" } });
+    });
+
+    // Promote to a rule.
+    const useAsRule = screen.getByRole("button", { name: "Use as rule" });
+    await act(async () => { fireEvent.click(useAsRule); });
+
+    // A new nodeColour rule was added with the canonical predicate form.
+    const { views, activeViewId } = useBudaStore.getState();
+    const view = views.find(v => v.id === activeViewId)!;
+    expect(view.ruleSets.nodeColour).toHaveLength(1);
+    expect(view.ruleSets.nodeColour[0].predicate).toBe("LOWER(@label) LIKE '%n1%'");
+    // Editor opens; the search box clears.
+    expect(screen.getByText("Edit Rule")).toBeTruthy();
+    expect(getSearchInput().value).toBe("");
   });
 });

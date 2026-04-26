@@ -101,6 +101,12 @@ export interface NodeSystemVars {
   "@child_count":      number;
   "@descendant_count": number;
   "@depth":            number;
+  /** The node's display label. Mostly used by the search box's
+   *  expression mode (`LOWER(@label) LIKE '%alice%'`) but available to
+   *  any predicate. Distinct from the projection column at the node's
+   *  depth — those columns can be missing on annotation graphs whereas
+   *  every node has a label. */
+  "@label":            string;
 }
 
 /**
@@ -108,11 +114,12 @@ export interface NodeSystemVars {
  * Merge into the user-facing data schema before passing to typecheck(), so
  * predicates like `@is_leaf AND @depth > 0` validate without "Unknown column".
  */
-export const SYSTEM_VARS_SCHEMA: Record<string, "boolean" | "number"> = {
+export const SYSTEM_VARS_SCHEMA: Record<string, "boolean" | "number" | "string"> = {
   "@is_leaf":          "boolean",
   "@child_count":      "number",
   "@descendant_count": "number",
   "@depth":            "number",
+  "@label":            "string",
 };
 
 /**
@@ -274,6 +281,7 @@ export function computeRollup(
       "@child_count":      children.length,
       "@descendant_count": descCount.get(node.id) ?? 0,
       "@depth":            depthOf.get(node.id) ?? 0,
+      "@label":            node.label,
     });
   }
 
@@ -351,6 +359,7 @@ export function buildNodeContext(
     ctx["@child_count"]      = sv["@child_count"];
     ctx["@descendant_count"] = sv["@descendant_count"];
     ctx["@depth"]            = sv["@depth"];
+    ctx["@label"]            = sv["@label"];
   }
 
   // Aggregate keys — consumed by eval.ts's aggregate handler.

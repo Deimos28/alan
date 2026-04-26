@@ -138,6 +138,11 @@ search box (Phase 7), and the scale work for very large graphs (Phase
 - **Predicate autocomplete on CodeMirror 6** — Phase 1 of the
   autocomplete spec: column / function / keyword suggestions in a
   flat ordered list (commit `636fb32`).
+- **Search box** — status-bar input with name (substring) and
+  expression (DSL) modes; matches replace selection; "Use as rule"
+  promotes the predicate into a new nodeColour rule. Adds the
+  `@label` system variable (`SYSTEM_VARS_SCHEMA`) so the canonical
+  name-search expression `LOWER(@label) LIKE '%…%'` round-trips.
 
 ### Stage / Pass — chrome redesigns
 
@@ -292,16 +297,17 @@ possible.
 
 ---
 
-## 7. Phase 7 — search and authoring polish
+## 7. Phase 7 — authoring polish
 
-- **Search box** — uses the same predicate model as rules. Type a
-  predicate, see matching elements highlighted (same hover halo, but
-  pinned). Reuses the ExprEditor with `context: "search"`. Listed in
-  the autocomplete-context table for forward compatibility (commit
-  `a2d4d4e` spec, §6 of expression-editor-autocomplete spec folded into
-  [DEVELOPPER.md §11](DEVELOPPER.md#11-expression-editor-autocomplete)).
 - **Better authoring affordances** — autocomplete polish (§3 above),
   rule library / templates, rule grouping into named sets.
+- **Search-box autocomplete** — the search input doesn't use
+  CodeMirror today (it's a plain `<input>`); when expression mode
+  matures, swap to `ExprEditor` with `context: "search"` so the same
+  type-aware completion lands there. The autocomplete-context table
+  in
+  [DEVELOPPER.md §11](DEVELOPPER.md#11-expression-editor-autocomplete)
+  already describes the search source mix.
 <!-- The canvas right-click context menu was removed; its actions
      migrated to the bottom status-bar action group (Add node uses
      Cmd/Ctrl-click; Group into parent is a status-bar Button visible

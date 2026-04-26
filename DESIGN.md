@@ -213,6 +213,17 @@ Rules:
 - Inputs do not use placeholder text as a label. Labels sit above the
   input in `text-xs text-(--color-fg-muted)`.
 
+### Search box ([src/ui/SearchBox.tsx](src/ui/SearchBox.tsx))
+
+A status-bar-only primitive: a small bordered field with the `⌕`
+magnifier prefix, an `<input>`, an in-field clear `×`, and an
+external mode-toggle button (`Aa` for name mode, `ƒ(x)` for
+expression mode). The toggle's *current* state is shown — clicking
+flips. When expression mode is active the input renders in
+`font-mono` so DSL predicates read as code, and the toggle button
+takes the accent-tinted "selected" treatment used elsewhere for
+toggled-on controls (selected swatch, selected size token).
+
 ### Section headers
 
 Three tiers across the app. Use the right primitive for each.
@@ -291,6 +302,8 @@ Unicode glyphs only:
 - ↑ ↓ × — reorder, delete (row-hover only)
 - ▶ ▾ — collapsed / expanded chevrons in the tree
 - › — breadcrumb separator in the inspector header subtitle
+- ⌕ — magnifier prefix in the status-bar search box (U+2315 SYSTEM
+  MARK MAGNIFIER, line-art monochrome — no emoji)
 
 Don't introduce an icon library. If a glyph doesn't exist for what you
 need, use a text label.

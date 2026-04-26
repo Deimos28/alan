@@ -31,6 +31,9 @@ import { toSchema } from "./expr/types";
 import { evaluateDerivedColumns } from "./expr/evalDerivedColumns";
 import type { DerivedColumnDef } from "./expr/evalDerivedColumns";
 import type { ExprType } from "./expr/types";
+import { parse } from "./expr/parser";
+import { evaluate, makeClock } from "./expr/eval";
+import SearchBox, { type SearchMode } from "./ui/SearchBox";
 import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
 import ViewSwitcher from "./ViewSwitcher";
 import SectionHeader from "./ui/SectionHeader";
@@ -110,6 +113,15 @@ export default function App() {
   // Pure UI state; no listener writes back from Cytoscape. The render-side
   // effect below reads this and toggles a CSS class on matching elements.
   const [hoveredRuleId, setHoveredRuleId] = useState<string | null>(null);
+
+  // ---- Status-bar search ----
+  // Two modes: name (case-insensitive substring on node.label, the default)
+  // and expression (full DSL predicate evaluated per node). Matches replace
+  // appState.selected so the canvas / tree / inspector all converge on the
+  // search result. Mode flip converts the query in either direction
+  // (see nameToExpr / exprToName below).
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchMode, setSearchMode] = useState<SearchMode>("name");
 
   // ---- Middle panel width (tree + inspector) ----
   const [middleWidth, setMiddleWidth] = useState(280);
@@ -895,6 +907,126 @@ export default function App() {
   }, [selectedEdge, graph.nodes, augmentedData, effectiveSchema, rollupData, activeView.ruleSets, activeView.manualOverrides, effectiveProjection]);
 
   // -----------------------------------------------------------------------
+  // Search handlers
+  //
+  // Name mode → substring match on node.label. Expression mode → parse +
+  // evaluate the predicate against each node's full evaluation context
+  // (data columns, system vars including @label, aggregates, projection
+  // columns). On every query / mode change, matches REPLACE
+  // appState.selected — same pattern as a normal click-select but driven
+  // by the search expression rather than a tap event.
+  // -----------------------------------------------------------------------
+
+  /** Convert a name-mode query into the equivalent DSL predicate. The
+   *  literal is lower-cased at conversion time so the LIKE pattern is
+   *  symmetric with LOWER(@label). Single quotes inside the literal are
+   *  doubled per the DSL string-literal rules. */
+  function nameToExpr(name: string): string {
+    const trimmed = name.trim();
+    if (!trimmed) return "";
+    const lowered = trimmed.toLowerCase();
+    const escaped = lowered.replace(/'/g, "''");
+    return `LOWER(@label) LIKE '%${escaped}%'`;
+  }
+
+  /** Inverse of nameToExpr. Returns the inner literal if the expression
+   *  has the canonical name-search shape, otherwise an empty string —
+   *  the caller drops the query when round-tripping isn't possible. */
+  function exprToName(expr: string): string {
+    const m = expr.trim().match(/^LOWER\(@label\)\s+LIKE\s+'%([^']*)%'$/i);
+    if (!m) return "";
+    return m[1].replace(/''/g, "'");
+  }
+
+  /** Pure: produce the set of node ids whose label / predicate matches
+   *  the query under the given mode. Empty query = empty set. */
+  const computeSearchMatches = useCallback((query: string, mode: SearchMode): Set<string> => {
+    const out = new Set<string>();
+    const trimmed = query.trim();
+    if (!trimmed) return out;
+
+    if (mode === "name") {
+      const needle = trimmed.toLowerCase();
+      for (const node of graph.nodes) {
+        if (node.label.toLowerCase().includes(needle)) out.add(node.id);
+      }
+      return out;
+    }
+
+    // Expression mode: parse once, evaluate per node. Predicate errors
+    // (parse or runtime) suppress the match for that node — the search
+    // box is forgiving while the user is typing.
+    let ast;
+    try { ast = parse(trimmed); } catch { return out; }
+    const nodeById = new Map(graph.nodes.map(n => [n.id, n]));
+    const clock = makeClock();
+    for (const node of graph.nodes) {
+      const ctx = buildNodeContext(
+        node, augmentedData.rows, effectiveSchema, augmentedData.separator,
+        rollupData.rollup, rollupData.sysVars, effectiveProjection, nodeById,
+      );
+      try {
+        if (evaluate(ast, ctx, clock) === true) out.add(node.id);
+      } catch {
+        // skip — runtime error → no match for this node
+      }
+    }
+    return out;
+  }, [graph.nodes, augmentedData, effectiveSchema, rollupData, effectiveProjection]);
+
+  /** Apply the query to selection: replace appState.selected with matches. */
+  const applySearch = useCallback((query: string, mode: SearchMode) => {
+    const matches = computeSearchMatches(query, mode);
+    setAppState(prev => ({ ...prev, selected: matches }));
+  }, [computeSearchMatches]);
+
+  const handleSearchChange = useCallback((next: string) => {
+    setSearchQuery(next);
+    applySearch(next, searchMode);
+  }, [applySearch, searchMode]);
+
+  const handleToggleSearchMode = useCallback(() => {
+    setSearchMode(prevMode => {
+      const next: SearchMode = prevMode === "name" ? "expression" : "name";
+      const nextQuery = next === "expression" ? nameToExpr(searchQuery) : exprToName(searchQuery);
+      setSearchQuery(nextQuery);
+      applySearch(nextQuery, next);
+      return next;
+    });
+  }, [searchQuery, applySearch]);
+
+  const handleClearSearch = useCallback(() => {
+    setSearchQuery("");
+    setAppState(prev => ({ ...prev, selected: new Set() }));
+  }, []);
+
+  /** Promote the current search to a new node-colour rule. Name-mode
+   *  queries convert to their DSL form first so the rule's predicate is
+   *  always a real expression. Drops the user into the RuleEditor with
+   *  the seeded predicate, so they pick a colour and Apply. */
+  const handleUseSearchAsRule = useCallback(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    const predicate = searchMode === "expression" ? trimmed : nameToExpr(trimmed);
+    const property: TargetProperty = "nodeColour";
+    const newRule: StyleRule = {
+      id: crypto.randomUUID(),
+      predicate,
+      property,
+      value: "slate",
+    };
+    mutate((draft) => {
+      const view = draft.views.find(v => v.id === draft.activeViewId);
+      if (view) view.ruleSets[property].push(newRule);
+    });
+    setLeftPanelMode({ kind: "rule", id: newRule.id, property });
+    // Clear the search after promotion — the user is now in the rule
+    // editor and the selection it produced is no longer the focus.
+    setSearchQuery("");
+    setAppState(prev => ({ ...prev, selected: new Set() }));
+  }, [searchQuery, searchMode, mutate]);
+
+  // -----------------------------------------------------------------------
   // Rule CRUD handlers
   // -----------------------------------------------------------------------
 
@@ -1350,12 +1482,20 @@ export default function App() {
           const [id1, id2] = [...appState.selected];
           return !isAncestorOf(graph, id1, id2) && !isAncestorOf(graph, id2, id1);
         })();
+        const showUseAsRule = searchQuery.trim() !== "" && appState.selected.size > 0;
         return (
           <div
             role="status"
             aria-live="polite"
-            className="h-9 shrink-0 border-t border-(--color-divider) bg-(--color-panel) flex items-center justify-between gap-3 pl-4 pr-2 text-[11px] text-(--color-fg-muted) leading-none select-none"
+            className="h-12 shrink-0 border-t border-(--color-divider) bg-(--color-panel) grid grid-cols-3 items-center gap-3 pl-4 pr-2 text-[11px] text-(--color-fg-muted) leading-none select-none"
           >
+            {/* Three-column grid: tip text (left), search (centre, fixed
+                width), action group (right). The grid template anchors
+                the search box at the geometric centre of the bar
+                regardless of how wide the tip text or action group are
+                — neither side can push the search box off-axis. Status
+                bar height is h-12 (48 px) to give the h-8 search shell
+                4 px of breathing room above and below. */}
             <span className="overflow-hidden text-ellipsis whitespace-nowrap min-w-0">
               {isDragging
                 ? "Drop onto another node to reparent it"
@@ -1367,14 +1507,42 @@ export default function App() {
                 ? "Click “Connect nodes” to link them"
                 : "⌘C copy · ⌘X cut · Delete to remove"}
             </span>
-            <div className="flex items-center gap-1.5 shrink-0">
+
+            {/* Search box centred. Drives selection: matches replace
+                appState.selected on every keystroke / mode flip. The
+                "Use as rule" affordance only appears once a query has
+                produced at least one match; clicking it promotes the
+                predicate (auto-converting name-mode → DSL form) into a
+                new nodeColour rule and drops the user into the
+                editor. */}
+            <div className="flex items-center justify-center min-w-0">
+              <SearchBox
+                value={searchQuery}
+                mode={searchMode}
+                onChange={handleSearchChange}
+                onToggleMode={handleToggleSearchMode}
+                onClear={handleClearSearch}
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-1.5 shrink-0">
+              {showUseAsRule && (
+                <Button
+                  size="sm"
+                  onClick={handleUseSearchAsRule}
+                  title="Promote this search into a new colour rule"
+                >
+                  Use as rule
+                </Button>
+              )}
               {/* Transient selection-driven CTAs sit left of the standard
                   Save / Load actions so the eye lands on the persistent
-                  buttons last. Group requires "all selected nodes share a
-                  single parent" (canGroupSelectedNodes); Connect requires
-                  exactly 2 non-ancestor-related nodes. They can both show
-                  at once when 2 sibling nodes are selected — that's
-                  intentional, the user picks which CTA fits. */}
+                  buttons last. Group requires "all selected nodes share
+                  a single parent" (canGroupSelectedNodes); Connect
+                  requires exactly 2 non-ancestor-related nodes. They
+                  can both show at once when 2 sibling nodes are
+                  selected — that's intentional, the user picks which
+                  CTA fits. */}
               {canGroupSelectedNodes && (
                 <Button
                   size="sm"

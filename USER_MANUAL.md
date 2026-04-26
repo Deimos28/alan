@@ -31,9 +31,10 @@ it does, see [DEVELOPPER.md](DEVELOPPER.md). For visual rules see
 6. [Derived columns](#6-derived-columns)
 7. [Formatting rules](#7-formatting-rules)
 8. [Manual overrides](#8-manual-overrides)
-9. [Saving and loading](#9-saving-and-loading)
-10. [Keyboard shortcuts](#10-keyboard-shortcuts)
-11. [Mouse and touch reference](#11-mouse-and-touch-reference)
+9. [Search](#9-search)
+10. [Saving and loading](#10-saving-and-loading)
+11. [Keyboard shortcuts](#11-keyboard-shortcuts)
+12. [Mouse and touch reference](#12-mouse-and-touch-reference)
 
 ---
 
@@ -589,7 +590,87 @@ Save / load preserves them per projection.
 
 ---
 
-## 9. Saving and loading
+## 9. Search
+
+The bottom status bar has a search input (with a magnifying glass
+prefix `⌕`). Typing in it replaces the canvas / tree / inspector
+selection with the matching nodes — every keystroke recomputes.
+
+### Two modes
+
+A small toggle to the right of the input switches between two modes:
+
+- **Aa — name (default).** Case-insensitive substring match against
+  each node's label. Type `alice` to find every node whose label
+  contains "alice", "Alice", "ALICE", etc.
+- **ƒ(x) — expression.** Full DSL predicate (the same language used
+  for derived columns and rule predicates — see §6). Each node's
+  evaluation context is available, including data columns, system
+  variables (`@is_leaf`, `@depth`, `@child_count`,
+  `@descendant_count`, and `@label`), and aggregates (`SUM(col)`,
+  `MEDIAN(col)`, …). A node matches when the predicate evaluates to
+  `TRUE`. Examples:
+  - `@is_leaf AND @depth = 2` — leaves at depth 2.
+  - `LOWER(@label) LIKE '%alice%'` — same as the default name
+    search, written explicitly.
+  - `SUM(loc) > 1000` — parents whose subtree has more than 1000
+    lines of code.
+  - `@child_count = 0 AND owner = 'platform'` — leaves owned by
+    the platform team.
+
+When you flip modes the query is converted automatically:
+
+- **Name → expression.** The literal becomes
+  `LOWER(@label) LIKE '%<query>%'`. Lower-cased + single quotes
+  doubled per the DSL escaping rules.
+- **Expression → name.** If the predicate has the canonical
+  `LOWER(@label) LIKE '%X%'` shape, the inner literal `X` becomes
+  the new name query. Anything more elaborate clears the input —
+  expression-only predicates can't round-trip into a name search.
+
+### Selection-replace semantics
+
+Matches replace the current selection on every keystroke and on every
+mode flip. The same downstream behaviour kicks in as for a normal
+click-select:
+
+- The middle-panel inspector shows the matched node (when there's
+  exactly one).
+- The data table rows backing the matches light up (see §4 ▸
+  "Selection echo").
+- The canvas shows the matches as Cytoscape-selected.
+
+Clearing the input — typing through the value or pressing the `×`
+button — clears the selection. Pressing `Escape` while the input is
+focused both clears the field and unfocuses it.
+
+Errors in expression mode are silent: a parse error or runtime error
+on a per-node evaluation just suppresses the match for that node, so
+the search box stays usable while you're mid-expression. The full
+type-checker error surface is reserved for the rule editor (§7).
+
+### Use as rule
+
+When the search produces at least one match, a **Use as rule** button
+appears in the action group (left of Save / Load / Connect). Click it
+to:
+
+1. Promote the current query into a new node-colour rule. Name-mode
+   queries auto-convert to their `LOWER(@label) LIKE '%…%'` form
+   first; expression-mode queries are used as-is.
+2. The rule defaults to `colour = slate` and the editor opens with
+   the predicate already filled in. Pick a colour and Apply.
+3. The search box clears — you're now in the rule editor; the
+   selection it produced is no longer the focus.
+
+This is the fastest path from "I can describe these nodes" to "those
+nodes are now styled". Rules created this way live in the active
+projection and follow the same last-match-wins cascade as any other
+rule (see §7).
+
+---
+
+## 10. Saving and loading
 
 - **Save** (button in the workspace-actions row, or **Cmd/Ctrl + S**)
   — downloads a `.buda.zip` containing the data, schema overrides,
@@ -609,7 +690,7 @@ save writes the current format unconditionally.
 
 ---
 
-## 10. Keyboard shortcuts
+## 11. Keyboard shortcuts
 
 | Shortcut                         | Action                                                            |
 | -------------------------------- | ----------------------------------------------------------------- |
@@ -640,7 +721,7 @@ into the tab strip and use arrows to switch tabs.
 
 ---
 
-## 11. Mouse and touch reference
+## 12. Mouse and touch reference
 
 | Interaction                         | Effect                                                  |
 | ----------------------------------- | ------------------------------------------------------- |
