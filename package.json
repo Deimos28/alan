@@ -17,6 +17,7 @@
     "@codemirror/commands": "^6.10.3",
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.41.1",
+    "@fontsource/varela-round": "^5.2.8",
     "@types/cytoscape": "^3.21.9",
     "cytoscape": "^3.33.2",
     "immer": "^11.1.4",

@@ -64,11 +64,12 @@ itself: panels, borders, text, buttons, selection states, focus rings.
 
 | Token                    | Purpose                                                      |
 | ------------------------ | ------------------------------------------------------------ |
-| `--color-fg-strong`      | Primary text, headings.                                      |
+| `--color-fg-strong`      | Primary text, headings (Section / Inspector).                |
 | `--color-fg`             | Body text.                                                   |
 | `--color-fg-muted`       | Secondary text, inactive labels.                             |
 | `--color-fg-subtle`      | Tertiary text, hints.                                        |
 | `--color-fg-faint`       | Disabled text, placeholders.                                 |
+| `--color-wordmark`       | App wordmark only — one slate step lighter than fg-strong.   |
 | `--color-canvas`         | Default white surface (right column, inspectors).            |
 | `--color-panel`          | Faint left-panel background (chrome, slightly tinted).       |
 | `--color-panel-hover`    | Row / control hover background.                              |
@@ -117,16 +118,22 @@ Sizes are deliberate. Don't introduce new ones without a reason.
 | `text-xs`     | 12 px | Buttons, control labels, table cells, header context.         |
 | `text-sm`     | 14 px | SectionHeader, primary panel headings, inspector subtitle anchors. |
 | `text-base`   | 16 px | Inspector header (selected element), modal titles.            |
-| `text-lg`     | 18 px | App wordmark "ALAN" — the only place this size appears.       |
+| `text-2xl`    | 24 px | App wordmark "ALAN" — the only place this size appears.       |
 
 Weight: regular (400) is default. **Medium (500)** for selected/active row
 text. **Semibold (600)** for SectionHeader / SubsectionHeader / inspector
 header / inspector tab labels. **Bold (700)** is reserved for the wordmark
 and nothing else. Avoid bold elsewhere — it shouts.
 
-**Font families.** Inter (system-ui fallback) for chrome. `ui-monospace`
-for code, predicates, identifiers (column names, predicate expressions,
-`@`-prefixed system fields in raw form). Same size as surrounding text.
+**Font families.** Inter (system-ui fallback) for chrome.
+`ui-monospace` for code, predicates, identifiers (column names,
+predicate expressions, `@`-prefixed system fields in raw form). Same
+size as surrounding text. The app wordmark uses
+`--font-rounded` (Varela Round, self-hosted via
+`@fontsource/varela-round`) — the only place a non-Inter font appears
+in chrome. The full expansion ("ALAN is a Layered Architecture
+Navigator") lives in the wordmark's `title` tooltip rather than as
+visible chrome.
 
 ### Shape
 

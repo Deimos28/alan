@@ -1023,28 +1023,30 @@ export default function App() {
   return (
     <>
     <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
-      {/* Header — centered product identity ONLY. The active projection
-          name moved out: it lives next to the projection picker in the
-          left panel, where the user can act on it. The header is now a
-          pure wordmark surface; centering anchors the app identity in
-          the middle of the page rather than letting it compete with
-          left-side controls (none here today, but a banner-row alert
-          may appear) or right-side metadata.
-
-          Stacked layout (wordmark above subtitle) feels more like a
-          logo than a label: text-sm bold "ALAN" + text-[9px] uppercase
-          muted "Layered Architecture Navigator", leading-none + gap-0.5
-          so two lines fit comfortably inside h-12 (48 px) without
-          adding header height. */}
+      {/* Header — centered product wordmark. The recursive-acronym
+          subtitle ("Layered Architecture Navigator") moved into the
+          title tooltip — discoverable on hover, invisible the rest of
+          the time, freeing the bar for a single bold mark. The
+          wordmark uses --font-rounded (SF Pro Rounded on macOS,
+          Nunito / Varela Round elsewhere) at text-2xl bold so it reads
+          as a friendly logo rather than a chrome label. h-12 stays —
+          the single bigger line still fits inside 48 px and the canvas
+          keeps every other pixel. */}
       <div className="h-12 shrink-0 border-b border-(--color-divider) bg-white flex items-center justify-center px-6">
-        <div className="flex flex-col items-center leading-none gap-0.5">
-          <span className="text-sm font-bold text-(--color-fg-strong) tracking-tight">
-            ALAN
-          </span>
-          <span className="text-[9px] font-semibold uppercase tracking-wider text-(--color-fg-muted)">
-            Layered Architecture Navigator
-          </span>
-        </div>
+        <span
+          title="ALAN is a Layered Architecture Navigator"
+          aria-label="ALAN — A Layered Architecture Navigator"
+          // Varela Round only ships at weight 400; font-bold would
+          // force the browser to synthesise a faux-bold that fights
+          // the rounded letterforms. Lean on size (text-2xl) and
+          // tracking-tight for visual weight instead. The wordmark
+          // takes a slightly lighter colour than the SectionHeader /
+          // InspectorHeader titles (slate-700 vs slate-900) so it
+          // reads as a logo, not as another heavy heading.
+          className="text-2xl text-(--color-wordmark) tracking-tight leading-none cursor-default font-(--font-rounded)"
+        >
+          ALAN
+        </span>
       </div>
       {loadError !== null && (
         <div

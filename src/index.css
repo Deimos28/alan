@@ -19,6 +19,15 @@
   --radius-control: 0.375rem;       /* 6 px — buttons, inputs */
   --radius-panel:   0.5rem;         /* 8 px — surfaces */
 
+  /* Wordmark font stack — pronounced rounded-corner sans-serif.
+     Varela Round is bundled via @fontsource/varela-round in main.tsx
+     so the wordmark reads identically on every platform and survives
+     the app's offline / single-file distribution model. The fallback
+     chain (ui-rounded → SF Pro Rounded → system-ui) only kicks in if
+     the bundled font fails to load, which keeps the look graceful in
+     the worst case. */
+  --font-rounded: "Varela Round", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+
   /* Semantic colours — wrap raw Tailwind palette values so component code
      references the role ("text-muted") not the swatch ("text-gray-500"). */
   --color-canvas:        #ffffff;   /* main editing surface */
@@ -30,10 +39,16 @@
   --color-border-strong: #d1d5db;   /* hovered / focused control border */
 
   --color-fg:            #111827;   /* primary text */
-  --color-fg-strong:     #0f172a;   /* headings */
+  --color-fg-strong:     #0f172a;   /* headings (Section/Inspector) */
   --color-fg-muted:      #6b7280;   /* secondary text, metadata */
   --color-fg-subtle:     #9ca3af;   /* placeholder, disabled labels */
   --color-fg-faint:      #d1d5db;   /* truly low-contrast (×, dividers) */
+
+  /* Wordmark colour — slate-700, one step lighter than --color-fg-strong
+     (slate-900). Lets the logo read as a logo rather than yet another
+     heavy section header; still dark enough to land as a primary mark
+     against the white app header. Scoped to the wordmark only. */
+  --color-wordmark:      #334155;
 
   --color-accent:        #2563eb;   /* primary button / focus ring */
   --color-accent-hover:  #1d4ed8;
