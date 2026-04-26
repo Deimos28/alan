@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 
 import type { InferredSchema, ExprType } from './expr/types';
+import SubsectionHeader from './ui/SubsectionHeader';
 
 // ---------------------------------------------------------------------------
 // Type pill colours — must stay in sync with ExprEditor's TYPE_COLOR map
@@ -49,28 +50,9 @@ export default function SchemaPanel({
   if (columns.length === 0) return null;
 
   return (
-    <div
-      style={{
-        padding:      '8px 12px',
-        borderBottom: '1px solid #f3f4f6',
-        display:      'flex',
-        flexDirection:'column',
-        gap:          1,
-      }}
-    >
-      <div
-        style={{
-          fontSize:     11,
-          fontWeight:   600,
-          color:        '#6b7280',
-          textTransform:'uppercase',
-          letterSpacing:'0.06em',
-          marginBottom: 6,
-        }}
-      >
-        Column types
-      </div>
-
+    <div className="flex flex-col">
+      <SubsectionHeader label="Column types" />
+      <div className="px-8 pb-3 flex flex-col gap-px">
       {columns.map(col => {
         const inferred = schema[col];
         if (!inferred) return null;
@@ -159,6 +141,7 @@ export default function SchemaPanel({
           </div>
         );
       })}
+      </div>
     </div>
   );
 }

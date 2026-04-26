@@ -22,7 +22,6 @@
   width: auto;
   border-radius: 0;
   box-shadow: none;
-  border-bottom: 1px solid var(--color-divider);
 }
 
 /* Header — matches the SidePanel "Tree" embedded header (sm + dark + bold). */

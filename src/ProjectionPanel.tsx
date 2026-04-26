@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import type { InMemoryDataSource } from "./projection";
 import { PATH_SEP } from "./projection";
 import Button from "./ui/Button";
@@ -9,14 +9,10 @@ interface Props {
   projection: string[];
   onApply: (projection: string[]) => void;
   onClose?: () => void;
+  /** When true, the panel renders inline (no overlay, no internal title or
+   *  footer) and applies edits live. The owning surface is responsible for
+   *  any section heading. */
   embedded?: boolean;
-  /**
-   * Slot rendered between the "Projection" title and the description.
-   * Used in embedded mode to host the ViewSwitcher (projection picker +
-   * Add Projection) so the user sees one unified "Projection" section
-   * instead of a separate "CURRENT PROJECTION" block above.
-   */
-  headerSlot?: ReactNode;
 }
 
 interface ColItem {
@@ -33,7 +29,7 @@ function buildItems(rawData: InMemoryDataSource, projection: string[]): ColItem[
   return [...active, ...inactive];
 }
 
-export default function ProjectionPanel({ rawData, projection, onApply, onClose, embedded = false, headerSlot }: Props) {
+export default function ProjectionPanel({ rawData, projection, onApply, onClose, embedded = false }: Props) {
   const [items, setItems] = useState<ColItem[]>(() => buildItems(rawData, projection));
 
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
@@ -87,25 +83,25 @@ export default function ProjectionPanel({ rawData, projection, onApply, onClose,
 
   const panel = (
     <div className={["projection-panel", embedded ? "projection-panel--embedded" : ""].filter(Boolean).join(" ")}>
-        <div className="projection-panel__header">
-          <span>Projection</span>
-          {!embedded && onClose && (
-            // Icon-only close affordance — kept as a raw <button> with
-            // inline Tailwind to preserve the 18 px × glyph density. The
-            // <Button> component would force text-xs / sm padding that
-            // doesn't fit the header's spacing budget.
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close projection panel"
-              className="bg-transparent border-0 px-0.5 leading-none text-lg text-(--color-fg-subtle) hover:text-(--color-fg) cursor-pointer transition-colors"
-            >
-              ×
-            </button>
-          )}
-        </div>
-
-        {headerSlot}
+        {!embedded && (
+          <div className="projection-panel__header">
+            <span>Projection</span>
+            {onClose && (
+              // Icon-only close affordance — kept as a raw <button> with
+              // inline Tailwind to preserve the 18 px × glyph density. The
+              // <Button> component would force text-xs / sm padding that
+              // doesn't fit the header's spacing budget.
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close projection panel"
+                className="bg-transparent border-0 px-0.5 leading-none text-lg text-(--color-fg-subtle) hover:text-(--color-fg) cursor-pointer transition-colors"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        )}
 
         <p className="projection-panel__desc">
           Drag to reorder. Toggle to include or exclude a column.

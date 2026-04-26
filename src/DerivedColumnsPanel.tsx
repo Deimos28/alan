@@ -15,7 +15,7 @@ import ExprEditor from './ExprEditor';
 import type { DerivedColumnDef } from './expr/evalDerivedColumns';
 import type { Schema } from './expr/types';
 import Button from './ui/Button';
-import SectionHeader from './ui/SectionHeader';
+import SubsectionHeader from './ui/SubsectionHeader';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -46,8 +46,8 @@ export default function DerivedColumnsPanel({
   onDelete,
 }: DerivedColumnsPanelProps) {
   return (
-    <div className="border-b border-(--color-divider) flex flex-col">
-      <SectionHeader
+    <div className="flex flex-col">
+      <SubsectionHeader
         label="Derived columns"
         actions={
           <Button
@@ -56,13 +56,13 @@ export default function DerivedColumnsPanel({
             title="Add derived column"
             aria-label="Add derived column"
             dashed
-            className="self-start"
+            size="sm"
           >
             + Add column
           </Button>
         }
       />
-      <div className="px-8 pb-5 flex flex-col gap-1.5">
+      <div className="px-8 pb-3 flex flex-col gap-1.5">
 
       {columns.length === 0 && (
         <p

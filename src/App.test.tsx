@@ -200,61 +200,58 @@ describe("App — root node UI", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
     });
 
-    expect(screen.getByText("Node n1")).toBeTruthy();
+    // "Node n1" appears in the tree AND in the always-visible TableView
+    // (derived raw data). The pipeline panel shows both surfaces at once.
+    expect(screen.getAllByText("Node n1").length).toBeGreaterThan(0);
   });
 
 
 });
 
-describe("App — data source / views split", () => {
-  it("shows projection controls and tree in the Views tab by default", () => {
+describe("App — unified pipeline panel", () => {
+  it("renders the three pipeline sections (Data → Projection → Formatting Rules) in one scroll", () => {
     render(<App />);
 
+    // All three SectionHeader labels are visible at once — no tab switching.
+    expect(screen.getByText("Data")).toBeTruthy();
     expect(screen.getByText("Projection")).toBeTruthy();
+    expect(screen.getByText("Formatting Rules")).toBeTruthy();
+    // Tree (middle panel) is also always visible.
     expect(screen.getByText("Root")).toBeTruthy();
-    expect(screen.queryByText("Data source")).toBeNull();
   });
 
-  it("switches to the Data tab to show the table; Save / Load live in the workspace-actions row above the tabs", async () => {
+  it("shows Save/Load workspace actions and the table in the same panel as Projection", () => {
     render(<App />);
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Data" }));
-    });
-
-    // Save + Load are always visible (workspace-actions row, not tab content).
     expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Load…|^Reload…/ })).toBeTruthy();
-    // Empty graph — table is always editable, so shows "+ Add row" instead of "No data."
+    // Empty graph — table is always editable, so shows "+ Add row".
     expect(screen.getByRole("button", { name: /Add row/ })).toBeTruthy();
-    expect(screen.queryByText("Projection")).toBeNull();
+    // Projection content (its preview placeholder) and the Data table coexist.
+    expect(screen.getByText("No columns selected")).toBeTruthy();
   });
 
   it("does not show projection in the title bar", () => {
     render(<App />);
 
-    // Projection config moved to the sidebar Views tab; the title bar must not
-    // contain any "View projection:" text regardless of graph state.
+    // Projection lives in the unified pipeline panel, not the title bar.
     expect(screen.queryByText(/View projection:/)).toBeNull();
   });
 
-  it("projection panel in sidebar reflects columns when a node is created", async () => {
+  it("projection panel reflects columns when a node is created", async () => {
     render(<App />);
 
-    // No columns yet — projection panel shows placeholder
     expect(screen.getByText("No columns selected")).toBeTruthy();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
     });
 
-    // After adding a node the derived column "level_1" should appear in the
-    // sidebar projection panel, not in the title bar.
     expect(screen.queryByText(/View projection:/)).toBeNull();
     expect(screen.getAllByText("level_1").length).toBeGreaterThan(0);
   });
 
-  it("editing a cell in the Data tab does not clear the graph when projection is empty", async () => {
+  it("editing a cell in the table does not clear the graph when projection is empty", async () => {
     render(<App />);
 
     // Start with default empty projection; create a node to generate derived raw data.
@@ -262,13 +259,9 @@ describe("App — data source / views split", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
     });
 
-    // Switch to Data tab.
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Data" }));
-    });
-
-    // "Node n1" now appears in both the tree (always-visible middle panel)
-    // and the TableView — scope the search to the TableView's <tbody>.
+    // "Node n1" now appears in both the tree and the TableView — scope the
+    // edit to the TableView's <tbody> cell. Both surfaces are always visible
+    // in the unified pipeline panel; no tab switch needed.
     const tableRow = Array.from(document.querySelectorAll("tbody tr"))
       .find(tr => tr.textContent?.includes("Node n1"));
     expect(tableRow).toBeTruthy();
@@ -283,11 +276,6 @@ describe("App — data source / views split", () => {
     await act(async () => {
       fireEvent.change(input, { target: { value: "eee" } });
       fireEvent.keyDown(input, { key: "Enter" });
-    });
-
-    // Switch back to Graph tab; graph should still exist and show edited label.
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Graph" }));
     });
 
     // The edited label appears in the tree (always visible).
@@ -336,13 +324,14 @@ describe("App — multiple views", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
     });
-    expect(screen.getByText("Node n1")).toBeTruthy();
+    // "Node n1" appears in tree + always-visible TableView.
+    expect(screen.getAllByText("Node n1").length).toBeGreaterThan(0);
 
     // Add Projection creates a blank-rules projection and switches to it
     await act(async () => { clickAddProjection(); });
 
     // Same canonical graph → n1 is still visible
-    expect(screen.getByText("Node n1")).toBeTruthy();
+    expect(screen.getAllByText("Node n1").length).toBeGreaterThan(0);
 
     // But the ruleSets must be empty in the new projection
     const { views, activeViewId } = useBudaStore.getState();
@@ -360,19 +349,19 @@ describe("App — multiple views", () => {
     });
 
     // Add Projection — switches to Default (2). At this instant both views
-    // reference the same graph snapshot, so n1 is visible.
+    // reference the same graph snapshot, so n1 is visible (tree + table).
     await act(async () => { clickAddProjection(); });
-    expect(screen.getByText("Node n1")).toBeTruthy();
+    expect(screen.getAllByText("Node n1").length).toBeGreaterThan(0);
 
     // Add a second node from the new projection — only its view.graph mutates.
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
     });
-    expect(screen.getByText("Node n2")).toBeTruthy();
+    expect(screen.getAllByText("Node n2").length).toBeGreaterThan(0);
 
     // Switch back to Default — n2 is NOT there.
     await act(async () => { switchToProjection("Default"); });
-    expect(screen.getByText("Node n1")).toBeTruthy();
+    expect(screen.getAllByText("Node n1").length).toBeGreaterThan(0);
     expect(screen.queryByText("Node n2")).toBeNull();
   });
 
@@ -534,10 +523,11 @@ describe("App — CSV import", () => {
     // Dialog closed
     expect(screen.queryByRole("dialog", { name: "Import CSV" })).toBeNull();
 
-    // Sidebar (Views tab = default) should show the imported nodes
-    expect(screen.getByText("Eng")).toBeTruthy();
-    expect(screen.getByText("Alice")).toBeTruthy();
-    expect(screen.getByText("Bob")).toBeTruthy();
+    // Sidebar tree + always-visible TableView both render imported nodes,
+    // so each label appears more than once.
+    expect(screen.getAllByText("Eng").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Alice").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Bob").length).toBeGreaterThan(0);
   });
 });
 

@@ -264,8 +264,13 @@ describe("Phase 4 — tree indicators", () => {
     });
 
     // The tree row for the node should contain the ◆ marker. The tree always
-    // lives in the middle panel and shows every node.
-    const anchor = screen.getAllByText("Node n1")[0].closest(".side-panel-node");
+    // lives in the middle panel and shows every node. Since the unified
+    // pipeline panel made the TableView always visible too, "Node n1" can
+    // appear in both surfaces — pick the one inside .side-panel-node.
+    const anchor = screen
+      .getAllByText("Node n1")
+      .map(el => el.closest(".side-panel-node"))
+      .find((el): el is HTMLElement => el !== null);
     expect(anchor).toBeTruthy();
     expect(within(anchor as HTMLElement).getByText("◆")).toBeTruthy();
   });

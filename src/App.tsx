@@ -57,7 +57,6 @@ export default function App() {
   const cyRef = useRef<Core | null>(null);
   const [cy, setCy] = useState<Core | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [sidebarTab, setSidebarTab] = useState<"data" | "views">("views");
   const [sidebarWidth, setSidebarWidth] = useState(320);
   const [isResizing, setIsResizing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -992,117 +991,116 @@ export default function App() {
           className="h-full overflow-hidden flex flex-col bg-white border-r border-(--color-divider)"
           style={{ width: sidebarWidth, flexShrink: 0 }}
         >
-          {/* Workspace actions — Save / Load above the tab strip. */}
-          <div className="px-8 pt-6 pb-3 flex gap-2">
+          {/* Workspace actions — Save / Load anchor the panel. The single
+              vertical pipeline below (Data → Projection → Formatting Rules)
+              replaced an earlier Data/Graph tab split: tabs hid the
+              causal flow between stages and made selection-of-rule and
+              cell-editing feel disconnected. The pipeline reads top-down
+              the same way the data flows. */}
+          <div className="px-8 pt-6 pb-5 flex gap-2 border-b border-(--color-divider)">
             <Button size="sm" fullWidth onClick={handleSave}>Save</Button>
             <Button size="sm" fullWidth onClick={handleOpenClick}>
               {rawData ? "Reload…" : "Load…"}
             </Button>
           </div>
 
-          {/* Data / Graph tab strip.
-              The pill maps `tab` directly to the canonical sidebarTab state
-              ("data" | "views"); the previous code typoed `tab as "data" |
-              "views"` which left the Graph pill never highlighted because
-              its name "graph" never matched the state value "views". */}
-          <div className="px-8 pb-6 border-b border-(--color-divider)">
-            <div className="flex gap-0.5 bg-(--color-panel-hover) rounded-lg p-1">
-              {([
-                { id: "data" as const,  label: "Data"  },
-                { id: "views" as const, label: "Graph" },
-              ]).map(({ id, label }) => {
-                const active = sidebarTab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setSidebarTab(id)}
-                    className={[
-                      "flex-1 px-3 py-1.5 text-xs rounded-md cursor-pointer transition-colors",
-                      active
-                        ? "bg-white text-(--color-fg-strong) font-semibold shadow-sm"
-                        : "bg-transparent text-(--color-fg-muted) font-medium hover:text-(--color-fg)",
-                    ].join(" ")}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col">
-          {sidebarTab === "data" ? (
-            <>
-              {/* Data-source action lives in the workspace-actions row at
-                  the top of the panel ("Load…" button) — no duplicate
-                  controls inside the tab body. */}
-              <SchemaPanel schema={inferredSchema} columns={effectiveRawData.allColumns} overrides={schemaOverrides} onOverride={handleSetSchemaOverride} />
-              <DerivedColumnsPanel columns={derivedColumns} schema={effectiveSchema} externalErrors={derivedErrors} onAdd={handleAddDerivedColumn} onUpdate={handleUpdateDerivedColumn} onDelete={handleDeleteDerivedColumn} />
-              <TableView graph={graph} rawData={augmentedData} readOnlyColumns={derivedColumnNames} onEditCell={handleEditCell} onAddRow={handleAddRow} onDeleteRow={handleDeleteRow} onAddColumn={handleAddColumn} onRenameColumn={handleRenameColumn} onDeleteColumn={handleDeleteColumn} />
-            </>
-          ) : (
-            <>
-              {/* Projection switcher sits at the very top of the Graph tab.
-                  ProjectionPanel below owns its own "Projection" section header,
-                  so we don't add another one here. ViewSwitcher is now
-                  hosted inside ProjectionPanel's headerSlot — there is one
-                  unified "Projection" section in the left panel, with the
-                  picker (dropdown + ⋯ + Add) directly below the title. */}
-              <ProjectionPanel
-                key={projectionPanelKey}
-                rawData={effectiveRawData}
-                projection={effectiveProjection}
-                onApply={handleApplyProjection}
-                embedded
-                headerSlot={
-                  <ViewSwitcher
-                    views={views}
-                    activeViewId={activeViewId}
-                    onSwitch={handleSwitchView}
-                    onAdd={handleAddBlankView}
-                    onRename={handleRenameView}
-                    onDelete={handleDeleteView}
-                  />
-                }
-              />
 
-              {/* FORMATTING RULES section — master-detail drill-down */}
-              {leftPanelMode.kind === "list" ? (
-                <RulesPanel
-                  ruleSets={activeView.ruleSets}
-                  selectedRuleId={null}
-                  onSelectRule={(id, property) => setLeftPanelMode({ kind: "rule", id, property })}
-                  onAddRule={handleAddRule}
-                  onDeleteRule={handleDeleteRule}
-                  onMoveRule={handleMoveRule}
+            {/* ── 1. DATA ────────────────────────────────────────────── */}
+            <SectionHeader label="Data" />
+            <SchemaPanel
+              schema={inferredSchema}
+              columns={effectiveRawData.allColumns}
+              overrides={schemaOverrides}
+              onOverride={handleSetSchemaOverride}
+            />
+            <DerivedColumnsPanel
+              columns={derivedColumns}
+              schema={effectiveSchema}
+              externalErrors={derivedErrors}
+              onAdd={handleAddDerivedColumn}
+              onUpdate={handleUpdateDerivedColumn}
+              onDelete={handleDeleteDerivedColumn}
+            />
+            <TableView
+              graph={graph}
+              rawData={augmentedData}
+              readOnlyColumns={derivedColumnNames}
+              onEditCell={handleEditCell}
+              onAddRow={handleAddRow}
+              onDeleteRow={handleDeleteRow}
+              onAddColumn={handleAddColumn}
+              onRenameColumn={handleRenameColumn}
+              onDeleteColumn={handleDeleteColumn}
+            />
+
+            {/* ── 2. PROJECTION ──────────────────────────────────────── */}
+            {/* The ViewSwitcher (projection picker + ⋯ menu + Add) sits in
+                the SectionHeader's actions slot so the projection currently
+                in scope is unmistakable. ProjectionPanel runs in embedded
+                mode with its internal header suppressed — the
+                SectionHeader above is the single source of "Projection"
+                truth in the pipeline. */}
+            <SectionHeader
+              label="Projection"
+              actions={
+                <ViewSwitcher
+                  views={views}
+                  activeViewId={activeViewId}
+                  onSwitch={handleSwitchView}
+                  onAdd={handleAddBlankView}
+                  onRename={handleRenameView}
+                  onDelete={handleDeleteView}
                 />
-              ) : (() => {
-                const allRules = [
-                  ...activeView.ruleSets.nodeColour,
-                  ...activeView.ruleSets.nodeSize,
-                  ...activeView.ruleSets.nodeVisibility,
-                  ...activeView.ruleSets.edgeColour,
-                  ...activeView.ruleSets.edgeWidth,
-                  ...activeView.ruleSets.edgeVisibility,
-                ];
-                const rule = allRules.find(r => r.id === leftPanelMode.id) ?? null;
-                return (
-                  <>
-                    <SectionHeader label="Formatting Rules" />
-                    <RuleEditor
-                      rule={rule}
-                      property={leftPanelMode.property}
-                      schema={effectiveSchema}
-                      onApply={handleApplyRule}
-                      onCancel={() => setLeftPanelMode({ kind: "list" })}
-                      onBack={() => setLeftPanelMode({ kind: "list" })}
-                    />
-                  </>
-                );
-              })()}
-            </>
-          )}
+              }
+            />
+            <ProjectionPanel
+              key={projectionPanelKey}
+              rawData={effectiveRawData}
+              projection={effectiveProjection}
+              onApply={handleApplyProjection}
+              embedded
+            />
+
+            {/* ── 3. FORMATTING RULES ───────────────────────────────── */}
+            {/* Master-detail drill-down: list mode renders RulesPanel
+                (which owns its own "Formatting Rules" SectionHeader).
+                Editor mode swaps the list for the editor and we render
+                a matching SectionHeader so the section anchor stays
+                visible even while the user edits a single rule. */}
+            {leftPanelMode.kind === "list" ? (
+              <RulesPanel
+                ruleSets={activeView.ruleSets}
+                selectedRuleId={null}
+                onSelectRule={(id, property) => setLeftPanelMode({ kind: "rule", id, property })}
+                onAddRule={handleAddRule}
+                onDeleteRule={handleDeleteRule}
+                onMoveRule={handleMoveRule}
+              />
+            ) : (() => {
+              const allRules = [
+                ...activeView.ruleSets.nodeColour,
+                ...activeView.ruleSets.nodeSize,
+                ...activeView.ruleSets.nodeVisibility,
+                ...activeView.ruleSets.edgeColour,
+                ...activeView.ruleSets.edgeWidth,
+                ...activeView.ruleSets.edgeVisibility,
+              ];
+              const rule = allRules.find(r => r.id === leftPanelMode.id) ?? null;
+              return (
+                <>
+                  <SectionHeader label="Formatting Rules" />
+                  <RuleEditor
+                    rule={rule}
+                    property={leftPanelMode.property}
+                    schema={effectiveSchema}
+                    onApply={handleApplyRule}
+                    onCancel={() => setLeftPanelMode({ kind: "list" })}
+                    onBack={() => setLeftPanelMode({ kind: "list" })}
+                  />
+                </>
+              );
+            })()}
           </div>
         </div>
 

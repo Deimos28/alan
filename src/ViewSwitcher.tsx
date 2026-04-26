@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
-// ViewSwitcher — projection picker hosted inside ProjectionPanel's header
-// slot. No section label of its own (that would duplicate the "Projection"
-// title above it). Renders, in order:
+// ViewSwitcher — projection picker rendered in the "Projection" SectionHeader
+// actions slot. No section label of its own (that would duplicate the
+// "Projection" title above it). Renders, in order:
 //
 //   • Native <select> for the active projection + ⋯ menu (Rename / Delete)
 //   • Full-width dashed "+ Add Projection" button
