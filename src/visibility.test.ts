@@ -412,17 +412,50 @@ describe("computeVisibility — Visual Leaves Only (stage 4b)", () => {
 
   // Regression / additional coverage —————————————————————————————————
 
-  it("an explicit edge between two expanded parents is culled (no canonical, no lifted)", () => {
+  it("an explicit edge between two expanded parents survives as solid canonical when no descendant edge shadows it", () => {
     // Two top-level parents with one child each, NO leaf↔leaf edges. The
-    // sole canonical edge is parent↔parent with both expanded. Result:
-    // nothing visible.
+    // sole canonical edge p1↔p2 has no granular replacement, so the
+    // visual-leaves cull is suppressed — culling it would just make the
+    // user's edge disappear (regression: "edge between two connected
+    // nodes vanishes when I add a child").
     const nodes = [
       node("p1"), node("c1", "p1"),
       node("p2"), node("c2", "p2"),
     ];
     const edges = [edge("e", "p1", "p2")];
     const res = computeVisibility({ nodes, edges, nextId: 5 }, new Set());
-    expect(res.hiddenEdgeIds.has("e")).toBe(true);
+    expect(res.hiddenEdgeIds.has("e")).toBe(false);
+    expect(res.liftedEdges).toHaveLength(0);
+  });
+
+  it("an explicit edge between two expanded parents IS culled when a descendant edge shadows it (the original hairball case)", () => {
+    // Same fixture but with a descendant edge c1—c2. The parent-level
+    // p1↔p2 edge now duplicates information already encoded at the leaf
+    // level — Stage 4b's original motivation — so it's culled.
+    const nodes = [
+      node("p1"), node("c1", "p1"),
+      node("p2"), node("c2", "p2"),
+    ];
+    const edges = [
+      edge("eParent", "p1", "p2"),
+      edge("eLeaf",   "c1", "c2"),
+    ];
+    const res = computeVisibility({ nodes, edges, nextId: 5 }, new Set());
+    expect(res.hiddenEdgeIds.has("eParent")).toBe(true);
+    expect(res.hiddenEdgeIds.has("eLeaf")).toBe(false);
+    expect(res.liftedEdges).toHaveLength(0);
+  });
+
+  it("a leaf↔leaf edge between two leaves is preserved when one of them gains a child (regression: the disappearing-edge bug)", () => {
+    // Direct reproduction of the user-reported scenario: nodes a and b
+    // are connected by an edge, then b gains child c1. b becomes an
+    // expanded parent, but no edge exists between c1 and a — the
+    // canonical a↔b is the only signal of the relation and must
+    // continue to render.
+    const nodes = [node("a"), node("b"), node("c1", "b")];
+    const edges = [edge("e", "a", "b")];
+    const res = computeVisibility({ nodes, edges, nextId: 4 }, new Set());
+    expect(res.hiddenEdgeIds.has("e")).toBe(false);
     expect(res.liftedEdges).toHaveLength(0);
   });
 
@@ -441,15 +474,20 @@ describe("computeVisibility — Visual Leaves Only (stage 4b)", () => {
     expect(res.liftedEdges[0].underlyingCanonicalIds).toEqual(["e"]);
   });
 
-  it("an explicit edge between expanded and collapsed parents is culled", () => {
+  it("an explicit edge between expanded and collapsed parents survives as canonical solid when nothing shadows it", () => {
+    // Step 7 would normally rewrite a canonical that touches a collapsed
+    // parent into a dashed lifted edge, but synthesising it here would
+    // produce a lifted edge with an expanded-parent endpoint — Step 6's
+    // hairball filter would drop it, and the user is left with no edge.
+    // We therefore leave the canonical solid: it's the only signal of
+    // the p1↔p2 relation when nothing more granular exists.
     const nodes = [
       node("p1"), node("c1", "p1"),
       node("p2"), node("c2", "p2"),
     ];
     const edges = [edge("e", "p1", "p2")];
-    // p1 expanded, p2 collapsed
     const res = computeVisibility({ nodes, edges, nextId: 5 }, new Set(["p2"]));
-    expect(res.hiddenEdgeIds.has("e")).toBe(true);
+    expect(res.hiddenEdgeIds.has("e")).toBe(false);
     expect(res.liftedEdges).toHaveLength(0);
   });
 

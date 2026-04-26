@@ -206,22 +206,87 @@ export function computeVisibility(
   let liftedEdges = computeLiftedEdges(eligibleForLift, nodeMap, collapseHidden);
 
   // -----------------------------------------------------------------------
-  // Step 5 — Visual Leaves Only canonical cull.
-  // A canonical edge renders only if BOTH endpoints are visual leaves. This
-  // subsumes the legacy "endpoint hidden" cull (hidden nodes aren't visual
-  // leaves) and adds the expanded-parent cull (the hairball fix). Edges
-  // explicitly rule-hidden via edgeVisibility are also culled.
+  // Subtree lookups for the Step 5 shadow check below. Cheap to build once.
   // -----------------------------------------------------------------------
-  const hiddenEdgeIds = new Set(
-    graph.edges
-      .filter(
-        (e) =>
-          !visualLeaves.has(e.a) ||
-          !visualLeaves.has(e.b) ||
-          ruleHiddenEdgeIds.has(e.id),
-      )
-      .map((e) => e.id),
-  );
+  const childrenByParent = new Map<string, string[]>();
+  for (const n of graph.nodes) {
+    if (n.parent !== null) {
+      const arr = childrenByParent.get(n.parent) ?? [];
+      arr.push(n.id);
+      childrenByParent.set(n.parent, arr);
+    }
+  }
+  const subtreeCache = new Map<string, Set<string>>();
+  function subtreeOf(rootId: string): Set<string> {
+    const cached = subtreeCache.get(rootId);
+    if (cached) return cached;
+    const out = new Set<string>([rootId]);
+    const queue = [rootId];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      for (const child of childrenByParent.get(cur) ?? []) {
+        if (!out.has(child)) {
+          out.add(child);
+          queue.push(child);
+        }
+      }
+    }
+    subtreeCache.set(rootId, out);
+    return out;
+  }
+
+  // -----------------------------------------------------------------------
+  // Step 5 — canonical-edge cull.
+  //
+  // A canonical edge renders solid when both endpoints are visual leaves.
+  // Otherwise an endpoint is either:
+  //   (a) hidden under a collapsed ancestor — the edge gets lifted, so the
+  //       canonical is suppressed in favour of the dashed lifted edge;
+  //   (b) an expanded parent — we cull only if a *more granular* edge
+  //       already encodes the same relation, i.e. a different edge between
+  //       descendants of the two endpoints. With no shadow edge the
+  //       canonical is the only signal of the relation, and culling
+  //       it would just make the user's edge disappear (Stage 4b's
+  //       hairball motivation only applies when there ARE descendant
+  //       edges to read instead).
+  // -----------------------------------------------------------------------
+  const hiddenEdgeIds = new Set<string>();
+
+  /** True iff some other canonical edge connects a descendant of `e.a`'s
+   *  subtree to a descendant of `e.b`'s subtree (and vice versa for the
+   *  undirected pair). The edge itself is excluded; an edge with the same
+   *  endpoint pair (multigraph duplicate) is also not "more granular". */
+  function hasShadow(e: BudaEdge): boolean {
+    const subA = subtreeOf(e.a);
+    const subB = subtreeOf(e.b);
+    for (const other of graph.edges) {
+      if (other.id === e.id) continue;
+      const crossSub =
+        (subA.has(other.a) && subB.has(other.b)) ||
+        (subA.has(other.b) && subB.has(other.a));
+      if (!crossSub) continue;
+      const samePair =
+        (other.a === e.a && other.b === e.b) ||
+        (other.a === e.b && other.b === e.a);
+      if (samePair) continue;
+      return true;
+    }
+    return false;
+  }
+
+  for (const e of graph.edges) {
+    if (ruleHiddenEdgeIds.has(e.id)) { hiddenEdgeIds.add(e.id); continue; }
+    const aHidden = hiddenIds.has(e.a);
+    const bHidden = hiddenIds.has(e.b);
+    if (aHidden || bHidden) {
+      // Lifting takes over via Step 6 / 7 below.
+      hiddenEdgeIds.add(e.id);
+      continue;
+    }
+    if (visualLeaves.has(e.a) && visualLeaves.has(e.b)) continue; // render solid
+    // At least one endpoint is an expanded parent. Cull only if shadowed.
+    if (hasShadow(e)) hiddenEdgeIds.add(e.id);
+  }
 
   // -----------------------------------------------------------------------
   // Step 6 (post-lift) — drop lifted edges with an expanded-parent endpoint.
@@ -243,6 +308,11 @@ export function computeVisibility(
   // a new lifted entry from the canonical. Either way the canonical's
   // direct render is suppressed.
   //
+  // Skip when one endpoint is an expanded parent: a synthesised lifted there
+  // would be filtered out by the same hairball rule Step 6 enforces, leaving
+  // the user with no visible edge. We'd rather render the canonical solid
+  // (the only signal of the relation at this level of abstraction).
+  //
   // The leaf↔leaf case (no collapsed parent) skips this — the canonical
   // renders solid as before.
   // -----------------------------------------------------------------------
@@ -254,6 +324,7 @@ export function computeVisibility(
     const aIsCollapsedParent = collapsed.has(e.a);
     const bIsCollapsedParent = collapsed.has(e.b);
     if (!aIsCollapsedParent && !bIsCollapsedParent) continue; // pure leaf↔leaf, render solid
+    if (!visualLeaves.has(e.a) || !visualLeaves.has(e.b)) continue; // expanded-parent endpoint, render canonical solid
 
     const key = pairKey(e.a, e.b);
     const existing = liftedByPair.get(key);
