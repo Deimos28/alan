@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Core } from "cytoscape";
+import type { Core, LayoutOptions } from "cytoscape";
 import { initCytoscape, renderGraph, applyRuleHighlight } from "./renderer";
 import {
   defaultAppState,
@@ -34,6 +34,7 @@ import type { ExprType } from "./expr/types";
 import { parse } from "./expr/parser";
 import { evaluate, makeClock } from "./expr/eval";
 import SearchBox, { type SearchMode } from "./ui/SearchBox";
+import LayoutMenu, { type LayoutName } from "./ui/LayoutMenu";
 import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
 import ViewSwitcher from "./ViewSwitcher";
 import SectionHeader from "./ui/SectionHeader";
@@ -649,6 +650,83 @@ export default function App() {
     },
     [handleLoad, handleCsvFile],
   );
+
+  // -----------------------------------------------------------------------
+  // Auto-layout
+  //
+  // Run a Cytoscape built-in layout against the current node selection (or
+  // the whole graph if nothing is selected). After Cy fires layoutstop,
+  // read every non-parent node's new position back and persist via
+  // setGraph — Layer 2 (canonical graph) holds positions, so this is the
+  // standard "Cy event handler writes Layer 2 once" pattern (same as
+  // useDragDrop after dragfree). The renderer remains the only continuous
+  // path between Layer 2 and Cy.
+  // -----------------------------------------------------------------------
+  const handleApplyLayout = useCallback((name: LayoutName) => {
+    const cy = cyRef.current;
+    if (!cy) return;
+
+    // Selection drives scope. cy.$(':selected') returns the full
+    // selected sub-collection (nodes + any selected edges); cy.elements()
+    // returns everything. Either way, Cytoscape decides which elements
+    // to reposition and uses any included edges as layout-time
+    // relationships (cose et al.).
+    const target = appState.selected.size > 0
+      ? cy.$(":selected")
+      : cy.elements();
+
+    cy.one("layoutstop", () => {
+      setGraph((prev) => {
+        let mutated = false;
+        const nodes = prev.nodes.map((n) => {
+          const cyNode = cy.getElementById(n.id);
+          // Compound parents are auto-positioned by Cy from their
+          // children — the canonical graph's parent positions are
+          // never read back into Cy (renderer.ts skips them). Skip on
+          // write-back too so we don't persist Cy-derived parent
+          // coordinates that would later be ignored.
+          if (cyNode.length === 0 || cyNode.isParent()) return n;
+          const pos = cyNode.position();
+          if (pos.x === n.position.x && pos.y === n.position.y) return n;
+          mutated = true;
+          return { ...n, position: { x: pos.x, y: pos.y } };
+        });
+        return mutated ? { ...prev, nodes } : prev;
+      });
+    });
+
+    // Layout-specific options.
+    //
+    // Layout-specific options.
+    //
+    //   fit: true     — after positioning, Cytoscape pans + zooms so
+    //                   the laid-out collection fills the viewport.
+    //                   Cytoscape's `fit` always fits to the layout's
+    //                   own elements, which means a selection-only
+    //                   layout centres on just those nodes; a
+    //                   whole-graph layout centres on the whole graph.
+    //                   The user gets "I asked for a layout, here it
+    //                   is, framed" without a separate recentre step.
+    //   padding: 200  — generous breathing margin so the laid-out
+    //                   region sits well away from the canvas edges.
+    //                   Padding is in screen pixels and applies on
+    //                   every side, so doubling it roughly halves
+    //                   the resulting zoom level on a typical
+    //                   canvas. Keeps the graph from feeling
+    //                   "in your face" even on small viewports.
+    //   randomize: false (cose only) — a re-run gently improves the
+    //                   existing arrangement instead of restarting
+    //                   from random.
+    //
+    // Cytoscape's LayoutOptions is a discriminated union per layout
+    // name; the cast is safe because every LayoutName entry is a real
+    // Cytoscape built-in.
+    const opts = (name === "cose"
+      ? { name: "cose", animate: true, fit: true, padding: 200, randomize: false }
+      : { name, animate: true, fit: true, padding: 200 }) as LayoutOptions;
+
+    target.layout(opts).run();
+  }, [appState.selected, setGraph]);
 
   const handleGroupSelected = useCallback(() => {
     const { graph: next, parentId } = createParentNode(
@@ -1564,6 +1642,15 @@ export default function App() {
                   Connect nodes
                 </Button>
               )}
+              {/* Auto-layout dropdown — sits left of the persistent
+                  Save / Load buttons but right of the transient CTAs.
+                  Title attribute changes based on whether nodes are
+                  selected ("layout the selection" vs "layout the whole
+                  graph") so the user knows the scope before clicking. */}
+              <LayoutMenu
+                hasSelection={appState.selected.size > 0}
+                onApply={handleApplyLayout}
+              />
               <Button size="sm" onClick={handleOpenClick}>
                 {rawData ? "Reload…" : "Load…"}
               </Button>

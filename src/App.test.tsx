@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, cleanup, fireEvent } from "@testing-library/react";
 import App from "./App";
-import { MockCy, MockElement, type MockEvent } from "./test-utils/mockCy";
+import { MockCy, MockElement, MockLayout, type MockEvent } from "./test-utils/mockCy";
 import JSZip from "jszip";
 import { resetStoreForTesting, useBudaStore } from "./store";
 
@@ -24,7 +24,7 @@ vi.mock("./renderer", () => ({
   applyRuleHighlight: vi.fn(),
 }));
 
-beforeEach(() => { mockCy = new MockCy(); resetStoreForTesting(); });
+beforeEach(() => { mockCy = new MockCy(); MockLayout.recorded = []; resetStoreForTesting(); });
 afterEach(() => { cleanup(); });
 
 // ---------------------------------------------------------------------------
@@ -851,5 +851,103 @@ describe("App — search", () => {
     // Editor opens; the search box clears.
     expect(screen.getByText("Edit Rule")).toBeTruthy();
     expect(getSearchInput().value).toBe("");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Auto-layout
+// ---------------------------------------------------------------------------
+
+describe("App — auto-layout", () => {
+  it("Layout button opens a menu listing the built-in Cytoscape layouts", async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Layout/ }));
+    });
+    // Menu items by their friendly labels — every built-in we expose.
+    expect(screen.getByRole("menuitem", { name: "Force-directed" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Hierarchical" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Circle" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Concentric" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Grid" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Random" })).toBeTruthy();
+  });
+
+  it("clicking a layout item runs the matching Cytoscape layout against the whole graph when nothing is selected", async () => {
+    render(<App />);
+    // Add a couple of nodes so cy.elements() is non-empty.
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+      });
+    }
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Layout/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Grid" }));
+    });
+
+    // Layout was created with the right name and run() was called.
+    // fit:true so Cytoscape centres on the laid-out collection after
+    // the algorithm finishes — either the selection or the whole graph,
+    // whichever was the layout's target.
+    const last = MockLayout.recorded.at(-1);
+    expect(last).toBeDefined();
+    expect(last!.opts).toMatchObject({ name: "grid", animate: true, fit: true, padding: 200 });
+    expect(last!.ran).toBe(true);
+  });
+
+  it("uses Cytoscape's cose layout with randomize:false so re-runs gently improve the existing arrangement", async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Layout/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Force-directed" }));
+    });
+    const last = MockLayout.recorded.at(-1);
+    expect(last!.opts).toMatchObject({ name: "cose", randomize: false });
+  });
+
+  it("persists final positions back into the canonical graph on layoutstop", async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+    const { views: v0, activeViewId: a0 } = useBudaStore.getState();
+    const view0 = v0.find(v => v.id === a0)!;
+    const nodeId = view0.graph.nodes[0].id;
+    const oldPos = { ...view0.graph.nodes[0].position };
+
+    // The renderer is mocked so MockCy never sees the canonical graph's
+    // nodes registered automatically. Register the node here so the
+    // applyLayout handler's cy.getElementById(...).position() lookup
+    // returns a real element. Then move the cy-side position to mimic
+    // what a real layout would have produced.
+    const cyNode = new MockElement(nodeId);
+    mockCy.registerElement(cyNode);
+    cyNode.position({ x: oldPos.x + 100, y: oldPos.y + 50 });
+
+    // Open menu, run any layout, then fire layoutstop manually to
+    // exercise the post-layout write-back.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Layout/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Grid" }));
+    });
+    await act(async () => {
+      mockCy.trigger("layoutstop", { target: mockCy, originalEvent: {} });
+    });
+
+    const { views: v1, activeViewId: a1 } = useBudaStore.getState();
+    const view1 = v1.find(v => v.id === a1)!;
+    const newPos = view1.graph.nodes.find(n => n.id === nodeId)!.position;
+    expect(newPos).toEqual({ x: oldPos.x + 100, y: oldPos.y + 50 });
   });
 });

@@ -151,6 +151,36 @@ class MockCollection {
     this.items.forEach((item) => item.removeClass(cls));
     return this;
   }
+
+  /** Cytoscape's collections expose .layout() — minimal stub that
+   *  returns an object with `run()`. The mock doesn't compute new
+   *  positions; tests that need to verify the layout pipeline assert
+   *  on the recorded calls instead. */
+  layout(opts: unknown) {
+    return new MockLayout(opts);
+  }
+}
+
+interface RecordedLayout {
+  opts: unknown;
+  ran: boolean;
+}
+
+/** Mock layout returned by `.layout(opts)`. Records the opts and the
+ *  run() call so tests can assert "the right layout was requested".
+ *  layoutstop must be triggered manually via MockCy.trigger if a test
+ *  wants to exercise the post-layout flow. */
+export class MockLayout {
+  static recorded: RecordedLayout[] = [];
+  private entry: RecordedLayout;
+  constructor(opts: unknown) {
+    this.entry = { opts, ran: false };
+    MockLayout.recorded.push(this.entry);
+  }
+  run() {
+    this.entry.ran = true;
+    return this;
+  }
 }
 
 class EmptyMockElement extends MockElement {
@@ -176,6 +206,18 @@ export class MockCy {
     entries.push({ selector, fn: handler });
     this.handlers.set(event, entries);
     return this;
+  }
+
+  /** Cytoscape's `.one(event, fn)` registers a one-shot listener that
+   *  fires at most once. The mock implements it as a thin wrapper that
+   *  removes the listener on first call so the layoutstop hook in
+   *  App.tsx works under test without a real layout engine. */
+  one(event: string, fn: Handler) {
+    const wrapped: Handler = (e: MockEvent) => {
+      this.off(event, wrapped);
+      fn(e);
+    };
+    return this.on(event, wrapped);
   }
 
   off(event: string, selectorOrFn?: string | Handler, fn?: Handler) {
@@ -300,6 +342,13 @@ export class MockCy {
       this.userPanning = value;
     }
     return this.userPanning;
+  }
+
+  /** Mirror Cytoscape's top-level cy.layout(opts) — applies to all
+   *  elements as a collection. Used by App.tsx when no nodes are
+   *  selected. */
+  layout(opts: unknown) {
+    return new MockLayout(opts);
   }
 
   destroy() {

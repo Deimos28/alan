@@ -116,6 +116,15 @@ Layer 2 mutations through explicit handlers in
 [src/useDragDrop.ts](src/useDragDrop.ts), and
 [src/useKeyboard.ts](src/useKeyboard.ts).
 
+The auto-layout handler (`handleApplyLayout` in App.tsx) is the third
+event-driven Cy → Layer 2 path: when the user picks a layout from
+the status-bar menu, App.tsx asks Cytoscape to run the algorithm,
+listens for `layoutstop` once, then reads each non-parent node's
+final position out of Cy and writes it back to the canonical graph
+via `setGraph`. Same pattern as `useDragDrop` after `dragfree` — a
+controlled, user-initiated, one-shot read-back, not a continuous
+listener.
+
 ---
 
 ## 3. Selection model

@@ -264,6 +264,39 @@ across branches.
   nodes, edges, and multi-selections of either. Deleting a node also
   deletes its subtree.
 
+### Auto-layout
+
+The status bar has a **Layout ▾** dropdown that runs a Cytoscape
+layout algorithm against the current selection — or the whole graph
+if nothing is selected. Click the button, pick a layout from the
+menu:
+
+| Menu item        | Cytoscape name | Best for                                                |
+| ---------------- | -------------- | ------------------------------------------------------- |
+| Force-directed   | `cose`         | General-purpose. Spring-embedder; nodes repel, edges pull. The default-feeling option. Re-runs gently improve the existing arrangement (no random restart). |
+| Hierarchical     | `breadthfirst` | Trees / parent-child structures. Top-down breadth-first arrangement. |
+| Circle           | `circle`       | A single ring of every node — useful for small graphs or when you want the relationships drawn as chords. |
+| Concentric       | `concentric`   | Rings ordered by node degree; the most-connected nodes land at the centre. |
+| Grid             | `grid`         | Snap to a regular grid. Good for "I just want them spaced apart". |
+| Random           | `random`       | Drop everything at random positions — handy as a reset before trying another layout. |
+
+The button's tooltip changes based on selection: with nodes selected
+it says "Auto-layout the selected nodes"; otherwise "Auto-layout the
+whole graph". Selection-only layout uses Cytoscape's collection
+behaviour: only the selected nodes (and any selected edges between
+them) are repositioned; the rest of the graph stays put.
+
+After the algorithm finishes, the camera animates to **frame the
+laid-out region** with a small padding margin. Selection-only layout
+centres on just the selected nodes; whole-graph layout centres on
+the whole graph. You get "ask for a layout, see the result framed"
+in one click — no separate recentre step.
+
+The new positions are written back into the canonical graph after
+the layout finishes, so `Cmd/Ctrl+S` preserves them and undo
+(`Cmd/Ctrl+Z`) takes you back to the pre-layout positions in one
+step.
+
 ### Reparenting
 
 Drag any node onto another node in the tree or on the canvas. The drop

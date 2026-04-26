@@ -143,6 +143,13 @@ search box (Phase 7), and the scale work for very large graphs (Phase
   promotes the predicate into a new nodeColour rule. Adds the
   `@label` system variable (`SYSTEM_VARS_SCHEMA`) so the canonical
   name-search expression `LOWER(@label) LIKE '%…%'` round-trips.
+- **Auto-layout** — status-bar `Layout ▾` dropdown exposing Cytoscape's
+  built-in layouts (`cose`, `breadthfirst`, `circle`, `concentric`,
+  `grid`, `random`). Selection-aware: applies to the selected nodes
+  when there's a selection, otherwise to the whole graph. After
+  `layoutstop`, App.tsx reads the new positions out of Cy and
+  persists them via `setGraph` — the third controlled Cy → Layer 2
+  read-back path (alongside drag-end and selection batching).
 
 ### Stage / Pass — chrome redesigns
 
