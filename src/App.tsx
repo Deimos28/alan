@@ -986,16 +986,30 @@ export default function App() {
   return (
     <>
     <div style={{ width: "100vw", height: "100vh", display: "flex", flexDirection: "column" }}>
-      {/* Toolbar — title only. Save / Load live above the tab strip in the
-          left panel so they're co-located with the Data/Graph workspace
-          they act on. The recursive-acronym expansion lives in the title
-          tooltip — cute once in chrome, noise on every viewing. */}
-      <div className="h-16 shrink-0 border-b border-(--color-divider) bg-white flex items-center px-8">
-        <span
-          className="text-sm font-semibold text-(--color-fg-strong) tracking-tight"
-          title="ALAN is a Layered Architecture Navigator"
-        >
+      {/* Header — product wordmark, inline subtitle, active-projection
+          context. Single-row at h-14 (56 px) so the chrome stays compact
+          and the canvas keeps the visual real estate. The previous
+          treatment was a single text-sm "ALAN" with a tooltip-only
+          subtitle — read as a form label, not a product. The wordmark is
+          now text-lg / font-bold against a fg-muted small-caps subtitle,
+          which is the standard sidekick weight elsewhere in the app
+          (SectionHeader in ITS bold variant, SubsectionHeader for
+          uppercase muted). The active projection name on the right gives
+          one-glance "where am I" context without competing with the
+          wordmark; it stays last so the wordmark anchors the eye. */}
+      <div className="h-14 shrink-0 border-b border-(--color-divider) bg-white flex items-center px-8 gap-3 min-w-0">
+        <span className="text-lg font-bold text-(--color-fg-strong) tracking-tight leading-none shrink-0">
           ALAN
+        </span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-(--color-fg-muted) leading-none shrink-0">
+          Layered Architecture Navigator
+        </span>
+        <span aria-hidden="true" className="text-(--color-fg-faint) shrink-0 leading-none">·</span>
+        <span
+          aria-label="Active projection"
+          className="text-xs text-(--color-fg-muted) leading-none overflow-hidden text-ellipsis whitespace-nowrap min-w-0"
+        >
+          {activeView.name}
         </span>
       </div>
       {loadError !== null && (
