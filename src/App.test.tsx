@@ -156,8 +156,8 @@ describe("App — delete a link", () => {
 });
 
 describe("App — group into parent", () => {
-  it("creates a parent from the selected nodes via the context menu", async () => {
-    const { getByTestId } = render(<App />);
+  it("creates a parent from the selected nodes via the status-bar button", async () => {
+    render(<App />);
     await act(async () => {
       mockCy.trigger("tap", { target: mockCy, originalEvent: { ctrlKey: true }, position: { x: 100, y: 100 } });
       mockCy.trigger("tap", { target: mockCy, originalEvent: { ctrlKey: true }, position: { x: 200, y: 100 } });
@@ -165,18 +165,20 @@ describe("App — group into parent", () => {
       mockCy.trigger("tap", nodeTap("n2", { shiftKey: true }));
     });
 
-    expect(screen.getByText("Connect nodes")).toBeTruthy();
+    // Both transient CTAs show: Group into parent (sibling nodes share
+    // a parent — the implicit root) and Connect nodes (2 non-ancestor-
+    // related nodes selected). Both live in the status-bar action group.
+    expect(screen.getByRole("button", { name: "Connect nodes" })).toBeTruthy();
+    const groupBtn = screen.getByRole("button", { name: "Group into parent" });
+    fireEvent.click(groupBtn);
 
-    fireEvent.contextMenu(getByTestId("graph-canvas"), { clientX: 40, clientY: 50 });
-    const menuItem = await screen.findByText("Group into parent");
-    fireEvent.mouseDown(menuItem);
-
-    expect(screen.queryByText("Connect nodes")).toBeNull();
+    // After grouping, selection moves to the new parent node.
+    expect(screen.queryByRole("button", { name: "Connect nodes" })).toBeNull();
     expect(screen.getByText(/Click on node in list to rename/)).toBeTruthy();
   });
 
   it("does not offer grouping when selected nodes have different parents", async () => {
-    const { getByTestId } = render(<App />);
+    render(<App />);
     await act(async () => {
       mockCy.trigger("tap", { target: mockCy, originalEvent: { ctrlKey: true }, position: { x: 100, y: 100 } });
       mockCy.trigger("tap", { target: mockCy, originalEvent: { ctrlKey: true }, position: { x: 200, y: 100 } });
@@ -185,8 +187,10 @@ describe("App — group into parent", () => {
       mockCy.trigger("tap", nodeTap("n3", { shiftKey: true }));
     });
 
-    fireEvent.contextMenu(getByTestId("graph-canvas"), { clientX: 40, clientY: 50 });
-    expect(screen.queryByText("Group into parent")).toBeNull();
+    // The Group button is conditional on canGroupSelectedNodes (all
+    // top-level selections share a single parent); a mixed-parent
+    // selection hides it entirely.
+    expect(screen.queryByRole("button", { name: "Group into parent" })).toBeNull();
   });
 });
 

@@ -229,10 +229,6 @@ hint at the disagreement.
 - **Cmd/Ctrl + Click** an existing node — adds a child of that node.
 - **Tree row hover → +** — adds a child of that row's node.
 - **Root + button** — adds a new top-level node.
-- **Right-click canvas → "Add node"** — same as Cmd/Ctrl-click.
-- **Right-click on multi-selection → "Group into parent"** — wraps the
-  selected nodes in a new parent (only when all selected nodes share a
-  single parent — otherwise the menu item is hidden).
 
 Node labels default to `Node n1`, `Node n2`, … (counter shared with
 edges). Click a selected node's tree row to inline-rename. **Enter**
@@ -241,20 +237,31 @@ commits, **Escape** cancels.
 ### Connecting nodes
 
 - Select exactly two nodes (Click + Shift+Click).
-- Click the floating **Connect nodes** button at the bottom of the
-  canvas.
-- A new edge is added; both endpoints are deselected.
+- The **Connect nodes** button appears in the bottom status bar.
+- Click it; a new edge is added and both endpoints are deselected.
 
 Edges are **undirected**. ALAN does not draw arrowheads. The order in
 which you selected the two nodes is incidental and has no semantic
 meaning.
+
+### Grouping nodes into a parent
+
+- Select two or more nodes that share a parent (top-level siblings,
+  or siblings under the same compound parent).
+- The **Group into parent** button appears in the bottom status bar.
+- Click it; a new parent node wraps the selection, and selection
+  moves to the new parent.
+
+When the selected nodes have different parents the button is hidden —
+ALAN refuses to silently restructure unrelated branches. Re-parent
+nodes (drag them under a common ancestor) first if you need to group
+across branches.
 
 ### Deleting
 
 - **Delete / Backspace** — deletes the current selection. Works for
   nodes, edges, and multi-selections of either. Deleting a node also
   deletes its subtree.
-- **Right-click → Delete** (planned, see ROADMAP).
 
 ### Reparenting
 
@@ -623,7 +630,6 @@ save writes the current format unconditionally.
 | **Double-click parent on canvas**| Collapse / expand.                                                |
 | **Space**                        | Collapse / expand selected node.                                  |
 | **Delete / Backspace**           | Delete selected nodes / edges.                                    |
-| **Right-click canvas**           | Context menu (Add node, Group into parent when applicable).       |
 | **Enter**                        | Confirm rename, modal, or expression edit.                        |
 | **Escape**                       | Cancel rename, modal, expression edit, or close overlay.          |
 | **Scroll**                       | Zoom in / out on the canvas.                                      |

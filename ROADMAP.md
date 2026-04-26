@@ -68,8 +68,9 @@ search box (Phase 7), and the scale work for very large graphs (Phase
 ### Phase 1 — Quick UX wins
 
 - Delete a link with the Delete key (commit `b529e30`).
-- Group selected nodes into a parent via right-click (commit
-  `2c0c46e`).
+- Group selected nodes into a parent (originally via right-click,
+  commit `2c0c46e`; later promoted to a status-bar button when the
+  context menu was removed).
 - Sidebar tree section renamed (commit `3dba00e`).
 - Virtual root node UI with a `+` to add a top-level node (commit
   `ec38618`).
@@ -301,10 +302,10 @@ possible.
   [DEVELOPPER.md §11](DEVELOPPER.md#11-expression-editor-autocomplete)).
 - **Better authoring affordances** — autocomplete polish (§3 above),
   rule library / templates, rule grouping into named sets.
-- **Right-click → Delete** in the canvas context menu — listed in the
-  user-facing keyboard / mouse reference at
-  [USER_MANUAL.md §10](USER_MANUAL.md#10-keyboard-shortcuts) but not
-  yet wired into the menu.
+<!-- The canvas right-click context menu was removed; its actions
+     migrated to the bottom status-bar action group (Add node uses
+     Cmd/Ctrl-click; Group into parent is a status-bar Button visible
+     when canGroupSelectedNodes is true). No follow-up work here. -->
 
 ---
 

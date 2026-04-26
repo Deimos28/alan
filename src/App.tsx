@@ -14,7 +14,6 @@ import {
   type Graph,
 } from "./graph";
 import SidePanel from "./SidePanel";
-import ContextMenu from "./ContextMenu";
 import Papa from "papaparse";
 import { saveGraph, loadGraph } from "./loadSave";
 import TableView from "./TableView";
@@ -87,7 +86,6 @@ export default function App() {
   // -----------------------------------------------------------------------
 
   const [appState, setAppState] = useState<AppState>(defaultAppState());
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; modelX: number; modelY: number } | null>(null);
 
   // ---- Left-panel mode: list of formatting rules, or drilled-down editor ----
   type LeftPanelMode =
@@ -640,19 +638,16 @@ export default function App() {
     [handleLoad, handleCsvFile],
   );
 
-  const handleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (!cyRef.current) return;
-    const rect = containerRef.current!.getBoundingClientRect();
-    const pan = cyRef.current.pan();
-    const zoom = cyRef.current.zoom();
-    setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
-      modelX: (e.clientX - rect.left - pan.x) / zoom,
-      modelY: (e.clientY - rect.top - pan.y) / zoom,
-    });
-  }, []);
+  const handleGroupSelected = useCallback(() => {
+    const { graph: next, parentId } = createParentNode(
+      graphRef.current,
+      appStateRef.current.selected,
+    );
+    setGraph(next);
+    if (parentId !== null) {
+      setAppState((s) => ({ ...s, selected: new Set([parentId]) }));
+    }
+  }, [setGraph]);
 
   const handleOpenClick = useCallback(() => {
     fileInputRef.current?.click();
@@ -1328,7 +1323,7 @@ export default function App() {
               e.target.value = "";
             }}
           />
-          <div ref={containerRef} data-testid="graph-canvas" style={{ flex: 1 }} onContextMenu={handleContextMenu} onDragOver={(e) => e.preventDefault()} onDrop={handleCanvasDrop} />
+          <div ref={containerRef} data-testid="graph-canvas" style={{ flex: 1 }} onDragOver={(e) => e.preventDefault()} onDrop={handleCanvasDrop} />
         </div>
       </div>
 
@@ -1373,6 +1368,21 @@ export default function App() {
                 : "⌘C copy · ⌘X cut · Delete to remove"}
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
+              {/* Transient selection-driven CTAs sit left of the standard
+                  Save / Load actions so the eye lands on the persistent
+                  buttons last. Group requires "all selected nodes share a
+                  single parent" (canGroupSelectedNodes); Connect requires
+                  exactly 2 non-ancestor-related nodes. They can both show
+                  at once when 2 sibling nodes are selected — that's
+                  intentional, the user picks which CTA fits. */}
+              {canGroupSelectedNodes && (
+                <Button
+                  size="sm"
+                  onClick={handleGroupSelected}
+                >
+                  Group into parent
+                </Button>
+              )}
               {showConnect && (
                 <Button
                   variant="primary"
@@ -1403,40 +1413,6 @@ export default function App() {
         />
       )}
 
-      {contextMenu !== null && (
-        <ContextMenu
-          x={contextMenu.x}
-          y={contextMenu.y}
-          onClose={() => setContextMenu(null)}
-          items={[
-            {
-              label: "Add node",
-              action: () =>
-                setGraph((prev) => {
-                  const { graph: next } = addNode(prev, { x: contextMenu.modelX, y: contextMenu.modelY });
-                  return next;
-                }),
-            },
-            ...(canGroupSelectedNodes
-              ? [
-                  {
-                    label: "Group into parent",
-                    action: () => {
-                      const { graph: next, parentId } = createParentNode(
-                        graphRef.current,
-                        appStateRef.current.selected,
-                      );
-                      setGraph(next);
-                      if (parentId !== null) {
-                        setAppState((s) => ({ ...s, selected: new Set([parentId]) }));
-                      }
-                    },
-                  },
-                ]
-              : []),
-          ]}
-        />
-      )}
     </div>
     </>
   );
