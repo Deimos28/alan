@@ -272,12 +272,70 @@ export function buildGraphFromProjection(
     [...stableKeyMap.entries()].map(([id, key]) => [key, id]),
   );
 
+  /** Resolve a connected-column target key to a node id. Three forms
+   *  are accepted, in order of specificity:
+   *
+   *    (1) Full stable key — `"rows:<rowId>:depth:<N>"`. This is what
+   *        graphToRawData emits when serialising; round-trip safe.
+   *    (2) Row shortcut — `"rows:<rowId>"`. Always resolves to the
+   *        LEAF for that row (i.e. the node at depth =
+   *        projection.length), never to an intermediate ancestor that
+   *        happens to share the row id in its accumulated leaf set.
+   *        Used by hand-written fixtures (e.g. case-l-visual-leaves.csv)
+   *        and by users authoring CSVs by hand.
+   *    (3) Path key — `"GroupA"` or `"GroupA › a1"`. Resolves to the
+   *        node whose hierarchy path matches.
+   *
+   *  The previous implementation used a prefix-find for (2) that would
+   *  match `"rows:b1:depth:1"` (a depth-1 ancestor) before
+   *  `"rows:b1:depth:2"` (the actual leaf), since Map iteration follows
+   *  insertion order. That produced duplicate edges to the wrong
+   *  endpoint when two siblings shared a row id chain. */
+  /** Find the leaf node id for a row. A row's leaf can sit at any depth
+   *  from 1 to projection.length depending on how many hierarchy
+   *  columns the row has populated — so we descend from the deepest
+   *  possible depth and take the first match. The leaf's stable key is
+   *  always `rows:<rowId>:depth:<actualDepth>` with a single-element
+   *  rowIds list, so there's exactly one match per row. */
+  function resolveLeafForRow(rowId: string): string | undefined {
+    for (let d = projection.length; d >= 1; d--) {
+      const id = stableKeyToId.get(stableNodeKey([rowId], d));
+      if (id) return id;
+    }
+    return undefined;
+  }
+
+  /** Resolve a connected-column target key to a node id. Three forms
+   *  are accepted, in order of specificity:
+   *
+   *    (1) Full stable key — `"rows:<rowId>:depth:<N>"`. This is what
+   *        graphToRawData emits when serialising; round-trip safe.
+   *    (2) Row shortcut — `"rows:<rowId>"`. Resolves to the leaf for
+   *        that row (always its actual depth, not an ancestor that
+   *        happens to share the row id in its accumulated leaf set).
+   *        Used by hand-written fixtures (e.g. case-l-visual-leaves.csv)
+   *        and by users authoring CSVs by hand.
+   *    (3) Path key — `"GroupA"` or `"GroupA › a1"`. Resolves to the
+   *        node whose hierarchy path matches.
+   *
+   *  The previous implementation used a prefix-find for (2) that would
+   *  match `"rows:b1:depth:1"` (a depth-1 ancestor) before
+   *  `"rows:b1:depth:2"` (the actual leaf), since Map iteration follows
+   *  insertion order. That produced duplicate edges to the wrong
+   *  endpoint when a leaf and its ancestor shared a row id chain. */
+  function resolveTarget(targetKey: string): string | undefined {
+    const direct = stableKeyToId.get(targetKey);
+    if (direct) return direct;
+    if (targetKey.startsWith("rows:") && !targetKey.includes(":depth:")) {
+      const leaf = resolveLeafForRow(targetKey.slice("rows:".length));
+      if (leaf) return leaf;
+    }
+    return pathKeyToId.get(targetKey);
+  }
+
   for (const { sourceRowId, targetKey } of pendingEdges) {
-    const srcId = stableKeyToId.get(stableNodeKey([sourceRowId], projection.length)) ??
-      [...stableKeyToId.entries()].find(([key]) => key.startsWith(`rows:${sourceRowId}`))?.[1];
-    const tgtId = stableKeyToId.get(targetKey) ??
-      [...stableKeyToId.entries()].find(([key]) => key.startsWith(`${targetKey}:depth:`))?.[1] ??
-      pathKeyToId.get(targetKey);
+    const srcId = resolveLeafForRow(sourceRowId);
+    const tgtId = resolveTarget(targetKey);
     if (srcId && tgtId) {
       // Edges are undirected; we name the row's leaf as `a` and the
       // connected target as `b` purely to mirror the CSV input order.

@@ -114,6 +114,50 @@ describe("buildGraphFromProjection", () => {
     expect(g.edges).toHaveLength(0);
   });
 
+  it("'rows:<rowId>' shortcut resolves to the LEAF for that row, not a depth-1 ancestor that shares the row id", () => {
+    // Regression for the case-l-visual-leaves bug. Two siblings live
+    // under separate parents; a hand-authored connected_to of
+    // "rows:b1" should point to the b1 leaf, not the GroupB
+    // intermediate (which has b1 as its sole leaf descendant and
+    // therefore shares the same "rows:b1" prefix in its stable key).
+    const rows = [
+      { __rowId: "a1", group: "GroupA", leaf: "a1", connected: "rows:b1" },
+      { __rowId: "b1", group: "GroupB", leaf: "b1", connected: "" },
+    ];
+    const g = buildGraphFromProjection(
+      rawData(rows, ["group", "leaf"]),
+      ["group", "leaf"],
+    );
+    const a1 = g.nodes.find((n) => n.label === "a1")!;
+    const b1 = g.nodes.find((n) => n.label === "b1")!;
+    const groupB = g.nodes.find((n) => n.label === "GroupB")!;
+    expect(g.edges).toHaveLength(1);
+    // Edge endpoints — a1 leaf to b1 leaf, NOT a1 leaf to GroupB.
+    const e = g.edges[0];
+    expect(new Set([e.a, e.b])).toEqual(new Set([a1.id, b1.id]));
+    expect(new Set([e.a, e.b])).not.toContain(groupB.id);
+  });
+
+  it("path key 'GroupA' resolves to the depth-1 GroupA intermediate", () => {
+    // Companion to the regression above — when the user writes
+    // "GroupA" (a path, not a row reference), the target is the
+    // intermediate node, since path-keys never collide with the
+    // "rows:" namespace.
+    const rows = [
+      { __rowId: "a1", group: "GroupA", leaf: "a1", connected: "" },
+      { __rowId: "b1", group: "GroupB", leaf: "b1", connected: "GroupA" },
+    ];
+    const g = buildGraphFromProjection(
+      rawData(rows, ["group", "leaf"]),
+      ["group", "leaf"],
+    );
+    const b1 = g.nodes.find((n) => n.label === "b1")!;
+    const groupA = g.nodes.find((n) => n.label === "GroupA")!;
+    expect(g.edges).toHaveLength(1);
+    expect(g.edges[0].a).toBe(b1.id);
+    expect(g.edges[0].b).toBe(groupA.id);
+  });
+
   it("excludes columns not in the projection", () => {
     // l2 is excluded from projection — only l1 should form the hierarchy
     const g = buildGraphFromProjection(
