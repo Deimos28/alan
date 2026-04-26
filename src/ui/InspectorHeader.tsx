@@ -29,9 +29,14 @@ export default function InspectorHeader({
   overrideMarker = false,
   overrideMarkerTitle = "Manual overrides active",
 }: Props) {
+  // Density (Pass 5): px-6 pt-4 pb-3 (was px-8 pt-6 pb-5). The header
+  // anchors the middle column visually — it doesn't need to BE the
+  // entire visible chrome. Inner gap-0.5 between title and subtitle keeps
+  // them visually a unit; gap-2 between the title column and the ◆
+  // marker.
   return (
-    <div className="px-8 pt-6 pb-5 border-b border-(--color-divider) flex items-start gap-3">
-      <div className="flex-1 min-w-0 flex flex-col gap-1">
+    <div className="px-6 pt-4 pb-3 border-b border-(--color-divider) flex items-start gap-2">
+      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
         <span className="text-base font-semibold text-(--color-fg-strong) leading-tight overflow-hidden text-ellipsis whitespace-nowrap">
           {title}
         </span>

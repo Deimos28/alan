@@ -1,29 +1,29 @@
 /* ---------------------------------------------------------------------------
  * NodeTree row + chevron styles.
  *
- * Margins: rows have a 16 px horizontal margin so they sit comfortably
- * inside the 32 px-padded panel without crowding either edge. Chevrons
- * are 17 px glyphs in a 24 px hit area with a darker grey for visible
- * contrast (the previous 13 px / #9ca3af pair read as faint and small).
+ * Margins: rows have a 12 px horizontal margin (Pass 5) so they sit inside
+ * the 24 px-padded panel without crowding either edge. Chevrons are 17 px
+ * glyphs in a 22 px hit area with a darker grey for visible contrast.
  * --------------------------------------------------------------------------- */
 
 .side-panel-node {
-  /* Slightly more breathing room than the previous 6 / 12 pair: the tree is
-     now the middle panel's primary content surface, so rows can afford the
-     extra height — feels less crammed when the inspector below is rich. */
-  padding: 7px 12px;
+  /* Density (Pass 5): 4 px vertical / 8 px horizontal — was 7 / 12. The tree
+     is the middle panel's primary content surface and benefits from a
+     denser register that lets you scan more nodes per glance. Margin
+     trimmed to 12 px to match the panel's px-6 chrome. */
+  padding: 4px 8px;
   font-size: 13px;
   color: var(--color-fg);
   display: flex;
   align-items: center;
-  gap: 8px;
-  border-radius: 6px;
-  margin: 1px 16px;
+  gap: 6px;
+  border-radius: 5px;
+  margin: 0 12px;
   cursor: default;
   user-select: none;
   /* Reserve the 2 px slot the accent bar will fill on selection so the
      label doesn't shift horizontally as the user clicks between rows.
-     Using box-shadow rather than border-left keeps the 6px radius round
+     Using box-shadow rather than border-left keeps the radius round
      on the right while drawing a sharp accent on the left. */
   box-shadow: inset 2px 0 0 transparent;
   transition: background 120ms, color 120ms, box-shadow 120ms;
@@ -51,10 +51,10 @@
 }
 
 .side-panel-node__chevron {
-  font-size: 17px;
+  font-size: 15px;
   line-height: 1;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   color: #4b5563;
   cursor: pointer;
@@ -117,24 +117,24 @@
 }
 
 .side-panel-root {
-  padding: 6px 12px;
-  margin: 0 16px 4px;
+  padding: 4px 8px;
+  margin: 0 12px 2px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  border-radius: 6px;
+  gap: 6px;
+  border-radius: 5px;
   color: #374151;
   font-size: 13px;
 }
 
 .side-panel-root__chevron {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 17px;
+  font-size: 15px;
   line-height: 1;
   color: #4b5563;
 }

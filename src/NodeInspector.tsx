@@ -139,11 +139,15 @@ function OverrideTokenGroup<T extends string>({
 // ---------------------------------------------------------------------------
 
 function TabPanel({ id, children }: { id: TabId; children: React.ReactNode }) {
+  // Density (Pass 5): px-6 py-3 (was px-8 py-5) — the tab strip above
+  // already provides a strong section anchor, so the tab body doesn't
+  // need extra cushioning. Tightens the inspector's vertical footprint
+  // by 16 px without compromising legibility.
   return (
     <div
       role="tabpanel"
       id={`inspector-panel-${id}`}
-      className="px-8 py-5 flex flex-col gap-2"
+      className="px-6 py-3 flex flex-col gap-2"
     >
       {children}
     </div>

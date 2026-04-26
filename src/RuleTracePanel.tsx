@@ -141,7 +141,7 @@ function TraceBody({
   ruleSets: ViewRuleSets;
 }) {
   return (
-    <div className="px-8 py-4 flex flex-col gap-3">
+    <div className="px-6 py-3 flex flex-col gap-2.5">
       {visibleProps.map(prop => {
         const rules = ruleSets[prop] ?? [];
         const result = traceByProperty[prop];

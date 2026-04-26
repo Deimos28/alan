@@ -141,7 +141,10 @@ function TreeRow({
           isDropAfter ? "side-panel-node--drop-after" : "",
           isDragging ? "side-panel-node--dragging" : "",
         ].filter(Boolean).join(" ")}
-        style={{ paddingLeft: 8 + treeNode.depth * 16 }}
+        // Density (Pass 5): 6 + depth * 14 (was 8 + depth * 16). Tightened
+        // base + per-depth offset so a 4-deep tree fits comfortably in
+        // the column without losing scan-ability of the indent.
+        style={{ paddingLeft: 6 + treeNode.depth * 14 }}
         draggable={!isEditing}
         onDragStart={(e) => { e.stopPropagation(); onDragStart(node.id); }}
         onDragOver={(e) => { e.stopPropagation(); onDragOver(e, node.id); }}

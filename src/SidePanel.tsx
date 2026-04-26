@@ -31,18 +31,18 @@ interface Props {
 function PanelHeader({ label, embedded = false }: { label: string; embedded?: boolean }) {
   if (embedded) {
     // "Tree" / "Inspector" headline above the NodeTree — the most prominent
-    // label in the middle panel. 24 px top padding (pt-6) so the header
-    // doesn't crowd the panel's top edge — anything tighter reads as
-    // crammed against the toolbar divider.
+    // label in the middle panel. Density (Pass 5): pt-4 pb-2 / px-6 (was
+    // pt-7 pb-5 / px-8). The header anchors the column without dominating;
+    // pt-4 still keeps it clear of the toolbar divider.
     return (
-      <div className="px-8 pt-7 pb-5 text-sm font-semibold text-(--color-fg-strong)">
+      <div className="px-6 pt-4 pb-2 text-sm font-semibold text-(--color-fg-strong) leading-tight">
         {label}
       </div>
     );
   }
   // Standalone (non-embedded) — uppercase muted label, matching SectionHeader.
   return (
-    <div className="px-8 pt-6 pb-4 text-[11px] font-semibold uppercase tracking-wider text-(--color-fg-subtle)">
+    <div className="px-6 pt-4 pb-2 text-[11px] font-semibold uppercase tracking-wider text-(--color-fg-subtle) leading-tight">
       {label}
     </div>
   );

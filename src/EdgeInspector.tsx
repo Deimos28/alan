@@ -132,11 +132,12 @@ function OverrideTokenGroup<T extends string>({
 // ---------------------------------------------------------------------------
 
 function TabPanel({ id, children }: { id: TabId; children: React.ReactNode }) {
+  // Density (Pass 5): px-6 py-3 — see NodeInspector for rationale.
   return (
     <div
       role="tabpanel"
       id={`inspector-panel-${id}`}
-      className="px-8 py-5 flex flex-col gap-2"
+      className="px-6 py-3 flex flex-col gap-2"
     >
       {children}
     </div>

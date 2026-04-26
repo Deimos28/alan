@@ -20,8 +20,13 @@ export function InspectorRow({
    *  identifiers (e.g. EdgeInspector uses 60). */
   labelWidth?: number;
 }) {
+  // Density (Pass 5): min-h-[18px] instead of 20px and gap-2 stays — the
+  // row is a key/value pair, label and value need clear separation but
+  // the row height is set by the text itself rather than artificial
+  // breathing room. Stacked rows form a compact register that scans
+  // quickly.
   return (
-    <div className="flex items-baseline gap-2 text-[11px] min-h-[20px]">
+    <div className="flex items-baseline gap-2 text-[11px] min-h-[18px]">
       <span
         className="shrink-0 text-(--color-fg-subtle) overflow-hidden text-ellipsis whitespace-nowrap"
         style={{ width: labelWidth }}

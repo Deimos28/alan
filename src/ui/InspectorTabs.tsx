@@ -34,7 +34,7 @@ export default function InspectorTabs<T extends string>({ tabs, active, onSelect
     <div
       role="tablist"
       aria-label="Inspector sections"
-      className="flex items-stretch px-8 gap-4 border-b border-(--color-divider) overflow-x-auto"
+      className="flex items-stretch px-6 gap-3 border-b border-(--color-divider) overflow-x-auto"
     >
       {visible.map(tab => {
         const isActive = tab.id === active;
@@ -47,7 +47,7 @@ export default function InspectorTabs<T extends string>({ tabs, active, onSelect
             aria-controls={`inspector-panel-${tab.id}`}
             onClick={() => onSelect(tab.id)}
             className={[
-              "py-3 text-[11px] font-medium uppercase tracking-wider whitespace-nowrap cursor-pointer transition-colors",
+              "py-2 text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap cursor-pointer transition-colors",
               "border-b-2 -mb-px",
               isActive
                 ? "border-(--color-accent) text-(--color-fg-strong)"

@@ -21,9 +21,13 @@ interface Props {
 }
 
 export default function SubsectionHeader({ label, actions }: Props) {
+  // Density (Pass 5): pt-3 / pb-1.5 / gap-2 / px-6 — the subsection sits
+  // *inside* a section header's pb-2, so its own pt-3 produces the medium
+  // spacing tier between related groups (Data → Column types →
+  // Derived columns) without competing with the strong section break.
   return (
-    <div className="px-8 pt-5 pb-2 flex items-center justify-between gap-3">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-(--color-fg-muted)">
+    <div className="px-6 pt-3 pb-1.5 flex items-center justify-between gap-2">
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-(--color-fg-muted) leading-tight">
         {label}
       </span>
       {actions}

@@ -52,7 +52,7 @@ export default function SchemaPanel({
   return (
     <div className="flex flex-col">
       <SubsectionHeader label="Column types" />
-      <div className="px-8 pb-3 flex flex-col gap-px">
+      <div className="px-6 pb-2 flex flex-col gap-px">
       {columns.map(col => {
         const inferred = schema[col];
         if (!inferred) return null;

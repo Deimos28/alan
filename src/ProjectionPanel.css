@@ -40,17 +40,23 @@
 }
 
 .projection-panel__desc {
+  /* Density (Pass 5): tightened to 6 / 24 / 4 (was 12 / 32 / 8). The
+     embedded SectionHeader already provides "Projection" framing, so the
+     description inside the panel can sit closer to the column list. */
   margin: 0;
-  padding: 12px 32px 8px;
+  padding: 6px 24px 4px;
   font-size: 12px;
   color: var(--color-fg-muted);
 }
 
 .projection-panel__list {
-  padding: 4px 24px;
+  /* Density (Pass 5): 16 px horizontal padding to match the panel's px-6
+     chrome; rows shrink to 4 / 8 px so the list of columns scans more
+     compactly. */
+  padding: 4px 16px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   max-height: 320px;
   overflow-y: auto;
 }
@@ -59,18 +65,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 8px;
-  border-radius: 6px;
+  padding: 5px 8px;
+  border-radius: 5px;
   border: 1px solid transparent;
-  background: #f9fafb;
+  background: var(--color-panel);
   cursor: grab;
   user-select: none;
   font-size: 13px;
-  color: #374151;
+  color: var(--color-fg);
 }
 
 .projection-panel__item:hover {
-  background: #f3f4f6;
+  background: var(--color-panel-hover);
 }
 
 .projection-panel__item--dragging {
@@ -102,11 +108,14 @@
 }
 
 .projection-panel__preview {
-  margin: 8px 32px 24px;
-  padding: 10px 12px;
+  /* Density (Pass 5): 4 / 24 / 12 with 6 / 8 padding (was 8 / 32 / 24
+     with 10 / 12). The preview is auxiliary info — it shouldn't claim a
+     full breadth of the embedded section. */
+  margin: 4px 24px 12px;
+  padding: 6px 8px;
   background: var(--color-panel-hover);
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: 5px;
+  font-size: 11px;
   color: var(--color-fg);
   word-break: break-all;
 }
@@ -114,7 +123,7 @@
 .projection-panel__preview-label {
   font-weight: 600;
   margin-right: 6px;
-  color: #6b7280;
+  color: var(--color-fg-muted);
 }
 
 .projection-panel__footer {

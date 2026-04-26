@@ -215,7 +215,11 @@ export default function RuleEditor({ rule, property: initialProp, schema, onAppl
   };
 
   return (
-    <div className="px-8 py-6 flex flex-col gap-4">
+    // Density (Pass 5): px-6 py-4 gap-3 (was px-8 py-6 gap-4). The rule
+    // editor is a focused form — tightening its rhythm matches the
+    // rest of the left-panel chrome and reduces vertical scroll on
+    // shorter viewports.
+    <div className="px-6 py-4 flex flex-col gap-3">
       {onBack && (
         <button
           type="button"

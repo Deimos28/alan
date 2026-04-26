@@ -997,7 +997,7 @@ export default function App() {
           uppercase muted). The active projection name on the right gives
           one-glance "where am I" context without competing with the
           wordmark; it stays last so the wordmark anchors the eye. */}
-      <div className="h-14 shrink-0 border-b border-(--color-divider) bg-white flex items-center px-8 gap-3 min-w-0">
+      <div className="h-12 shrink-0 border-b border-(--color-divider) bg-white flex items-center px-6 gap-3 min-w-0">
         <span className="text-lg font-bold text-(--color-fg-strong) tracking-tight leading-none shrink-0">
           ALAN
         </span>
@@ -1055,7 +1055,7 @@ export default function App() {
               causal flow between stages and made selection-of-rule and
               cell-editing feel disconnected. The pipeline reads top-down
               the same way the data flows. */}
-          <div className="px-8 pt-6 pb-5 flex gap-2 border-b border-(--color-divider)">
+          <div className="px-6 pt-3 pb-3 flex gap-1.5 border-b border-(--color-divider)">
             <Button size="sm" fullWidth onClick={handleSave}>Save</Button>
             <Button size="sm" fullWidth onClick={handleOpenClick}>
               {rawData ? "Reload…" : "Load…"}
