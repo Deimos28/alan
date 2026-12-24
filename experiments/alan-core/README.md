@@ -43,3 +43,16 @@ The hub test expands the container of a high-degree leaf. It does not expand the
 All internal nodes start collapsed. A collapse retains descendant state. The trace is planned once per process before index construction. Two warm-up toggles of the first node restore the starting state and prime undo. Samples include group mutation and proxy repair. Trace construction, diff instrumentation, inspector queries, transport and display are outside the timer. Index times include matrix preparation (also recorded separately in microseconds). Initialisation starts after indexing. Millisecond fields truncate. The peak and final process RSS come from Linux VmHWM and VmRSS, including allocator retention and measurement overhead. Demand-zero arrays can occupy less physical memory than their logical size. Percentiles use nearest rank. Work and modifications are integer means.
 
 For full, mean_examined counts every edge. For CSR and deep matrix fallback it counts distinct incident canonical edges, each classified twice. Both endpoints of internal edges also incur adjacency reads. For shallow matrix correction it counts raw adjacency visits across both passes including duplicates. Zero can still mean substantial matrix work. Mean_changed counts visible node additions/removals and pair/style keys added, removed or changed in weight. Expanded state on a retained container and identity-only changes are excluded. Group counts represent rendered edges for these distinct leaf pairs. The harness clones groups outside timing to measure differences, which can warm cache lines.
+
+## Experiment 2 diagnostics
+
+On Linux, run `sh diagnose.sh` to regenerate the matrix baseline, then
+`python3 summary.py data2/diag.csv > data2/diag-summary.csv`.
+`cargo run --release --bin locality -- matrix 100000 uniform locality 60 42 1`
+prints one operation per line and construction figures on stderr. Arguments
+are engine, leaves, distribution, trace, steps, seed and replicate. Locality
+always uses 60 steps. Stage -1 is setup, 0/1/2/4/8 are ten probes each.
+The disjoint control samples only within each root. The optional profile
+separates proxy repair, matrix row processing including updates, and raw
+correction or CSR traversal including updates. Plain disables these inner
+counters. The original CLI remains the default.

@@ -78,18 +78,33 @@ impl Matrix {
         v
     }
     pub fn toggle(&self, g: &Graph, csr: &Csr, v: &mut View, x: usize) -> usize {
+        self.measured::<false>(g, csr, v, x, &mut Metrics::default())
+    }
+    pub fn measured<const PROFILE: bool>(
+        &self,
+        g: &Graph,
+        csr: &Csr,
+        v: &mut View,
+        x: usize,
+        metrics: &mut Metrics,
+    ) -> usize {
         let p = g.parent[x] as usize;
         if g.parent[p] != p as u32 {
-            return csr.toggle(g, v, x);
+            return csr.measured::<PROFILE>(g, v, x, metrics);
         }
         let end = g.end[x] as usize;
         let inside = |i: usize| (x..end).contains(&i);
         let mut work = 0;
         for add in [false, true] {
+            let start = PROFILE.then(std::time::Instant::now);
             if add {
                 v.closed[x] = !v.closed[x];
-                v.resolve(g, x, end)
+                v.resolve(g, x, end);
+                if let Some(t) = start {
+                    metrics.proxy += t.elapsed().as_nanos()
+                }
             }
+            let rows = PROFILE.then(std::time::Instant::now);
             // A block split by the cut needs raw relationships. Suppress every
             // matrix cell incident to it, then count those edges exactly once.
             let split = |b: usize| v.proxy[b] == b as u32 && !v.closed[b] && !g.leaf(b as u32);
@@ -98,6 +113,9 @@ impl Matrix {
                     continue;
                 }
                 for &(j, count) in &self.rows[i] {
+                    if PROFILE {
+                        metrics.cells += 1
+                    }
                     let other = self.blocks[j];
                     if (inside(other) && j < i) || split(other) {
                         continue;
@@ -108,6 +126,10 @@ impl Matrix {
                     }
                 }
             }
+            if let Some(t) = rows {
+                metrics.update += t.elapsed().as_nanos()
+            }
+            let correction = PROFILE.then(std::time::Instant::now);
             for &b in &self.blocks {
                 if !split(b) {
                     continue;
@@ -133,6 +155,12 @@ impl Matrix {
                     }
                 }
             }
+            if let Some(t) = correction {
+                metrics.refine += t.elapsed().as_nanos()
+            }
+        }
+        if PROFILE {
+            metrics.raw = work
         }
         work
     }

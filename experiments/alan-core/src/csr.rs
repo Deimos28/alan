@@ -31,12 +31,29 @@ impl Csr {
     // Two passes avoid storing an unbounded undo list. Visit internal pairs
     // only at the first endpoint.
     pub fn toggle(&self, g: &Graph, v: &mut View, x: usize) -> usize {
+        self.measured::<false>(g, v, x, &mut Metrics::default())
+    }
+    pub fn measured<const PROFILE: bool>(
+        &self,
+        g: &Graph,
+        v: &mut View,
+        x: usize,
+        metrics: &mut Metrics,
+    ) -> usize {
         let end = g.end[x] as usize;
         let mut work = 0;
         for add in [false, true] {
+            let start = PROFILE.then(std::time::Instant::now);
             if add {
                 v.closed[x] = !v.closed[x];
-                v.resolve(g, x, end)
+                v.resolve(g, x, end);
+                if let Some(t) = start {
+                    metrics.proxy += t.elapsed().as_nanos()
+                }
+            }
+            let scan = PROFILE.then(std::time::Instant::now);
+            if PROFILE {
+                metrics.raw += (self.offsets[end] - self.offsets[x]) as usize;
             }
             for j in x..end {
                 for &id in &self.ids[self.offsets[j] as usize..self.offsets[j + 1] as usize] {
@@ -57,6 +74,9 @@ impl Csr {
                         }
                     }
                 }
+            }
+            if let Some(t) = scan {
+                metrics.refine += t.elapsed().as_nanos()
             }
         }
         work / 2

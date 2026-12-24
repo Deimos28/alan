@@ -154,3 +154,20 @@ mod tests {
     }
 }
 pub mod matrix;
+
+/// Optional counters for experiment 2. Times are nanoseconds.
+#[derive(Default)]
+pub struct Metrics {
+    pub raw: usize,
+    pub cells: usize,
+    pub locate: u128,
+    pub refine: u128,
+    pub proxy: u128,
+    pub update: u128,
+    pub hits: usize,
+    pub misses: usize,
+    pub cache_bytes: usize,
+    pub prep: u128,
+    pub wasted: u128,
+}
+pub mod workloads;
