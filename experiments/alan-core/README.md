@@ -70,3 +70,7 @@ The software generator needs at least one million leaves. It keeps all
 2,000 repository roots, 5,000 services and 90% intra-service locality.
 Use `python3 check_runs.py data2/diag.csv data2/ranges.csv data2/look.csv`
 to compare shared trace prefixes and test disconnected work counts.
+
+Run `sh replay.sh` for two target seeds with a 100-step mixed traversal,
+its reverse and a warm repeat. See [Experiment 2](REPORT-2.md) for all
+measurements and limitations.

@@ -4,10 +4,10 @@ cargo build --release --bin locality
 head -1 data2/diag.csv | sed 's/$/,prepared,consumed/' >data2/look.csv
 head -1 data2/diag-build.csv >data2/look-build.csv
 run(){
- target/release/locality "$@" >/tmp/alan-locality-$$ 2>>data2/look-build.csv
+ target/release/locality "$@" >target/look.tmp 2>>data2/look-build.csv
  case "$1" in
- cache|ahead) cat /tmp/alan-locality-$$ ;;
- *) sed 's/$/,0,0/' /tmp/alan-locality-$$ ;;
+ cache|ahead) cat target/look.tmp ;;
+ *) sed 's/$/,0,0/' target/look.tmp ;;
  esac >>data2/look.csv
 }
 for a in range cache ahead; do

@@ -12,7 +12,7 @@ pub fn graph(n: usize, kind: &str, seed: u64) -> Graph {
     // Each root owns an independent half-ring. No cross-root pairs.
     let mut rng = synthetic::Random(seed);
     let size = n / 16;
-    for (i, row) in g.edges.chunks_exact_mut(10).enumerate() {
+    for (i, row) in g.edges.as_chunks_mut::<10>().0.iter_mut().enumerate() {
         for j in 0..10 {
             loop {
                 let b = leaves[i / size * size + (i + 1 + rng.pick(size / 2 - 1)) % size];
@@ -55,6 +55,16 @@ pub fn depth(g: &Graph, mut x: usize) -> usize {
 /// identify just the ten probes at that number of distant split blocks.
 pub fn ops(g: &Graph, kind: &str, len: usize, seed: u64) -> Vec<(usize, i32)> {
     let r = roots(g);
+    if kind == "replay" {
+        assert_eq!(len, 300);
+        let trace = synthetic::trace(g, "mixed", 100, seed + 1);
+        return trace
+            .iter()
+            .chain(trace.iter().rev())
+            .chain(&trace)
+            .map(|&x| (x, -1))
+            .collect();
+    }
     if kind == "locality" {
         let blocks = children(g, 1);
         assert_eq!(blocks.len(), 8);

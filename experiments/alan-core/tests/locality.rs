@@ -150,3 +150,29 @@ fn cache_eviction_and_history() {
         }
     }
 }
+#[test]
+fn replay_returns_to_initial_cut() {
+    let g = synthetic::generate(10000, 3000, "uniform", 73);
+    let idx = Index::new(&g, Exact);
+    let mut v = Cut::initial(&g, &idx);
+    let mut cache = cache::Cache::new(1024 * 1024, true);
+    let initial = v.groups.clone();
+    let mut first = vec![];
+    let mut closed: Vec<_> = (0..g.parent.len()).map(|i| !g.leaf(i as u32)).collect();
+    for (i, (x, _)) in ops(&g, "replay", 300, 73).into_iter().enumerate() {
+        let mut m = Metrics::default();
+        closed[x] = !closed[x];
+        v.cached(&g, &idx, x as u32, &mut m, Some(&mut cache));
+        v.prepare(&g, &idx, x as u32, &mut cache, &mut m);
+        verify(&g, &idx, &v, &closed);
+        if i < 100 {
+            first.push(v.groups.clone())
+        }
+        if i == 199 {
+            assert_eq!(initial, v.groups)
+        }
+        if i >= 200 {
+            assert_eq!(first[i - 200], v.groups)
+        }
+    }
+}
