@@ -112,3 +112,41 @@ fn typescript_pairs() {
         assert_eq!(rows, fields.collect::<Vec<_>>())
     }
 }
+
+#[test]
+fn cache_eviction_and_history() {
+    let g = synthetic::generate(10000, 3000, "uniform", 42);
+    let idx = Index::new(&g, Exact);
+    for bytes in [32, 1024 * 1024] {
+        for ahead in [false, true] {
+            let mut cache = cache::Cache::new(bytes, ahead);
+            let mut v = Cut::initial(&g, &idx);
+            let mut closed: Vec<_> = (0..g.parent.len()).map(|i| !g.leaf(i as u32)).collect();
+            let mut hits = 0;
+            let mut misses = 0;
+            for (x, _) in ops(&g, "locality", 60, 42)
+                .into_iter()
+                .chain(ops(&g, "reopen", 24, 42))
+                .chain(ops(&g, "mixed", 50, 42))
+            {
+                let mut m = Metrics::default();
+                closed[x] = !closed[x];
+                v.cached(&g, &idx, x as u32, &mut m, Some(&mut cache));
+                v.prepare(&g, &idx, x as u32, &mut cache, &mut m);
+                hits += m.hits;
+                misses += m.misses;
+                assert!(m.cache_bytes <= bytes);
+                verify(&g, &idx, &v, &closed);
+            }
+            assert!(misses > 0);
+            if bytes > 32 {
+                assert!(hits > 0);
+                if ahead {
+                    assert!(cache.consumed > 0)
+                }
+            } else {
+                assert!(misses > 1000)
+            }
+        }
+    }
+}

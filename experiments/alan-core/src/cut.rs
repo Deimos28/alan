@@ -1,6 +1,6 @@
 //! Sparse mixed-depth view. Only toggled containers and displayed edges
 //! require per-session state. Expanded descendants survive a parent close.
-use super::{range::Index, workloads::*, *};
+use super::{cache::Cache, range::Index, workloads::*, *};
 use std::{collections::HashSet, time::Instant};
 
 #[derive(Default)]
@@ -68,7 +68,33 @@ impl Cut {
         }
     }
     pub fn toggle(&mut self, g: &Graph, index: &Index, x: u32, m: &mut Metrics) {
+        self.cached(g, index, x, m, None)
+    }
+    fn visible(&self, g: &Graph, mut x: u32) -> bool {
+        while g.parent[x as usize] != x {
+            x = g.parent[x as usize];
+            if !self.open.contains(&x) {
+                return false;
+            }
+        }
+        true
+    }
+    pub fn cached(
+        &mut self,
+        g: &Graph,
+        index: &Index,
+        x: u32,
+        m: &mut Metrics,
+        mut cache: Option<&mut Cache>,
+    ) {
         assert!(!g.leaf(x));
+        // A programmatic toggle below the cut only changes remembered state.
+        if !self.visible(g, x) {
+            if !self.open.remove(&x) {
+                self.open.insert(x);
+            }
+            return;
+        }
         if self.open.contains(&x) {
             let t = Instant::now();
             let mut cut = vec![];
@@ -86,19 +112,30 @@ impl Cut {
             m.update += t.elapsed().as_nanos();
         } else {
             self.open.insert(x);
-            self.expand(g, index, x, m);
+            self.expand(g, index, x, m, &mut cache);
         }
     }
-    fn expand(&mut self, g: &Graph, index: &Index, x: u32, m: &mut Metrics) {
+    fn expand(
+        &mut self,
+        g: &Graph,
+        index: &Index,
+        x: u32,
+        m: &mut Metrics,
+        cache: &mut Option<&mut Cache>,
+    ) {
         let t = Instant::now();
         let kids = children(g, x as usize);
         let links = self.drain(g, x);
         m.locate += t.elapsed().as_nanos();
         let t = Instant::now();
         let mut add = vec![];
+        let mut count = |a, b| match cache {
+            Some(c) => c.query::<false>(g, index, a, b, m),
+            None => index.count(g, a, b, m),
+        };
         for (i, &c) in kids.iter().enumerate() {
             for &d in &kids[..i] {
-                let w = index.count(g, c as u32, d as u32, m);
+                let w = count(c as u32, d as u32);
                 if w > 0 {
                     add.push((c as u32, d as u32, w))
                 }
@@ -110,7 +147,7 @@ impl Cut {
                 let w = if i + 1 == kids.len() {
                     left
                 } else {
-                    index.count(g, c as u32, y, m)
+                    count(c as u32, y)
                 };
                 if w > 0 {
                     add.push((c as u32, y, w));
@@ -129,8 +166,45 @@ impl Cut {
         m.update += t.elapsed().as_nanos();
         for c in kids {
             if self.open.contains(&(c as u32)) {
-                self.expand(g, index, c as u32, m)
+                self.expand(g, index, c as u32, m, cache)
             }
         }
+    }
+
+    /// Predict one child after an expansion. Use a hard count budget,
+    /// processing internal pairs before incident rows.
+    pub fn prepare(&self, g: &Graph, index: &Index, x: u32, cache: &mut Cache, m: &mut Metrics) {
+        m.cache_bytes = cache.bytes();
+        if !cache.ahead || !self.open.contains(&x) || !self.visible(g, x) {
+            return;
+        }
+        let t = Instant::now();
+        if let Some(y) = children(g, x as usize)
+            .into_iter()
+            .map(|c| c as u32)
+            .find(|c| !g.leaf(*c) && !self.open.contains(c))
+        {
+            let kids = children(g, y as usize);
+            let mut rows: Vec<_> = self
+                .neighbors
+                .get(&y)
+                .into_iter()
+                .flatten()
+                .copied()
+                .collect();
+            rows.sort_unstable();
+            let internal = kids
+                .iter()
+                .enumerate()
+                .flat_map(|(i, &a)| kids[..i].iter().map(move |&b| (a, b as u32)));
+            let external = rows
+                .into_iter()
+                .flat_map(|b| kids[..kids.len() - 1].iter().map(move |&a| (a, b)));
+            let mut bg = Metrics::default();
+            for (a, b) in internal.chain(external).take(2048) {
+                cache.query::<true>(g, index, a as u32, b, &mut bg);
+            }
+        }
+        m.prep = t.elapsed().as_nanos();
     }
 }

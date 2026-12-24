@@ -1,5 +1,8 @@
 use super::*;
 pub fn graph(n: usize, kind: &str, seed: u64) -> Graph {
+    if kind == "software" {
+        return software(n, seed);
+    }
     if kind != "disjoint" {
         return synthetic::generate(n, n * 10, kind, seed);
     }
@@ -90,4 +93,51 @@ fn disconnected() {
         )
     }
     assert_eq!(ops(&g, "locality", 0, 42).len(), 60);
+}
+
+/// 2,000 repository roots, alternating two and three services. Preserve
+/// the actual forest even when it exceeds the baseline matrix limit.
+fn software(n: usize, seed: u64) -> Graph {
+    assert!((1_000_000..=100_000_000).contains(&n));
+    let mut rng = synthetic::Random(seed);
+    let mut p = vec![];
+    let mut leaves = Vec::with_capacity(n);
+    let mut repo = vec![];
+    let mut services = vec![];
+    let weights: Vec<_> = (0..5000).map(|_| 1 + rng.pick(8)).collect();
+    let mut remaining = weights.iter().sum::<usize>();
+    for r in 0..2000 {
+        let x = p.len() as u32;
+        p.push(x);
+        repo.push(leaves.len());
+        for _ in 0..2 + r % 2 {
+            let w = weights[services.len()];
+            let size = ((n - leaves.len()) as u64 * w as u64 / remaining as u64) as usize;
+            assert!(size > 20);
+            services.push((r, leaves.len(), size));
+            synthetic::tree(&mut p, &mut leaves, Some(x), size);
+            remaining -= w;
+        }
+    }
+    repo.push(n);
+    let mut edges = Vec::with_capacity(n * 10);
+    for (r, first, len) in services {
+        for i in 0..len {
+            let a = leaves[first + i];
+            let base = edges.len();
+            while edges.len() < base + 9 {
+                let b = leaves[first + (i + 1 + rng.pick(len / 2 - 1)) % len];
+                if !edges[base..].contains(&(a, b)) {
+                    edges.push((a, b))
+                }
+            }
+            // Two partner repositories per root keep the initial cut sparse.
+            let dest = (r + if rng.pick(2) == 0 { 1 } else { 137 }) % 2000;
+            edges.push((
+                a,
+                leaves[repo[dest] + rng.pick(repo[dest + 1] - repo[dest])],
+            ));
+        }
+    }
+    Graph::new(p, edges)
 }

@@ -6,6 +6,9 @@ trait Engine {
     fn toggle(&mut self, g: &Graph, x: usize, m: &mut Metrics);
     fn prepare(&mut self, _: &Graph, _: usize, _: &mut Metrics) {}
     fn page(&self, g: &Graph, k: Key) -> Vec<usize>;
+    fn stats(&self) -> (usize, usize, u128) {
+        (0, 0, 0)
+    }
     fn session(&self, g: &Graph) -> usize {
         g.parent.len() * 5 + self.groups().capacity() * 17
     }
@@ -13,13 +16,25 @@ trait Engine {
 struct Local {
     index: range::Index,
     v: cut::Cut,
+    cache: Option<cache::Cache>,
 }
 impl Engine for Local {
     fn groups(&self) -> &Groups {
         &self.v.groups
     }
     fn toggle(&mut self, g: &Graph, x: usize, m: &mut Metrics) {
-        self.v.toggle(g, &self.index, x as u32, m)
+        self.v
+            .cached(g, &self.index, x as u32, m, self.cache.as_mut())
+    }
+    fn prepare(&mut self, g: &Graph, x: usize, m: &mut Metrics) {
+        if let Some(c) = &mut self.cache {
+            self.v.prepare(g, &self.index, x as u32, c, m)
+        }
+    }
+    fn stats(&self) -> (usize, usize, u128) {
+        self.cache
+            .as_ref()
+            .map_or((0, 0, 0), |c| (c.prepared, c.consumed, c.unused()))
     }
     fn page(&self, g: &Graph, k: Key) -> Vec<usize> {
         self.index.page(g, k.0, k.1, 0, 32)
@@ -102,7 +117,7 @@ fn main() {
                 profile: algo == "matrix",
             })
         }
-        "range" | "width" | "volume" => {
+        "range" | "width" | "volume" | "cache" | "ahead" => {
             use range::Partition::*;
             let part = match algo.as_str() {
                 "width" => Width(64),
@@ -112,7 +127,12 @@ fn main() {
             let idx = range::Index::new(&g, part);
             index = now.elapsed().as_micros();
             let v = cut::Cut::initial(&g, &idx);
-            Box::new(Local { index: idx, v })
+            Box::new(Local {
+                index: idx,
+                v,
+                cache: matches!(algo.as_str(), "ahead" | "cache")
+                    .then(|| cache::Cache::new(1024 * 1024, algo == "ahead")),
+            })
         }
         _ => panic!(),
     };
@@ -149,10 +169,20 @@ fn main() {
         let old = sum(e.groups());
         let mut m = Metrics::default();
         let pre = meta.elapsed().as_nanos();
+        let prior = e.stats();
         let t = Instant::now();
         e.toggle(&g, x, &mut m);
         let elapsed = t.elapsed().as_nanos();
         e.prepare(&g, x, &mut m);
+        let (prepared, consumed, waste) = e.stats();
+        if i + 1 == seq.len() {
+            m.wasted = waste
+        }
+        let extra = if matches!(algo.as_str(), "ahead" | "cache") {
+            format!(",{},{}", prepared - prior.0, consumed - prior.1)
+        } else {
+            String::new()
+        };
         let post = Instant::now();
         if expand {
             open.insert(x);
@@ -210,7 +240,7 @@ fn main() {
             prep,
             wasted,
         } = m;
-        println!("{algo},{n},{dist},{trace},{s},{rep},{i},{stage},{x},{expand},{d},{sub},{incident},{raw},{cells},{affected},{split},{blocks},{nodes},{next},{before},{after},{hits},{misses},{locate},{refine},{proxy},{update},{elapsed},{prep},{wasted},{cache_bytes},{overhead},{weight},{inspect}");
+        println!("{algo},{n},{dist},{trace},{s},{rep},{i},{stage},{x},{expand},{d},{sub},{incident},{raw},{cells},{affected},{split},{blocks},{nodes},{next},{before},{after},{hits},{misses},{locate},{refine},{proxy},{update},{elapsed},{prep},{wasted},{cache_bytes},{overhead},{weight},{inspect}{extra}");
         nodes = next;
         split = blocks;
     }

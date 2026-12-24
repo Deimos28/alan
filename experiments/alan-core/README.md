@@ -63,3 +63,10 @@ bucket, or `volume` for up to 640 destination records per bucket except
 indivisible hubs. These engines require unfiltered, loop-free leaf records
 and visible internal toggles. Keep indexes and sessions bound to the same
 immutable graph. Inspector pages use snapshot-specific index order.
+
+`sh lookahead.sh` compares the exact index with `cache` (1 MiB of
+on-demand counts) and `ahead` (same budget with bounded preparation).
+The software generator needs at least one million leaves. It keeps all
+2,000 repository roots, 5,000 services and 90% intra-service locality.
+Use `python3 check_runs.py data2/diag.csv data2/ranges.csv data2/look.csv`
+to compare shared trace prefixes and test disconnected work counts.

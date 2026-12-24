@@ -12,6 +12,10 @@ for path in sys.argv[1:]:
                 slices.append('split'+row['stage'])
             if int(row['hits'])+int(row['misses']):
                 slices.append('miss' if int(row['misses']) else 'hit')
+            if int(row.get('consumed', 0)):
+                slices.append('used_prediction')
+            if row['trace']=='replay':
+                slices.append(['first','reverse','warm'][int(row['op'])//100])
             for label in slices:
                 groups[tuple(row[k] for k in keys)+(label,)].append(row)
 out = csv.writer(sys.stdout,lineterminator='\n')

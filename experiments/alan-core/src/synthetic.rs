@@ -9,7 +9,7 @@ impl Random {
         ((self.0 >> 32) as usize) % n
     }
 }
-fn tree(p: &mut Vec<u32>, leaves: &mut Vec<u32>, parent: Option<u32>, n: usize) {
+pub(crate) fn tree(p: &mut Vec<u32>, leaves: &mut Vec<u32>, parent: Option<u32>, n: usize) {
     let x = p.len() as u32;
     p.push(parent.unwrap_or(x));
     if n == 1 {
