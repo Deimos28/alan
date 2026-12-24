@@ -10,6 +10,24 @@ trait Engine {
         g.parent.len() * 5 + self.groups().capacity() * 17
     }
 }
+struct Local {
+    index: range::Index,
+    v: cut::Cut,
+}
+impl Engine for Local {
+    fn groups(&self) -> &Groups {
+        &self.v.groups
+    }
+    fn toggle(&mut self, g: &Graph, x: usize, m: &mut Metrics) {
+        self.v.toggle(g, &self.index, x as u32, m)
+    }
+    fn page(&self, g: &Graph, k: Key) -> Vec<usize> {
+        self.index.page(g, k.0, k.1, 0, 32)
+    }
+    fn session(&self, _: &Graph) -> usize {
+        self.v.bytes()
+    }
+}
 struct Old {
     c: csr::Csr,
     m: matrix::Matrix,
@@ -83,6 +101,18 @@ fn main() {
                 v,
                 profile: algo == "matrix",
             })
+        }
+        "range" | "width" | "volume" => {
+            use range::Partition::*;
+            let part = match algo.as_str() {
+                "width" => Width(64),
+                "volume" => Volume(640),
+                _ => Exact,
+            };
+            let idx = range::Index::new(&g, part);
+            index = now.elapsed().as_micros();
+            let v = cut::Cut::initial(&g, &idx);
+            Box::new(Local { index: idx, v })
         }
         _ => panic!(),
     };

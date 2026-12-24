@@ -56,3 +56,10 @@ The disjoint control samples only within each root. The optional profile
 separates proxy repair, matrix row processing including updates, and raw
 correction or CSR traversal including updates. Plain disables these inner
 counters. The original CLI remains the default.
+
+`sh ranges.sh` runs the sparse cut and wavelet index benchmarks.
+Use `range` for full resolution, `width` for 64 DFS slots per destination
+bucket, or `volume` for up to 640 destination records per bucket except
+indivisible hubs. These engines require unfiltered, loop-free leaf records
+and visible internal toggles. Keep indexes and sessions bound to the same
+immutable graph. Inspector pages use snapshot-specific index order.
