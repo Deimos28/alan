@@ -125,4 +125,32 @@ impl View {
         }
     }
 }
+pub mod csr;
 pub mod synthetic;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn csr_walk() {
+        for seed in 1..=16 {
+            let mut rng = synthetic::Random(seed);
+            let edges = (0..60)
+                .map(|_| (rng.pick(10) as u32, rng.pick(10) as u32))
+                .collect();
+            let mut g = Graph::new(vec![0, 0, 1, 1, 0, 5, 5, 6, 6, 5], edges);
+            for v in g.hidden.iter_mut().chain(&mut g.filtered) {
+                *v = rng.pick(5) == 0
+            }
+            let index = csr::Csr::new(&g);
+            let mut v = View::new(&g, vec![false; 10]);
+            for _ in 0..100 {
+                let x = [0, 1, 5, 6][rng.pick(4)];
+                index.toggle(&g, &mut v, x);
+                let expected = View::new(&g, v.closed.clone());
+                assert_eq!(v.proxy, expected.proxy);
+                assert_eq!(v.groups, expected.groups);
+            }
+        }
+    }
+}
+pub mod matrix;

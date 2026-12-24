@@ -39,9 +39,19 @@ fn main() {
     let build = start.elapsed().as_millis();
     let ops = trace(&g, pattern, steps, seed + 1);
     let start = Instant::now();
+    let csr = (algo != "full").then(|| csr::Csr::new(&g));
+    let prep = Instant::now();
+    let matrix = matches!(algo.as_str(), "matrix" | "undo").then(|| matrix::Matrix::new(&g));
+    let prep_us = prep.elapsed().as_micros();
+    let mut undo = matrix::Undo::default();
+    let mut hits = 0;
     let index = start.elapsed().as_millis();
     let start = Instant::now();
-    let mut v = View::new(&g, (0..g.parent.len()).map(|i| !g.leaf(i as u32)).collect());
+    let mut v = if let Some(mat) = &matrix {
+        mat.initial(&g)
+    } else {
+        View::new(&g, (0..g.parent.len()).map(|i| !g.leaf(i as u32)).collect())
+    };
     let init = start.elapsed().as_millis();
     let mut times = vec![];
     let mut examined = 0;
@@ -53,6 +63,24 @@ fn main() {
         let nodes = visible(&g, &v);
         let now = Instant::now();
         let work = match algo.as_str() {
+            "matrix" => matrix
+                .as_ref()
+                .unwrap()
+                .toggle(&g, csr.as_ref().unwrap(), &mut v, x),
+            "undo" => {
+                let (work, hit) = undo.toggle(
+                    matrix.as_ref().unwrap(),
+                    &g,
+                    csr.as_ref().unwrap(),
+                    &mut v,
+                    x,
+                );
+                if i >= 2 && hit {
+                    hits += 1
+                }
+                work
+            }
+            "csr" => csr.as_ref().unwrap().toggle(&g, &mut v, x),
             "full" => {
                 v.closed[x] = !v.closed[x];
                 v.rebuild(&g);
@@ -80,5 +108,5 @@ fn main() {
     let q = |p: usize| times[(steps * p).div_ceil(100) - 1];
     let steady = rss("VmRSS:");
     let peak = rss("VmHWM:");
-    println!("{algo},{n},{m},{kind},{pattern},{steps},{seed},{},{build},{index},{init},{steady},{peak},{:.3},{:.3},{:.3},{:.3},{},{},{max_nodes},{max_edges}",g.parent.len(),q(50),q(95),q(99),q(100),examined/steps,changed/steps)
+    println!("{algo},{n},{m},{kind},{pattern},{steps},{seed},{},{build},{index},{init},{steady},{peak},{:.3},{:.3},{:.3},{:.3},{},{},{max_nodes},{max_edges},{hits},{prep_us}",g.parent.len(),q(50),q(95),q(99),q(100),examined/steps,changed/steps)
 }
