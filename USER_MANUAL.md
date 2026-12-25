@@ -175,6 +175,11 @@ The overview is only a starting state. Nothing is removed from the data,
 and a saved session reopens exactly as you saved it, however much was
 expanded.
 
+**Tip.** A fresh import is laid out as one long column, so the boxes of
+the overview can be far apart. Run **Layout ▾** once on the overview:
+the boxes are arranged next to each other, and whatever is inside each
+one moves with it (see [Auto-layout](#auto-layout)).
+
 The original file is **not embedded** in the app state — it is parsed
 into an in-memory data source, which becomes the source of truth for
 projection rebuilds.
@@ -241,6 +246,21 @@ the tree, and any edge that connected to a descendant is **lifted** to
 the collapsed parent. Lifted edges render dashed to signal "abstraction
 over hidden content".
 
+A collapsed container is drawn as a single box **at the centre of the
+area its contents occupy**, so it shrinks in place. Expanding it again
+puts every descendant back exactly where it was: positions, colours,
+sizes and selection all survive a collapse, and nothing else on the
+canvas moves.
+
+You can drag a collapsed box like any node. Its hidden contents travel
+with it: expand it afterwards and they appear around the new spot, in
+the same arrangement as before.
+
+Selection can include nodes you cannot currently see (pick a row in the
+tree and then collapse its parent, or run a search that matches nodes
+inside collapsed containers). They stay selected and are highlighted
+again as soon as they are back on the canvas.
+
 If multiple canonical edges lift to the same proxy pair, they merge into
 a single dashed edge. Clicking it opens the edge inspector and shows
 every underlying canonical edge it represents. If those underlying edges
@@ -293,8 +313,8 @@ across branches.
 ### Auto-layout
 
 The status bar has a **Layout ▾** dropdown that runs a Cytoscape
-layout algorithm against the current selection — or the whole graph
-if nothing is selected. Click the button, pick a layout from the
+layout algorithm against the current selection — or everything on the
+canvas if nothing is selected. Click the button, pick a layout from the
 menu:
 
 | Menu item        | Cytoscape name | Best for                                                |
@@ -312,6 +332,15 @@ whole graph". Selection-only layout uses Cytoscape's collection
 behaviour: only the selected nodes (and any selected edges between
 them) are repositioned; the rest of the graph stays put.
 
+**Auto-layout arranges what you can see.** Collapsed containers take
+part as single boxes, and the dashed lifted edges count as their
+connections. Whatever is hidden inside a collapsed container is not
+rearranged: it moves with its box as one block, so when you expand the
+container later its contents are next to where the layout put the box,
+laid out among themselves as you left them. To arrange the inside of a
+container, expand it first (and select its children to limit the layout
+to them).
+
 After the algorithm finishes, the camera animates to **frame the
 laid-out region** with a small padding margin. Selection-only layout
 centres on just the selected nodes; whole-graph layout centres on
@@ -321,7 +350,7 @@ in one click — no separate recentre step.
 The new positions are written back into the canonical graph after
 the layout finishes, so `Cmd/Ctrl+S` preserves them and undo
 (`Cmd/Ctrl+Z`) takes you back to the pre-layout positions in one
-step.
+step. That includes the block moves of collapsed containers.
 
 ### Reparenting
 
@@ -335,7 +364,8 @@ target flickers to confirm. When you release:
   create a cycle).
 
 Multi-selection drag is supported: drag any selected node and the whole
-selection moves together.
+selection moves together. Selected nodes that are hidden inside a
+collapsed container are not on the canvas and do not move.
 
 ### Cut / copy / paste
 

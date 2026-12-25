@@ -40,7 +40,7 @@ table(
   ["Fixture", "Run", "Canonical nodes / edges", "Resident elements", "Visible nodes / edges", "n", "Correct frame ms", "Cy calls p50 / p95 / max", "Cy writes p50 / p95 / max", "Time in Cy calls ms", "Frame work ms"],
   fixtureNames.flatMap((name) => runs.map((run) => {
     const f = get(run, name);
-    if (!f) return [name, run.label, "", "", "", "", "not run", "", "", "", ""];
+    if (!f) return null;
     const s = f.summary;
     const last = f.samples.at(-1);
     return [
@@ -48,7 +48,7 @@ table(
       `${f.initial.elements.toLocaleString("en-US")}`, `${f.initial.visibleNodes} / ${f.initial.visibleEdges}${last && (last.visibleNodes !== f.initial.visibleNodes) ? ` → ${Math.max(...f.samples.map((x) => x.visibleNodes))} / ${Math.max(...f.samples.map((x) => x.visibleEdges))}` : ""}`,
       s.correct?.n ?? 0, triple(s.correct), triple(s.cyCalls), triple(s.cyWrites), triple(s.cyMs), triple(s.frameWorkMs),
     ];
-  })),
+  }).filter(Boolean)),
 );
 
 const instrumented = runs.filter((run) => run.fixtures.some((f) => f.summary?.renderGraph));
@@ -75,6 +75,7 @@ if (deltaRuns.length) {
     const f = get(run, "delta");
     for (const [node, size] of Object.entries(f.meta.sizes)) {
       const samples = f.samples.filter((x) => x.node === node);
+      if (samples.length === 0) continue;
       const med = (k) => {
         const v = samples.map((x) => x[k]).filter((x) => x !== null && x !== undefined).sort((a, b) => a - b);
         return v.length ? v[Math.floor((v.length - 1) / 2)] : null;

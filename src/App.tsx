@@ -37,6 +37,7 @@ import SearchBox, { type SearchMode } from "./ui/SearchBox";
 import LayoutMenu, { type LayoutName } from "./ui/LayoutMenu";
 import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
 import { initialCollapsed, exceedsOverviewBudget } from "./initialCollapse";
+import { moveDisplayedNodes } from "./visibleGraph";
 import ViewSwitcher from "./ViewSwitcher";
 import SectionHeader from "./ui/SectionHeader";
 import { runStylePipeline, type RuleStats } from "./pipeline";
@@ -696,23 +697,20 @@ export default function App() {
       : cy.elements();
 
     cy.one("layoutstop", () => {
-      setGraph((prev) => {
-        let mutated = false;
-        const nodes = prev.nodes.map((n) => {
-          const cyNode = cy.getElementById(n.id);
-          // Compound parents are auto-positioned by Cy from their
-          // children — the canonical graph's parent positions are
-          // never read back into Cy (renderer.ts skips them). Skip on
-          // write-back too so we don't persist Cy-derived parent
-          // coordinates that would later be ignored.
-          if (cyNode.length === 0 || cyNode.isParent()) return n;
-          const pos = cyNode.position();
-          if (pos.x === n.position.x && pos.y === n.position.y) return n;
-          mutated = true;
-          return { ...n, position: { x: pos.x, y: pos.y } };
-        });
-        return mutated ? { ...prev, nodes } : prev;
+      // Cytoscape holds the visible graph only, so the layout arranged
+      // exactly what the user can see. Read back every box that is drawn
+      // without children: a leaf takes its new position; a collapsed
+      // container carries its hidden subtree with it, rigidly
+      // (moveDisplayedNodes). Expanded compounds are placed by Cytoscape
+      // from their children and are skipped — their children are read.
+      // Nodes that are not on the canvas are not touched.
+      const moved = new Map<string, { x: number; y: number }>();
+      cy.nodes().forEach((cyNode) => {
+        if (cyNode.isParent()) return;
+        const pos = cyNode.position();
+        moved.set(cyNode.id(), { x: pos.x, y: pos.y });
       });
+      setGraph((prev) => moveDisplayedNodes(prev, moved));
     });
 
     // Layout-specific options.

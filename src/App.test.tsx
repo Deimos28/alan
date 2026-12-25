@@ -950,6 +950,43 @@ describe("App — auto-layout", () => {
     const newPos = view1.graph.nodes.find(n => n.id === nodeId)!.position;
     expect(newPos).toEqual({ x: oldPos.x + 100, y: oldPos.y + 50 });
   });
+
+  it("a collapsed container placed by the layout carries its hidden subtree with it", async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+    const boxId = useBudaStore.getState().views[0].graph.nodes[0].id;
+    // Cmd-click the box twice: two children, at (40, 60) relative to the
+    // tapped element's position.
+    const tapAt = (x: number, y: number) => {
+      const el = new MockElement(boxId);
+      el.position({ x, y });
+      return { target: el, originalEvent: { metaKey: true } };
+    };
+    await act(async () => { mockCy.trigger("tap", tapAt(0, 0)); });
+    await act(async () => { mockCy.trigger("tap", tapAt(200, 100)); });
+    const before = useBudaStore.getState().views[0].graph.nodes;
+    const [childA, childB] = before.filter((n) => n.parent === boxId);
+    expect(childA.position).toEqual({ x: 40, y: 60 });
+    expect(childB.position).toEqual({ x: 240, y: 160 });
+
+    // Collapsed, the canvas holds only the box, drawn at the centre of its
+    // children (140, 110). The layout moves it to (500, 400).
+    const cyBox = mockCy.registerElement(new MockElement(boxId));
+    cyBox.position({ x: 500, y: 400 });
+
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Layout/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Grid" })); });
+    await act(async () => { mockCy.trigger("layoutstop", { target: mockCy, originalEvent: {} }); });
+
+    const after = useBudaStore.getState().views[0].graph.nodes;
+    const at = (id: string) => after.find((n) => n.id === id)!.position;
+    // Both children moved by the box's travel, (+360, +290); their
+    // arrangement inside the box is untouched.
+    expect(at(childA.id)).toEqual({ x: 400, y: 350 });
+    expect(at(childB.id)).toEqual({ x: 600, y: 450 });
+  });
 });
 
 // ---------------------------------------------------------------------------

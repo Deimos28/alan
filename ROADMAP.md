@@ -280,10 +280,15 @@ Only triggered if real usage reveals a bottleneck. The trigger is
 **any single subtree exceeding 10 000 leaves** in `MEDIAN`, which fires
 a `console.warn` today. Until that fires repeatedly:
 
-- **Viewport culling** — load only nodes within the visible viewport
-  plus a margin; evict the rest from Cytoscape memory. Same pattern as
-  map tile engines. The canonical graph stays complete in JS; only
-  Layer 3 is culled.
+- **Visible-only rendering — shipped.** Cytoscape holds the visible
+  graph and nothing else; hidden nodes and edges are not resident
+  ([DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸ "Visible-only
+  rendering"). This is culling by *visibility* (collapse and rule
+  state). Measurements: [bench/RESULTS.md](bench/RESULTS.md).
+- **Viewport culling** — additionally load only nodes within the visible
+  viewport plus a margin. Same pattern as map tile engines. Not needed
+  at the visible sizes measured so far; the canonical graph stays
+  complete in JS and only Layer 3 is culled.
 - **Server-side graph** — move Layer 2 to a backend; browser holds
   only the current viewport's worth of nodes. Streaming graph
   operations.
@@ -414,6 +419,18 @@ fixed yet. Keep one-liners; the goal is to remember, not to plan.
   on purpose — the rule has to be explainable in one sentence. If users
   want the overview to open one level further when it is small, that is
   a second number and needs the visible edge count, which is not free.
+- **A collapsed container is drawn at the centre of its hidden
+  contents**, not at its own stored position, so it shrinks in place and
+  reopens in place. Matches what Cytoscape showed within a session
+  before; differs after a reload, where the old renderer fell back to
+  the container's stored position. Dragging the box or laying it out
+  moves the hidden contents with it as one block.
+- **Auto-layout arranges what is visible.** Hidden subtrees are not
+  rearranged; they travel with their collapsed box. The alternative —
+  laying out hidden nodes too, as the old renderer did because they
+  were all in Cytoscape — moves things the user cannot see and cannot
+  work once hidden nodes are not resident. To arrange the inside of a
+  container, expand it first.
 - **No "edit rule order across properties".** Rules are reordered
   inside their property cascade; cross-property reordering isn't a
   thing the cascade respects, so the UI doesn't expose it. Don't add
