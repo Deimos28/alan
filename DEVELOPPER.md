@@ -255,6 +255,8 @@ src/
   pipeline.ts              runStylePipeline — orchestrates aggregation, rule
                            evaluation, and runtimeRenderState writes. Returns
                            ruleHidden* sets and ruleStats (§6).
+                           createStylePipelineMemo — the same, skipped when
+                           none of its inputs changed (§5).
   styling.ts               PALETTE (16 colours), token sets, StyleRule,
                            ViewRuleSets, RuntimeRenderState singleton, palette
                            hex tables.
@@ -390,6 +392,59 @@ absorb canonical ids into existing lifted entries via `pairKey` (§7).
 `renderGraph` is the single Cytoscape mutator. It asks
 `buildVisibleGraph` what should be on the canvas, compares that with the
 visible graph it applied last time, and writes only the difference.
+
+### When the style pass runs
+
+Steps 1-4 and steps 5-7 do not have the same inputs.
+
+| | Reads | Changes when the user… |
+| --- | --- | --- |
+| Steps 1-4 (`runStylePipeline`) | graph, rule sets, manual overrides, rows, schema, separator, projection | edits the graph or the data, edits a rule or an override, changes the projection, switches view |
+| Steps 5-7 (`renderGraph`) | the above, plus `appState` (collapsed, selected, hovered) | does any of that, or expands, collapses, selects, hovers |
+
+Aggregates and rule contexts are structural (spec §4): a collapsed
+subtree aggregates exactly as an expanded one. So an expand, a collapse,
+a selection or a hover cannot change a computed style, and **the style
+pass is skipped for them**. `App.tsx` calls it through
+`createStylePipelineMemo()` (`pipeline.ts`), which returns its previous
+result when none of the seven inputs changed, and `renderGraph` then
+re-renders from the `runtimeRenderState` already computed.
+
+The pass is the most expensive part of a render and grows faster than
+linearly with the canonical graph: 2.7 s per call on a 10k-node import,
+13.5 s at 30k. Before the memo it ran on every one of those
+interactions, and on the 10k sample it was 83% of a toggle
+([bench/RESULTS.md §11](bench/RESULTS.md)).
+
+Three things to know when you touch this:
+
+- **Inputs are compared by identity** (the projection by content). That
+  is sound only because every input is immutable: the store is edited
+  through Immer and the derived data comes out of `useMemo`. Mutating a
+  graph, a rule set or a row in place would now also leave stale styles
+  on the canvas.
+- **`runtimeRenderState` is one module-level map that every pass
+  overwrites.** "My inputs did not change" is therefore not enough to
+  reuse a result: the map must still hold that pass. `pipeline.ts` keeps
+  a pass counter, and a memo re-runs if anyone else has run the pipeline
+  since. Call `runStylePipeline` directly from new code and the app
+  stays correct; it only loses the skip once.
+- **React state is set only after a fresh pass.** `ruleStats` and the
+  pipeline version feed the Rules panel, the tree colours and the
+  inspector. Setting them after every render committed the whole tree a
+  second time per interaction, the data table included.
+
+A new input to the style pass must be added to `StylePipelineInputs` and
+to `sameInputs`; `pipeline.test.ts` has one case per input and a property
+test that compares the memo with an unmemoised pass over random
+sequences. If a rule ever needs to read `appState` (a rule on "is
+collapsed", say), `appState` becomes an input of the pass and this skip
+goes away for the interactions concerned — decide that deliberately.
+
+What still runs the pass: anything that produces a new `graph` object.
+That includes moving a node, because positions live in the graph, although
+no rule reads a position. On a large graph a drag therefore still pays
+for a full pass on drop.
 
 ### Visible-only rendering
 
@@ -679,9 +734,14 @@ canvas. The contract is one-way:
 
 1. `RulesPanel` emits `onHoverRule(ruleId)` / `onUnhoverRule()`.
 2. `App.tsx` stores `hoveredRuleId` in local state.
-3. A `useEffect([hoveredRuleId, ruleStats])` looks up
+3. A `useEffect([hoveredRuleId, ruleStats, appState.collapsed])` looks up
    `ruleStats.matches.get(hoveredRuleId)` and calls
-   `applyRuleHighlight(cy, ids)`.
+   `applyRuleHighlight(cy, ids)`. `collapsed` is a dependency because the
+   canvas holds visible elements only: a match that a toggle has just
+   brought into view has no class yet, and a toggle does not produce new
+   `ruleStats` (§5 ▸ "When the style pass runs"). The effect is declared
+   after the render effect, so it paints after `renderGraph` in the same
+   commit.
 4. `applyRuleHighlight` adds the `.rule-hover-match` class to those
    elements and only that class. No `select()`, no data mutation, no
    listener registration.
@@ -1252,6 +1312,7 @@ Every feature or fix ships with tests in the same commit. The stack:
 | Renderer structure (which elements exist, which classes)      | Vitest + Cytoscape headless         | `headless: true`, no browser                                         |
 | Renderer equals a fresh visible state after any history       | fast-check + Cytoscape headless     | [src/renderer.diff.test.ts](src/renderer.diff.test.ts): random toggles, selections, style changes and edits; element-by-element comparison |
 | How much the renderer writes                                  | Vitest + Cytoscape headless + `countMutations` | [src/renderer.work.test.ts](src/renderer.work.test.ts): exact mutation counts. Assert work, not time — timings belong to `bench/` |
+| Which interactions run the style pass                         | Vitest + jsdom + `MockCy`; fast-check for the memo | [src/App.test.tsx](src/App.test.tsx) ▸ "the style pass runs only when one of its inputs changed" (a pass creates new rule-hidden sets, so their identity across `renderGraph` calls says whether one ran; React commits are counted with a `Profiler`), [src/pipeline.test.ts](src/pipeline.test.ts) ▸ `createStylePipelineMemo` |
 | React / Cytoscape event wiring                                | Vitest + jsdom + `MockCy`           | Stateful Cy stub at [src/test-utils/mockCy.ts](src/test-utils/mockCy.ts) |
 | Expression editor + autocomplete                              | Vitest + jsdom + CodeMirror driver  | [src/test-utils/cmDriver.ts](src/test-utils/cmDriver.ts)             |
 | Interaction requiring real browser timing                     | Playwright (not yet set up)         | Only for cases the above can't cover                                 |
@@ -1357,6 +1418,13 @@ runtimes (Claude Code, Codex). They point at this section.
   it to `sameVisibleNode` / `sameVisibleEdge` and write it only on
   change; a work-counter test will tell you if you did not.
 - **Asserting timings in CI** — assert mutation counts instead.
+- **Putting the style pass back on the `appState` path** — calling
+  `runStylePipeline` from an effect that depends on `appState`, or
+  setting `ruleStats` / the pipeline version after every render, brings
+  back seconds per toggle on a large graph. Go through the memo
+  (§5 ▸ "When the style pass runs").
+- **Mutating a pipeline input in place** — the memo compares identities;
+  an in-place edit is invisible to it.
 - **Reaching for `edge.source` / `edge.target`** — `BudaEdge` has `a` /
   `b`. The translation to Cytoscape's `source` / `target` happens
   *only* in `renderer.ts`. Reading `.source` / `.target` outside that file
@@ -1403,6 +1471,26 @@ A `Map<elementId, CachedStyle>` populated by `runStylePipeline` and read by
 overrides (from deleted nodes) GC themselves naturally. Not stored in the
 canonical graph because it's purely a render-layer optimisation; not
 stored in Cytoscape because Cytoscape isn't the source of truth.
+
+### Style pass memoised on its own inputs
+
+The pass used to share one React effect, and one dependency list, with
+`renderGraph`, so it ran whenever `appState` changed. Considered:
+
+- **Two effects, the second reading the first's result from a ref** (the
+  prototype measured in bench/RESULTS.md §8). Works, but correctness then
+  rests on two dependency lists staying in step and on effect order.
+- **`useMemo` around the pass.** It writes a module-level map; a render
+  that React discards would leave that map describing a state that was
+  never committed.
+- **One effect, and a memo that owns the comparison** — chosen. The
+  effect and its dependency list are unchanged; `createStylePipelineMemo`
+  is a plain function with its own tests; and the shared-map hazard is
+  handled in one place by the pass counter.
+
+Not done: making the pass itself cheaper or incremental. It is still
+super-linear, and it still runs in full on first render and on every
+edit (§5 ▸ "When the style pass runs").
 
 ### Edge-context lexer syntax — `a.col` / `b.col` (commit `7e5ce23`)
 

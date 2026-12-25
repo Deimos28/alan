@@ -285,6 +285,15 @@ a `console.warn` today. Until that fires repeatedly:
   ([DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸ "Visible-only
   rendering"). This is culling by *visibility* (collapse and rule
   state). Measurements: [bench/RESULTS.md](bench/RESULTS.md).
+- **Style pass skipped when its inputs did not change — shipped.**
+  Expanding, collapsing, selecting and hovering re-render from the styles
+  already computed
+  ([DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸ "When the style
+  pass runs").
+- **A cheaper style pass** — the pass still runs in full on first render
+  and on every edit, and grows faster than linearly. Find out why, then
+  consider evaluating only what an edit can affect, and keeping
+  positions out of its inputs so a drag does not trigger it.
 - **Viewport culling** — additionally load only nodes within the visible
   viewport plus a margin. Same pattern as map tile engines. Not needed
   at the visible sizes measured so far; the canonical graph stays
@@ -334,7 +343,7 @@ possible.
 | Bundle size ~1.25 MB minified / 391 KB gzipped              | build output                       | Code-split DuckDB (Phase 4) is the next big win |
 | No undo/redo across CSV imports (intentional)               | `store.ts`                         | By design; revert via Load                      |
 | Interaction tests requiring real browser timing             | App / Phase4 tests                 | MockCy covers most cases. `bench/features.mjs` drives the main features with real input in Chromium, by hand, not in CI |
-| The style pipeline re-runs on every toggle, selection and hover, and grows faster than linearly with the graph (2.7 s per toggle on a 10k-node import, 13.5 s at 30k) | `App.tsx` render effect, `pipeline.ts` | Not mitigated. It is 83% of a toggle on the 10k sample now that the renderer is incremental; skipping it when its own inputs did not change was measured at 3.1 s → 0.29 s. See [bench/RESULTS.md §8](bench/RESULTS.md#8-what-dominates-now) |
+| The style pipeline is super-linear in the graph (2.7 s per pass on a 10k-node import, 13.5 s at 30k, 199 s at 100k) and runs in full on first render and on every edit of the graph, the data or a rule — including a node drag, since positions live in the graph | `pipeline.ts`, `aggregate.ts`       | Partly. Expand, collapse, selection and hover no longer run it (3.7 s → 0.36 s per toggle on the 10k sample; [DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸ "When the style pass runs", [bench/RESULTS.md §11](bench/RESULTS.md)). The pass itself is untouched and its growth was not investigated |
 | The data table renders every row and cell, twice per interaction (173 ms on 9,065 rows) | `TableView.tsx`                    | Not mitigated; virtualise or memoise. Next after the pipeline |
 | Drawing cost grows with what is visible (164 ms for 1,005 nodes / 5,000 edges on a software canvas) | Cytoscape canvas renderer          | Large imports open collapsed; semantic zoom / expansion budgets are not built |
 | Canvas does not differentiate rule-driven from manual-override fills | renderer.ts                | Inspector ◆ + tree row ◆ are the single source today; canvas-level differentiator possible later |

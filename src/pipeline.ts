@@ -13,6 +13,10 @@
 //
 // Steps 5-7 (cull, lift, render) are performed by renderer.ts, which reads
 // runtimeRenderState and receives the returned ruleHidden sets.
+//
+// Steps 1-4 depend on the graph, the rules, the overrides and the data —
+// not on what is collapsed, selected or hovered. createStylePipelineMemo
+// (bottom of this file) lets a caller skip them when none of those changed.
 // ---------------------------------------------------------------------------
 
 import type { Graph } from "./graph";
@@ -49,6 +53,11 @@ export interface PipelineResult {
   ruleHiddenEdgeIds: Set<string>;
   ruleStats: RuleStats;
 }
+
+/** Counts the passes that have written runtimeRenderState. A memo compares
+ *  it with the pass it remembers, so a result is never reused after some
+ *  other caller has overwritten the cache. */
+let passSerial = 0;
 
 function emptyRuleStats(): RuleStats {
   return { matches: new Map(), wins: new Map() };
@@ -91,6 +100,7 @@ export function runStylePipeline(
 ): PipelineResult {
   // Step 1 — clear volatile cache (spec §5, Step 1).
   runtimeRenderState.clear();
+  passSerial++;
 
   // Step 2 — aggregate rollup.
   const { rollup, sysVars } = computeRollup(graph, augRows, schema, separator);
@@ -171,4 +181,86 @@ export function runStylePipeline(
   }
 
   return { ruleHiddenNodeIds, ruleHiddenEdgeIds, ruleStats };
+}
+
+// ---------------------------------------------------------------------------
+// createStylePipelineMemo
+// ---------------------------------------------------------------------------
+
+/** Everything Steps 1-4 read. Collapse state, selection and hover are
+ *  deliberately absent: aggregates and rule contexts are structural (spec
+ *  §4), so a toggle, a click or a mouse move cannot change a computed
+ *  style. */
+export interface StylePipelineInputs {
+  graph: Graph;
+  ruleSets: ViewRuleSets;
+  manualOverrides: ManualOverrides;
+  augRows: readonly RawRow[];
+  schema: Schema;
+  separator: string;
+  projection: readonly string[];
+}
+
+export interface MemoisedPipelineResult {
+  result: PipelineResult;
+  /** True when this call evaluated the rules; false when it returned the
+   *  previous pass unchanged. A caller that mirrors the result into React
+   *  state should only do so when this is true. */
+  reran: boolean;
+}
+
+/** runStylePipeline that remembers its last pass.
+ *
+ *  The pipeline is the most expensive part of a render and grows faster
+ *  than linearly with the canonical graph (2.7 s per call at 10k nodes,
+ *  13.5 s at 30k — bench/RESULTS.md §8). It used to run on every expand,
+ *  collapse, selection and hover although none of them is one of its
+ *  inputs.
+ *
+ *  Inputs are compared by identity, which is sound because every one of
+ *  them is immutable in this app: the store is edited through Immer and
+ *  the derived data comes out of useMemo. An input mutated in place would
+ *  be missed — that is the contract. The projection is the exception: it
+ *  is a short list of column names, compared by content, so a caller that
+ *  rebuilds an equal list does not lose the memo.
+ *
+ *  runtimeRenderState is a module-level singleton that every pass
+ *  overwrites, so "my inputs did not change" is not enough: the cache must
+ *  also still hold this memo's pass. passSerial checks exactly that. */
+export function createStylePipelineMemo(): (inputs: StylePipelineInputs) => MemoisedPipelineResult {
+  let last: { inputs: StylePipelineInputs; result: PipelineResult; serial: number } | null = null;
+
+  return (inputs) => {
+    if (last !== null && last.serial === passSerial && sameInputs(last.inputs, inputs)) {
+      return { result: last.result, reran: false };
+    }
+    const result = runStylePipeline(
+      inputs.graph,
+      inputs.ruleSets,
+      inputs.manualOverrides,
+      inputs.augRows,
+      inputs.schema,
+      inputs.separator,
+      inputs.projection,
+    );
+    last = { inputs, result, serial: passSerial };
+    return { result, reran: true };
+  };
+}
+
+function sameInputs(a: StylePipelineInputs, b: StylePipelineInputs): boolean {
+  return a.graph === b.graph
+    && a.ruleSets === b.ruleSets
+    && a.manualOverrides === b.manualOverrides
+    && a.augRows === b.augRows
+    && a.schema === b.schema
+    && a.separator === b.separator
+    && sameStrings(a.projection, b.projection);
+}
+
+function sameStrings(a: readonly string[], b: readonly string[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
