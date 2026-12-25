@@ -1,5 +1,11 @@
 # Experiment 3 · Expressiveness and output-sensitive navigation
 
+## Executive summary
+
+**The exact count index survives all three experiments. The expensive part shifts to producing and enriching the visible result.** At 1,000 children in a chain, subdivision reduced median expansion from 14.61 to 1.92 ms with no new persistent pair index. A fully connected cut at the same fanout still took 362 ms. At 100M pairs with 0–100% container relationships, a private endpoint representation plus indexed shadow checks kept navigation below 4.1 ms p95 across the five target traces, but building it took 12–15 seconds. Fresh traffic totals for the full visible cut cost 39.4 ms p95 at 100M pairs. Reusing previously computed sums brought count navigation plus that sweep to 4.02 ms p95 at a 97% cache hit rate.
+
+These paths were tested separately. The experiment does not demonstrate a single combined intermediate-endpoint, filtered, weighted engine. The clearest next step is to preserve local work through semantic translation and aggregation as well as discovery.
+
 ## What we tested
 
 1. Can DFS interval counts skip empty child pairs without storing another index?
@@ -111,3 +117,82 @@ The ratio sweep replaces a seeded fraction of second endpoints in the original u
 | 100 | 13.42 | 2.55 | 3.64 | 1.160 | 3.47 | 4.90 | 14.93 | 4.84 |
 
 100 steps each, seed 42, 10M leaves and 100M distinct pairs. Build includes consuming and remapping input plus constructing the transformed graph and index. Input generation is additional. Session estimates were 1.40–1.45 MB. These builds exceeded the 5–10 s objective. Navigation met 16 ms p95 on these samples. Do not infer a linear cost in the endpoint fraction. Eligibility and visible cardinality change too. At 100k leaves on the longer seed 42 trace, translation alone took 3.73 ms p95 with all records intermediate, versus 0.74 ms for latent navigation. The same 300-step sweep was run with seed 73. A change log for the translated view would be the first improvement to try.
+
+## 3C · Filtering and weighted relationships
+
+[Attributes and brute-force oracle](src/attributes.rs) · [Sum index](src/range/weights.rs) · [Tests](tests/attributes.rs) · [Operations](data3/filters.csv) · [Summary](data3/filters-summary.csv) · [Builds](data3/filters-build.csv)
+
+The measured filter path is leaf-only. It consumes one graph, materializes one predicate before indexing, and keeps a map from selected ordinals to stable canonical ordinals. Attributes are deterministic virtual columns derived from ID, so no stored attribute arrays or ingestion costs are counted. The model has four types (call, ownership, shared resource, co-change), byte traffic 0–255, confidence in thousandths, age 0–29 days, a reversal flag and a sampling key. No causal inference is implied. Time is relative to a fixed snapshot.
+
+### Four different operations
+
+1. **Before aggregation, per record.** Build a selected graph for calls, calls ∪ shared resource, confidence > 800/1000, age < 7 or a direction flag. The last selects the original orientation. The visible graph is undirected. To inspect directed flow the lazy scan counts records going from the lower DFS region to the higher one after reversal. This does not implement a directed UI.
+2. **Before lifting, per entity.** The entity experiment excludes records incident to leaves whose ID is divisible by five. The hierarchy is unchanged. This measures edge eligibility, not removal of hidden containers or a new hierarchy.
+3. **After grouping.** On the calls-only cut, display a pair if it contains at least 100 calls. Keep the underlying cut intact. Two invisible child groups can cross the threshold on collapse. Filtering their contributions early would be wrong.
+4. **Conditional style.** Classify a displayed pair as heavy at 500 calls, retaining all IDs and counts. filter_ns includes both decisions. The driver produces counters, not rendered styles.
+
+A brute-force parent walk groups original records without the range engine. The optimized tests compare counts, exact IDs, per-group and global visible traffic, maximum confidence, call counts and forward counts after each step and reversal for 11 predicates. A threshold fixture makes subthreshold children reappear on collapse. An empty index returns sum zero. The same predicate definitions are shared between the oracle and materializer, so this is not an independent specification of predicate syntax.
+
+### What the wavelet stores
+
+Count is a rank difference. For traffic, start from the final ID permutation and invert each stable bit partition. This reconstructs traffic in the order of every level. Store one byte per selected record at each level, with a u64 prefix every 64 positions. A covered span uses two prefixes and at most 126 byte additions. Decompose a rectangle as in the count index. With M′ selected records and H levels, costs are O(M′ H) construction and about 1.125 M′(H+1) bytes, plus vector overhead. Point queries take O(64 H) worst case. The primary count index still has only one ID per selected record. This intentionally expensive companion tests whether materializing **every** plane is worthwhile. Wider weights multiply the dominant term.
+
+For each toggle, ns is count navigation alone. query_ns is a subsequent uncached sum for every current group. cache_ns repeats this sweep with a per-snapshot map from endpoint pair to sum. Clear it at 65,536 keys. Both sums must agree. Cache time follows the uncached pass and may benefit from warmed pages. Costs are separate, not free. Cache keys are valid only within one immutable projection, predicate and measure. In addition, inspect_ns times one sum and scan_ns a full ID enumeration, sort and attribute fold on the same minimum-cardinality pair, ties broken by key. This favors small groups and is not an estimate of the worst inspector query. members gives the actual size. The raw column counts navigation fallback only. Peak at construction includes the original unfiltered graph, even if most records are rejected. Selectivity studies start from fresh inputs. Only the selected graph is retained.
+
+| Measure | Sufficient state | Consequence |
+|---|---|---|
+| Count | Integer | Native rank query, siblings add |
+| Sum | Wide accumulator | Additive, measurable prefix cost |
+| Average | Sum and valid count | Divide once, empty mean undefined |
+| Min or max | Extremum and nonempty flag | Mergeable, no prefix subtraction. Scan or build range extrema separately |
+| Distinct count | Exact ID set or explicit approximate sketch | Overlapping sets cannot be added |
+| Variance | Count, mean and second central moment with correct merge formula | More storage and numerical care |
+| Quantile | Distribution or declared approximation | Child medians do not determine the parent |
+| Arbitrary predicate | Original attributes or dedicated selection | Counts alone cannot answer it |
+
+A bitmap can share selection work and cheaply combine predicates, but intersecting an ordinal bitmap with an arbitrary wavelet span requires an ordering bridge. Low-cardinality type indexes can be combined by summing disjoint selected counts. Overlapping predicates need union semantics before summation. A shared immutable selection can serve multiple view sessions. A caller requesting both confidence and recency can reuse their conjunction or start with a selective subset and scan the remainder. These are planning options, not measured implementations here.
+
+### Measurements
+
+Target uniform, 100 operations at each selectivity, seed 42. The first three timings are seconds for selection, count index and extra traffic planes. Resident memory in decimal GB after constructing both. Remaining columns are p95 ms. Fresh and cached sweeps cover every visible pair. Combined is the percentile of paired navigation plus cached sweep, not a sum of percentiles.
+
+| Selected | Select s | Count s | Extra s | GB | Count nav | Fresh sums | Cached sums | Combined |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 100,085 | 0.44 | 0.041 | 0.005 | 0.35 | 0.251 | 2.19 | 0.332 | 0.649 |
+| 1,000,687 | 0.77 | 0.204 | 0.106 | 0.39 | 0.534 | 14.31 | 0.825 | 1.476 |
+| 10,001,396 | 0.91 | 1.14 | 0.78 | 0.87 | 0.663 | 15.74 | 1.001 | 1.822 |
+| 50,003,819 | 2.60 | 7.47 | 8.03 | 2.97 | 1.477 | 52.32 | 2.847 | 3.865 |
+| 100,000,000 | 1.72 | 9.82 | 12.17 | 5.61 | 1.311 | 39.39 | 2.923 | 4.019 |
+
+The full companion allocated 2,812,501,736 additional bytes. Ready RSS rose from 2.79 to 5.61 GB. At 0.1%, the weighted payload was only 2.82 MB, but peak process RSS still reached 1.14 GB because the input existed first. This prototype's selection is a full pass. Do not promise interactive cold predicate changes on 100M records. The 50% pass being slower than 100% is plausible with branch and allocation costs, but we did not isolate the cause. The similar nonmonotonic timing of fresh sums warrants repeated runs.
+
+The full case hit 97.27% of requested sums across steps, with estimated map payload 0.97 MB and a separate 0.96 MB cut. The first sweep has no resident results. Nearby cuts preserve many groups, explaining much of this advantage over recomputing every sum. It is not evidence that arbitrary agent queries will hit at that rate. The fresh pass immediately before the cache experiment can warm CPU caches too. The full case's count navigation p50/p95/p99/max was 0.282/1.311/2.400/2.840 ms. Single-pair sum p95 was 1.62 µs. At the largest sampled group of 11,933 records the exact sum took 0.92 µs, while enumeration, sorting and computing all lazy statistics took 24.16 ms. Maximum confidence is correct in the scan, with no fast maximum index claimed.
+
+Representative predicates on one million input pairs, 100k leaves, seed 42, 150 steps each. Seed 73 is included in the CSVs. The reversal flag is a direction slice, not a per-direction lift.
+
+| Predicate | Selected | Navigation p95 ms | Cached traffic sweep p95 ms |
+|---|---:|---:|---:|
+| Calls | 249,518 | 0.409 | 0.631 |
+| Calls or shared resource | 499,467 | 0.933 | 1.002 |
+| Confidence > 0.8 | 198,060 | 0.484 | 0.669 |
+| Age < 7 days | 245,891 | 0.455 | 0.451 |
+| Original direction | 500,478 | 0.630 | 0.870 |
+| Neither endpoint excluded | 640,571 | 0.772 | 1.138 |
+
+Post-aggregation visibility and heavy-style classification took 0.025 ms p95 on the calls-only cut. This answers “show groups of at least 100 calls with call-only totals.” To display all traffic for those groups instead, use the calls cut as the qualifying key set and query the unfiltered sum index for those same rectangles. That join is proposed, not timed.
+
+## Decision and remaining uncertainties
+
+**Use complementary immutable indexes with a small query planner.** Keep stable entity and relationship IDs, original direction and attribute columns independent of DFS order. Share a count index and root cut per projection across sessions. Use sparse reporting for wide updates and the original loop where cheaper. Keep latent links for container semantics and preserve the original all-record witness relation when rules require it. The renderer must choose whether it needs exact ordered provenance or just a page of members.
+
+For frequent stable selections, compare materialized type/time slices to the build budget. Cache pair results by snapshot, projection, eligibility policy, measure and interval pair. Use lazy membership scans for selective, infrequent probes. Only justify large sum companions with sustained reuse. An incremental result map should update changed sums instead of walking the full cut every time. The measured cache approximates reuse but still walks every key. Neither a count-only universal index nor unconditional materialization handles the entire query mix economically.
+
+Simple extrapolations from separate processes give about 48 GB for 20 independent 3A target snapshots, or 112 GB at the full weighted process footprint. These include duplicated canonical data, allocator effects and runtime overhead, and exclude refresh overlap and real attributes. The weight planes alone would account for 56.25 GB at that size. A hundred 0.96 MB views plus 0.97 MB sum maps would add about 193 MB at the measured cut. Longer histories, wider cuts, concurrent rebuilds and unrelated predicates change this substantially. No ingestion, concurrency or 300 QPS capacity inference follows. A minute-scale update window does not guarantee 20 timely rebuilds.
+
+In a hierarchy with overlapping memberships, one canonical endpoint can occupy several intervals. Rectangle mass then counts occurrences. Summing rows may overcount relationships or traffic. Define occurrence semantics versus distinct canonical IDs, treatment of overlap within one visible pair, and how traffic should be allocated before generalizing the index. The current disjointness and conservation proofs rely on single membership.
+
+**Recommended next experiment.** Capture sparse cut deltas, classify only changed private-point groups, and maintain per-key weighted results. Compare against full translation and fresh sums on the same wide, mixed and disconnected probes. Cross intermediate endpoints with explicitly hidden witness edges, versioned predicates and canonical-order inspection. Include a large fanout with a genuinely dense output to decide where an explicit rendering budget or pagination is necessary. Validate the combined semantics against TypeScript before using locality results to design a service.
+
+## Validation scope
+
+Run `python3 check3.py` after generating the three datasets. It checks case totals, common group cardinalities, chain counts, latent bounds and filter invariants across 14,452 operations. These large-run checks complement the small exact tests and do not compare every large canonical set. The exact index and all earlier raw results remain available. No production, server, UI or deployment code is part of the experiment.

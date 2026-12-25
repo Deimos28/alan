@@ -1,7 +1,7 @@
 """Nearest-rank summaries. Use fixed case fields and any present metrics."""
 import sys, csv, math, collections
 fields = 'dist n f seed mode phase'.split()
-metrics = 'ns cpu_ns locate_ns refine_ns update_ns inspect_ns query_ns scan_ns filter_ns'.split()
+metrics = 'ns cpu_ns locate_ns refine_ns update_ns inspect_ns query_ns cache_ns scan_ns filter_ns'.split()
 counts = 'rectangles empty cells raw emitted groups allocations bytes freed members'.split()
 for source in sys.argv[1:]:
     with open('data3/'+source+'.csv') as stream:

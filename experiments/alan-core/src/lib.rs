@@ -173,6 +173,7 @@ pub struct Metrics {
     pub prep: u128,
     pub wasted: u128,
 }
+pub mod attributes;
 pub mod cache;
 pub mod cut;
 pub mod endpoints;

@@ -82,3 +82,12 @@ Use Linux x86-64, release Rust and Python 3. Run `sh wide.sh` and
 Cut::initial, split uses recursive reporting, and auto switches to
 reporting at 32 children. The allocation-counting driver includes
 instrumentation overhead. CSV durations are nanoseconds except *_us.
+
+For the intermediate and filter sweeps use `sh intermediate.sh` and
+`sh filters.sh`, then `python3 check3.py` to validate all three datasets.
+[REPORT-3.md](REPORT-3.md) explains query semantics, costs and caveats.
+Run one script at a time. The largest weighted case requires several GiB.
+In data3, f denotes fanout for wide (zero for ordinary mixed navigation),
+nominal container endpoint percentage for atoms, and actual selected edge
+count for filters. The latency fields in summary files use _50, _95, _99
+and _100 for nearest-rank percentiles and maximum.
