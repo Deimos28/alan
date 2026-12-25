@@ -464,3 +464,87 @@ timed); hardware-accelerated rendering; C-ref on the synthetic families.
 
 Raw data: `results/E-plain.json`, `results/C-ref.json`,
 `results/features-E.json`.
+
+## 12. The data table memoised (F)
+
+**F** is E plus one change: `TableView` and each of its rows are `memo`
+components, and `App` passes the table the same props across renders
+that do not concern it. A toggle or a hover no longer renders the table
+at all; a selection renders the rows whose highlight changed. Rows are
+not windowed: every row is still in the DOM. Design and contract:
+DEVELOPPER.md §3 ▸ "What the data table renders".
+
+Same machine and settings as E (section 11), so E and F compare
+directly.
+
+### The 10k sample (9,065 table rows)
+
+Whole trace, open and close, twice:
+
+| | n | Correct frame | Writes p50 | Frame work |
+| --- | ---: | ---: | ---: | ---: |
+| E | 64 | 359 / 555 / 636 | 29 | 128 / 202 / 227 |
+| F | 64 | 238 / 372 / 530 | 29 | 142 / 244 / 301 |
+
+Where the time goes, per toggle (instrumented builds, n = 32 each; the
+instrumented build is slower than the plain one, most visibly for E):
+
+| Phase | E | F |
+| --- | ---: | ---: |
+| React render | 105 / 216 / 287 | 3.6 / 7.2 / 8.0 |
+| … data table | 97 / 204 / 282 | 0.0 / 0.0 / 0.0 |
+| … tree | 3.3 / 41 / 42 | 2.7 / 4.6 / 6.9 |
+| `renderGraph`, everything included | 13.6 / 54 / 59 | 12.5 / 33 / 70 |
+| … of which `computeVisibility` | 9.0 / 15 / 17 | 8.4 / 13 / 15 |
+| Frame work (Cytoscape's frame and the browser's) | 144 / 257 / 269 | 115 / 229 / 246 |
+| **Input to correct frame** | 502 / 830 / 839 | 219 / 340 / 367 |
+
+The table's Profiler sits outside its memo
+([vite.bench.config.mjs](vite.bench.config.mjs) was extended for a
+component exported by name), so the zeros are measured: App rendered,
+the table was asked, and it did nothing.
+
+The canvas is identical to E's after every step of every fixture
+(232 steps), and the feature checklist passes 17 / 17
+(`results/features-F.json`).
+
+**The 100 ms target is still missed on the 10k sample: 372 ms p95.**
+What is left is no longer React: frame work is 115 of the 219 ms, on a
+software canvas, and about 90 ms is not attributed (browser, waiting for
+the frame). Nothing in `src/` above the renderer is on the list any
+more.
+
+### Against hidden size and visible size
+
+n = 20 each.
+
+| Canonical nodes / edges | Visible nodes / edges | E correct frame | F correct frame |
+| ---: | ---: | ---: | ---: |
+| 340 / 700 | 140 / 460 | 58 / 84 / 86 | 62 / 97 / 110 |
+| 1,140 / 2,300 | 140 / 460 | 63 / 83 / 98 | 74 / 87 / 91 |
+| 3,140 / 6,300 | 140 / 460 | 76 / 102 / 106 | 73 / 102 / 117 |
+| 10,140 / 20,300 | 140 / 460 | 138 / 170 / 171 | 105 / 145 / 153 |
+| 30,140 / 60,300 | 140 / 460 | 341 / 405 / 555 | 203 / 283 / 292 |
+| 11,005 / 5,000 | 35 / 100 | 117 / 141 / 147 | 55 / 76 / 103 |
+| 11,005 / 5,000 | 105 / 500 | 141 / 180 / 185 | 107 / 124 / 128 |
+| 11,005 / 5,000 | 305 / 1,000 | 154 / 182 / 186 | 148 / 165 / 189 |
+| 11,005 / 5,000 | 655 / 3,500 | 274 / 304 / 314 | 288 / 346 / 366 |
+| 11,005 / 5,000 | 1,005 / 5,000 | 410 / 483 / 494 | 379 / 462 / 470 |
+
+- The gain grows with the number of table rows: nothing at 340 nodes
+  (the differences in the first three rows are run-to-run variation),
+  341 → 203 ms at 30,140.
+- With little on the canvas the 100 ms target is met for the first time
+  on an 11,005-node graph: 76 ms p95 at 35 / 100 visible.
+- With much on the canvas nothing changes: 1,005 / 5,000 visible is
+  still about 380 ms, and that is canvas drawing.
+- A toggle is still not flat in the hidden graph (62 → 203 ms).
+  `computeVisibility` and deriving the visible graph are what is known
+  to grow (section 2: 46 ms at 30,140 nodes); the rest was not split.
+
+Not measured for F: selection and cell editing on large tables (covered
+by work counters in `src/TableView.test.tsx`, not timed); mounting the
+table on import; memory; hardware-accelerated rendering.
+
+Raw data: `results/F-plain.json`, `results/F-inst.json`,
+`results/E-inst.json`, `results/features-F.json`.

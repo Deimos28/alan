@@ -259,3 +259,180 @@ describe("TableView — column operations", () => {
     expect(screen.getByText("dept")).toBeTruthy();
   });
 });
+
+// ---------------------------------------------------------------------------
+// How much of the table renders
+//
+// The table is one <tr> per data row and one <td> per column — more than
+// 100,000 cells on a 9,000-row import — and App re-renders on every expand,
+// collapse, hover and selection. These tests count work, not time: each
+// row object reports every time a column is read from it, which is what
+// rendering a row does and nothing else does.
+// ---------------------------------------------------------------------------
+
+describe("TableView — how much renders", () => {
+  /** Rows whose `name` column counts its reads, by row id. */
+  function countedData(n = 5) {
+    const reads = new Map<string, number>();
+    const rows = withRowIds(Array.from({ length: n }, (_, i) => ({ dept: "D", name: `person${i}`, reports_to: "" })))
+      .map((row) => {
+        const name = row.name;
+        const counted = { ...row };
+        Object.defineProperty(counted, "name", {
+          enumerable: true,
+          get() { reads.set(row.__rowId, (reads.get(row.__rowId) ?? 0) + 1); return name; },
+        });
+        return counted;
+      });
+    const ids = rows.map((r) => r.__rowId);
+    // The table walks the row list once each time it renders, whether or
+    // not any row then does. Counting the walks tells the two apart.
+    let walkCount = 0;
+    const plainMap = rows.map;
+    rows.map = function countedMap(this: typeof rows, ...args: Parameters<typeof plainMap>) {
+      walkCount++;
+      return plainMap.apply(this, args);
+    } as typeof plainMap;
+    const rawData: InMemoryDataSource = { kind: "inmemory", rows, allColumns: ["dept", "name"], connectedCol: "reports_to", separator: ";" };
+    /** Row ids rendered since the last call, sorted. */
+    const rendered = () => { const out = [...reads.keys()].sort(); reads.clear(); return out; };
+    /** Renders of the table itself since the last call. */
+    const walks = () => { const n = walkCount; walkCount = 0; return n; };
+    return { rawData, ids, rendered, walks };
+  }
+
+  it("renders every row once on mount", () => {
+    const { rawData, ids, rendered } = countedData();
+    render(<TableView graph={emptyGraph()} rawData={rawData} />);
+    expect(rendered()).toEqual([...ids].sort());
+  });
+
+  it("renders nothing when its parent re-renders with the same props", () => {
+    // What a toggle or a hover is, seen from the table.
+    const { rawData, rendered, walks } = countedData();
+    const graph = emptyGraph();
+    const props = { graph, rawData, onEditCell: vi.fn(), onDeleteRow: vi.fn(), readOnlyColumns: new Set<string>(), highlightedRowIds: new Set<string>() };
+    const { rerender } = render(<TableView {...props} />);
+    rendered();
+    expect(walks()).toBe(1);
+
+    rerender(<TableView {...props} />);
+    rerender(<TableView {...props} />);
+    // Not even the walk over the rows: the table is skipped as a whole.
+    expect(walks()).toBe(0);
+    expect(rendered()).toEqual([]);
+  });
+
+  it("a selection change renders only the rows whose highlight changed", () => {
+    const { rawData, ids, rendered, walks } = countedData();
+    const props = { graph: emptyGraph(), rawData, onEditCell: vi.fn() };
+    const { rerender } = render(<TableView {...props} highlightedRowIds={new Set()} />);
+    rendered();
+
+    rerender(<TableView {...props} highlightedRowIds={new Set([ids[1]])} />);
+    expect(rendered()).toEqual([ids[1]]);
+    expect(screen.getByTestId(`row-${ids[1]}`).classList.contains("table-view__row--selected")).toBe(true);
+
+    rerender(<TableView {...props} highlightedRowIds={new Set([ids[3]])} />);
+    expect(rendered()).toEqual([ids[1], ids[3]].sort());
+    expect(screen.getByTestId(`row-${ids[1]}`).classList.contains("table-view__row--selected")).toBe(false);
+    expect(screen.getByTestId(`row-${ids[3]}`).classList.contains("table-view__row--selected")).toBe(true);
+
+    // A new Set with the same members: the table renders, no row does.
+    walks();
+    rerender(<TableView {...props} highlightedRowIds={new Set([ids[3]])} />);
+    expect(walks()).toBe(1);
+    expect(rendered()).toEqual([]);
+  });
+
+  it("opening, typing in and committing a cell renders only that row", () => {
+    const { rawData, ids, rendered } = countedData();
+    const onEditCell = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={rawData} onEditCell={onEditCell} />);
+    rendered();
+
+    fireEvent.click(screen.getByText("person2"));
+    expect(rendered()).toEqual([ids[2]]);
+
+    const input = screen.getByDisplayValue("person2");
+    fireEvent.change(input, { target: { value: "p" } });
+    fireEvent.change(input, { target: { value: "pe" } });
+    expect(rendered()).toEqual([ids[2]]);
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(rendered()).toEqual([ids[2]]);
+    expect(onEditCell).toHaveBeenCalledTimes(1);
+    expect(onEditCell).toHaveBeenCalledWith(ids[2], "name", "pe");
+  });
+
+  it("moving the edit to another row renders the two rows involved", () => {
+    const { rawData, ids, rendered } = countedData();
+    render(<TableView graph={emptyGraph()} rawData={rawData} onEditCell={vi.fn()} />);
+    fireEvent.click(screen.getByText("person0"));
+    rendered();
+
+    fireEvent.click(screen.getByText("person4"));
+    expect(rendered()).toEqual([ids[0], ids[4]].sort());
+    expect(screen.queryByDisplayValue("person0")).toBeNull();
+    expect(screen.getByDisplayValue("person4")).toBeTruthy();
+  });
+
+  it("replacing one row object renders that row only", () => {
+    // What an edit looks like when it comes back from the store: a new
+    // rows array in which the untouched rows are the same objects.
+    const { rawData, ids, rendered } = countedData();
+    const { rerender } = render(<TableView graph={emptyGraph()} rawData={rawData} />);
+    rendered();
+
+    const rows = [...rawData.rows];
+    rows[2] = { ...rows[2], dept: "Changed" };
+    rendered(); // the copy above read the old row once; not a render
+    rerender(<TableView graph={emptyGraph()} rawData={{ ...rawData, rows }} />);
+
+    // The new row 2 is a plain copy without the counting getter, so it
+    // reports nothing; what matters is that no other row was read.
+    expect(rendered()).toEqual([]);
+    expect(screen.getByTestId(`row-${ids[2]}`).textContent).toContain("Changed");
+  });
+
+  it("a handler replaced by the caller is the one that gets called", () => {
+    // Stable handlers inside the table must not capture a stale callback.
+    const { rawData, ids } = countedData();
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = render(<TableView graph={emptyGraph()} rawData={rawData} onEditCell={first} onDeleteRow={first} />);
+    fireEvent.click(screen.getByText("person1"));
+    fireEvent.change(screen.getByDisplayValue("person1"), { target: { value: "x" } });
+
+    rerender(<TableView graph={emptyGraph()} rawData={rawData} onEditCell={second} onDeleteRow={second} />);
+    fireEvent.keyDown(screen.getByDisplayValue("x"), { key: "Enter" });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith(ids[1], "name", "x");
+
+    fireEvent.click(screen.getByRole("button", { name: `Delete row ${ids[3]}` }));
+    expect(second).toHaveBeenLastCalledWith(ids[3]);
+  });
+
+  it("commits an edit once when Enter is followed by a blur", () => {
+    const { rawData } = countedData();
+    const onEditCell = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={rawData} onEditCell={onEditCell} />);
+    fireEvent.click(screen.getByText("person1"));
+    const input = screen.getByDisplayValue("person1");
+    // Both events reach the same handler before React re-renders.
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.blur(input);
+    expect(onEditCell).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not commit when Escape is followed by a blur", () => {
+    const { rawData } = countedData();
+    const onEditCell = vi.fn();
+    render(<TableView graph={emptyGraph()} rawData={rawData} onEditCell={onEditCell} />);
+    fireEvent.click(screen.getByText("person1"));
+    const input = screen.getByDisplayValue("person1");
+    fireEvent.keyDown(input, { key: "Escape" });
+    fireEvent.blur(input);
+    expect(onEditCell).not.toHaveBeenCalled();
+  });
+});
