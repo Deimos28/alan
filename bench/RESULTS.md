@@ -105,13 +105,14 @@ For B and C the resident elements, the writes, the time in Cytoscape
 and Cytoscape's frame are **flat** from 340 to 30,140 canonical nodes.
 For A every one of them grows in proportion.
 
-Renderer phases of C over the same series (instrumented, n = 20 each):
+Renderer phases of C over the same series (instrumented, n = 20 each unless stated):
 
 | Canonical nodes | Reconciliation | Cytoscape mutation | Deriving the visible graph | … of which `computeVisibility` | Style pipeline |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 340 | 0.6 / 1.0 / 1.0 | 0.9 / 1.5 / 2.1 | 0.6 / 0.9 / 4.6 | 0.3 / 0.5 / 4.4 | 23.8 / 30.8 / 39.3 |
 | 3,140 | 0.5 / 0.7 / 1.0 | 0.9 / 1.7 / 1.9 | 2.9 / 3.6 / 3.9 | 2.0 / 2.7 / 2.7 | 247 / 259 / 274 |
 | 10,140 | 0.6 / 0.9 / 1.0 | 0.9 / 1.1 / 2.0 | 8.1 / 9.0 / 12.5 | 6.0 / 6.7 / 7.3 | 1,094 / 1,233 / 1,246 |
+| 30,140 (n = 2) | 1.2 / 1.5 / 1.5 | 1.2 / 2.8 / 2.8 | 45.5 / 46.5 / 46.5 | 32.6 / 35.3 / 35.3 | 13,526 / 13,817 / 13,817 |
 
 Reconciliation and mutation do not move. Deriving the visible graph
 still grows with the canonical graph, because it calls
