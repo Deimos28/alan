@@ -175,6 +175,7 @@ pub struct Metrics {
 }
 pub mod attributes;
 pub mod cache;
+pub mod coverage;
 pub mod cut;
 pub mod endpoints;
 pub mod explore;

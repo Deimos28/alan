@@ -63,7 +63,7 @@ fn main() {
     };
     if dist == "service" {
         assert_eq!(percent, 10);
-        for row in g.edges.chunks_exact_mut(10) {
+        for row in g.edges.as_chunks_mut::<10>().0 {
             row[0].1 = g.parent[row[0].1 as usize];
         }
     } else if percent > 0 {

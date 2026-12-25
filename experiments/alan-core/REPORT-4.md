@@ -6,6 +6,7 @@ Starting point [0ba7356](https://github.com/Deimos28/alan/commit/0ba7356). See t
 
 ```sh
 cargo test --release
+cargo run --release --bin coverage >data4/coverage.csv
 sh cliff.sh
 sh deltas.sh
 python3 summary4.py
@@ -102,3 +103,33 @@ Random rewiring essentially fills the root-pair matrix. It changes the workload 
 ### Correctness
 
 [Tests](tests/explore.rs) compare 4,800 randomized steps across 40 seeds against full recomputation and apply each delta to a second display. They check exact member order, uniqueness, sums, masks, reversed and parallel edges, remembered opens, history loss, collisions, and simultaneous changes of eligibility, version and traffic. Additional cases use actual TypeScript fixtures, a filtered shadow witness and a working set larger than cache capacity. Large runs check replica equality at the end and compare operation keys, group churn and traffic totals across common traces. They do not enumerate all IDs at target scale.
+
+## 4B · Projection coverage
+
+**Hypothesis.** Containment of record sets suffices to decide coverage. Answerability also depends on the statistics and the exact operation. [Checker](src/coverage.rs) · [136 decisions](data4/coverage.csv) · [adversarial tests](tests/coverage.rs).
+
+The contract is deliberately small. A query asks for a count, integer weight sum or IDs over the same fixed disjoint endpoint rectangle. A catalog certifies a complete base selection, an exact current selection within it and the available representations. A row store, if present, contains one row per base record already assigned to its rectangle. IDs alone do not imply access to attributes. The optional count index is over the base. The current summary is over the view. Neither certifies a new rendered graph.
+
+* **Coverage** uses conjunction intersection. Type and repository bitsets intersect, floors take max, days take min, restrictions on source team (payments) and unequal teams accumulate. Both endpoints must belong to the repository set. Time is age in whole days in [0, days) at one snapshot anchor. Scores are frozen integers in thousandths, inclusive lower bound, applicable only to co-change. Directions use original stored source even though structural pairs are unordered. Coverage requires the query to equal its intersection with the base, and the same snapshot. Invalid scopes and recomputed correlations return unknown.
+* **Resolution** checks hierarchy, policy and cut, then tries a current answer, base count index or a row scan with every required column. A current exact frequency table can tighten a pure co-change floor. Width-100 histograms allow aligned boundaries. Marginal histograms do not answer joint predicates. Missing fields are a bit mask defined in the module. Changed hierarchy, policy or cut conservatively requests another materialisation even if a more general executor could recover.
+* **Cost** is a separate choice. Metadata checks are constant work. Reading counts costs O(1) per group, frequency tails up to 1,001 bins, a base rectangle O(log N), scans O(base rows) and IDs at least their output length. Routes make no latency promise. Sections 4C and 4D time fixed-group implementations. This is a capability checker, without a general dispatcher for executing arbitrary combinations.
+
+Base is calls plus co-change ≥.5 over 30 days at V. View is co-change ≥.9 over seven days. The three right columns have the base count index.
+
+| Request relative to view | Rows, full attributes and current count + sum | Rows missing team, current count | Current frequency only |
+|---|---|---|---|
+| Current count | Visible | Visible | Visible |
+| ≥.95 | Scan | Scan | Visible |
+| ≥.7, 14 days or calls only, separately | Scan | Scan | Different |
+| ≥.3, 60 days, ownership or V+1 | Data | Data | Data |
+| Cross-team | Scan | Different | Different |
+| Exclude a repository | Scan | Scan | Different |
+| Exact base count | Index | Index | Index |
+| Current traffic | Visible | Scan | Different |
+| Current members | Scan | Scan | Different |
+| New hierarchy | Different | Different | Different |
+| Recompute correlation | Unknown | Unknown | Unknown |
+
+Across eight catalogs the routes were 12 visible, 7 index, 17 scan, 32 missing data, 60 different materialisation and 8 unknown. Tests compare 500 random scope and column combinations on 4,000 generated facts, checking intersection and row collisions. Fifty pairs of indistinguishable three-record summaries have equal bounds, histogram and count yet different ≥.95 counts. Swapping the team assignments of two scores preserves both marginals and changes a joint query. No such tested ambiguity was classified as exact. This does not prove arbitrary catalog soundness. A lying completeness declaration or a changed time anchor under the same version breaks the premise.
+
+A new universe removing a descendant witness can **reveal** a previously shadowed direct relationship. Masking that witness under ALAN's rules still suppresses the direct relationship. An aggregate display threshold can also drop a whole group after one deletion. Restricting records is therefore insufficient justification for deleting display edges in place. Use the replacement path when eligibility or witness semantics change.
