@@ -5,6 +5,9 @@
 //        │  buildVisibleGraph        (this file — pure, no Cytoscape types)
 //        ▼
 //   VisibleGraph                     exactly what should be on the canvas
+//        │  diffVisibleGraphs        (this file — pure)
+//        ▼
+//   VisibleGraphDelta                what changed since the last render
 //        │  renderer.ts              (the only Cytoscape writer)
 //        ▼
 //   Cytoscape
@@ -15,6 +18,10 @@
 //
 // `computeVisibility` remains the semantic reference for what is hidden,
 // culled and lifted. This module only turns its answer into elements.
+//
+// The delta type is the seam for a future engine: anything that can produce
+// a VisibleGraphDelta can drive the renderer without building whole states.
+// No such engine exists here.
 // ---------------------------------------------------------------------------
 
 import type { Graph, AppState, BudaNode } from "./graph";
@@ -79,6 +86,118 @@ export interface VisibleGraph {
 }
 
 export const EMPTY_VISIBLE_GRAPH: VisibleGraph = { nodes: [], edges: [] };
+
+// ---------------------------------------------------------------------------
+// Deltas
+//
+// The renderer keeps the visible graph it last applied and, on the next
+// render, applies only the difference. The difference is a value of its
+// own so that something other than a whole-state comparison could supply
+// it one day: an upsert carries the complete new element, a removal just
+// the id. A delta does not have to be minimal — the renderer compares each
+// upsert with what it holds and writes only the attributes that differ.
+// ---------------------------------------------------------------------------
+
+export interface VisibleGraphDelta {
+  nodes: {
+    /** New or changed nodes, parents before children. */
+    upsert: VisibleNode[];
+    remove: string[];
+  };
+  edges: {
+    upsert: VisibleEdge[];
+    remove: string[];
+  };
+}
+
+/** A visible graph indexed by element id. */
+export interface VisibleIndex {
+  nodes: ReadonlyMap<string, VisibleNode>;
+  edges: ReadonlyMap<string, VisibleEdge>;
+}
+
+export function indexVisibleGraph(graph: VisibleGraph): VisibleIndex {
+  return {
+    nodes: new Map(graph.nodes.map((n) => [n.id, n])),
+    edges: new Map(graph.edges.map((e) => [e.id, e])),
+  };
+}
+
+function samePoint(p: Point | null, q: Point | null): boolean {
+  return p === q || (p !== null && q !== null && p.x === q.x && p.y === q.y);
+}
+
+export function sameVisibleNode(p: VisibleNode, q: VisibleNode): boolean {
+  return (
+    p.label === q.label &&
+    p.parent === q.parent &&
+    p.container === q.container &&
+    p.compound === q.compound &&
+    p.colour === q.colour &&
+    p.selected === q.selected &&
+    p.hovered === q.hovered &&
+    samePoint(p.position, q.position) &&
+    (p.size === q.size ||
+      (p.size !== null && q.size !== null && p.size.width === q.size.width && p.size.height === q.size.height))
+  );
+}
+
+function sameMembers(p: readonly string[], q: readonly string[]): boolean {
+  if (p === q) return true;
+  if (p.length !== q.length) return false;
+  for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return false;
+  return true;
+}
+
+export function sameVisibleEdge(p: VisibleEdge, q: VisibleEdge): boolean {
+  return (
+    p.a === q.a &&
+    p.b === q.b &&
+    p.lifted === q.lifted &&
+    p.colour === q.colour &&
+    p.width === q.width &&
+    p.label === q.label &&
+    p.selected === q.selected &&
+    sameMembers(p.members, q.members)
+  );
+}
+
+/**
+ * What has to change to turn `prev` into `next`. One pass over each
+ * visible graph: cost is proportional to what is visible (plus the lifted
+ * membership lists), never to what is hidden behind it.
+ */
+export function diffVisibleGraphs(prev: VisibleIndex, next: VisibleGraph): VisibleGraphDelta {
+  const delta: VisibleGraphDelta = {
+    nodes: { upsert: [], remove: [] },
+    edges: { upsert: [], remove: [] },
+  };
+
+  const nodeIds = new Set<string>();
+  for (const node of next.nodes) {
+    nodeIds.add(node.id);
+    const before = prev.nodes.get(node.id);
+    if (!before || !sameVisibleNode(before, node)) delta.nodes.upsert.push(node);
+  }
+  for (const id of prev.nodes.keys()) if (!nodeIds.has(id)) delta.nodes.remove.push(id);
+
+  const edgeIds = new Set<string>();
+  for (const edge of next.edges) {
+    edgeIds.add(edge.id);
+    const before = prev.edges.get(edge.id);
+    if (!before || !sameVisibleEdge(before, edge)) delta.edges.upsert.push(edge);
+  }
+  for (const id of prev.edges.keys()) if (!edgeIds.has(id)) delta.edges.remove.push(id);
+
+  return delta;
+}
+
+export function isEmptyDelta(delta: VisibleGraphDelta): boolean {
+  return (
+    delta.nodes.upsert.length === 0 && delta.nodes.remove.length === 0 &&
+    delta.edges.upsert.length === 0 && delta.edges.remove.length === 0
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Per-graph index.

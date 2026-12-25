@@ -11,7 +11,8 @@
 //   * against computeVisibility directly — the set of resident elements is
 //     exactly "visible nodes + shown canonical edges + lifted edges", so no
 //     hidden element is resident and no visible one is missing;
-//   * against a second Cytoscape instance that never saw the history.
+//   * against a second Cytoscape instance that never saw the history;
+//   * against the renderer's own record of the canvas (lifted membership).
 //
 // Counts alone would not catch a stale label or a lifted edge left on the
 // wrong endpoints, so the comparison is element by element.
@@ -21,10 +22,10 @@ import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 import cytoscape from "cytoscape";
 import type { Core } from "cytoscape";
-import { renderGraph, STYLESHEET } from "./renderer";
+import { renderGraph, renderedGraph, STYLESHEET } from "./renderer";
 import { buildVisibleGraph } from "./visibleGraph";
 import { computeVisibility } from "./visibility";
-import { describeCanvas, describeVisible } from "./test-utils/cyInspect";
+import { countMutations, describeCanvas, describeVisible } from "./test-utils/cyInspect";
 import { addNode, addEdge, deleteElements, moveNode, reparentNode, renameNode } from "./graph";
 import type { Graph, AppState, BudaNode, BudaEdge } from "./graph";
 import { PALETTE, SIZE_PX, WIDTH_PX, runtimeRenderState } from "./styling";
@@ -214,11 +215,17 @@ function check(cy: Core, m: Model): void {
   const residentIds = new Set(cy.elements().map((el) => el.id()).filter((id) => !id.endsWith(":stripe")));
   expect(residentIds).toEqual(expectedIds);
 
-  // 3. Lifted membership is carried by the visible graph, never by Cytoscape.
+  // 3. Lifted membership is carried by the visible graph, never by
+  //    Cytoscape — and the renderer's record of the canvas has it, current,
+  //    after any history.
   const liftedById = new Map(vis.liftedEdges.map((le) => [le.id, le]));
+  const record = renderedGraph(cy);
+  expect(record.edges.size).toBe(fresh.edges.length);
+  expect(record.nodes.size).toBe(fresh.nodes.length);
   for (const e of fresh.edges) {
     if (!e.lifted) expect(e.members).toEqual([e.id]);
     else expect(e.members).toEqual(liftedById.get(e.id.replace(/:stripe$/, ""))!.underlyingCanonicalIds);
+    expect(record.edges.get(e.id)!.members).toEqual(e.members);
   }
 
   // 4. Every child's parent is resident (parents exist before children).
@@ -245,6 +252,8 @@ function run(graph: Graph, ops: Op[]): void {
     render(cy);
     check(cy, m);
   }
+  // Rendering the final state once more mutates nothing.
+  expect(countMutations(cy, () => render(cy)).calls).toBe(0);
   // A canvas that never saw the history shows the same thing.
   const clean = headless();
   render(clean);

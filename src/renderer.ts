@@ -8,11 +8,11 @@
 // ---------------------------------------------------------------------------
 
 import cytoscape from "cytoscape";
-import type { Core, StylesheetCSS } from "cytoscape";
+import type { Core, ElementDefinition, StylesheetCSS } from "cytoscape";
 import type { Graph, AppState } from "./graph";
 import { DEFAULT_NODE_BORDER, runtimeRenderState } from "./styling";
-import { buildVisibleGraph } from "./visibleGraph";
-import type { VisibleGraph, VisibleNode } from "./visibleGraph";
+import { buildVisibleGraph, diffVisibleGraphs, isEmptyDelta } from "./visibleGraph";
+import type { VisibleGraph, VisibleGraphDelta, VisibleIndex, VisibleNode, VisibleEdge } from "./visibleGraph";
 
 // ---------------------------------------------------------------------------
 // Stylesheet
@@ -191,6 +191,12 @@ export function initCytoscape(container: HTMLElement): Core {
 // Nothing that must survive lives only in Cytoscape: positions, selection,
 // collapse state and the membership of lifted edges are all canonical, so
 // an element can leave the canvas and come back unchanged.
+//
+// Rendering is incremental. The renderer remembers the visible graph it
+// last applied to each Cytoscape instance, and a render writes only the
+// difference: rendering the same state twice mutates nothing, and the cost
+// of a change follows the size of the change, not the size of the canvas
+// or of the graph behind it.
 // ---------------------------------------------------------------------------
 
 export function renderGraph(
@@ -215,116 +221,285 @@ const COLLAPSED_CLASS = "collapsed";
 const isCollapsedBox = (node: VisibleNode): boolean => node.container && !node.compound;
 
 // ---------------------------------------------------------------------------
-// applyVisibleGraph — bring Cytoscape in line with a VisibleGraph.
+// What is on each canvas.
 //
-// Adds what is missing, re-applies every attribute of what is there, and
-// removes what is no longer visible. The canvas is not torn down: removing
-// and re-adding an element that the user is dragging would break the drag,
-// and the viewport must survive.
-//
-// Order matters:
-//   1. nodes, parents first — a parent exists before its children, and a
-//      node that changes parent is moved while both parents still exist;
-//   2. edges — both endpoints exist by now;
-//   3. removals — Cytoscape removes a compound's children with it, so
-//      every child that survives must already have left a parent that goes;
-//   4. positions and sizes — only once a collapsed container has really
-//      lost its children (see below).
+// One entry per Cytoscape instance: the visible elements the renderer has
+// put there, by id. It is a record of the renderer's own output, kept so
+// the next render can be a difference — not a second source of truth. If
+// it is missing or found not to match the canvas, the canvas is rebuilt
+// from the visible graph, which is always safe.
 // ---------------------------------------------------------------------------
 
-function applyVisibleGraph(cy: Core, visible: VisibleGraph): void {
-  const wanted = new Set<string>();
+interface Rendered {
+  nodes: Map<string, VisibleNode>;
+  edges: Map<string, VisibleEdge>;
+}
 
-  for (const node of visible.nodes) {
-    wanted.add(node.id);
-    let el = cy.getElementById(node.id);
-    if (el.length === 0) {
-      el = cy.add({
-        group: "nodes",
-        data: {
-          id: node.id,
-          label: node.label,
-          color: node.colour,
-          parent: node.parent ?? undefined,
-        },
-        position: node.position ? { ...node.position } : undefined,
-      });
-    } else {
-      const cyParent = (el.data("parent") as string | undefined) ?? null;
-      // In-place move: the node keeps its children, edges and selection.
-      if (cyParent !== node.parent) el.move({ parent: node.parent });
-      el.data("label", node.label);
-      el.data("color", node.colour);
-    }
-    if (isCollapsedBox(node)) el.addClass(COLLAPSED_CLASS);
-    else el.removeClass(COLLAPSED_CLASS);
+const renderedByCy = new WeakMap<Core, Rendered>();
+
+function renderedFor(cy: Core): Rendered {
+  let rendered = renderedByCy.get(cy);
+  if (!rendered) {
+    // A canvas this renderer has not drawn on. Whatever it holds is unknown.
+    if (cy.elements().length > 0) cy.elements().remove();
+    rendered = { nodes: new Map(), edges: new Map() };
+    renderedByCy.set(cy, rendered);
+  }
+  return rendered;
+}
+
+/** The visible graph currently on this canvas, as the renderer last
+ *  applied it. Includes what Cytoscape is never given, such as the
+ *  canonical edges each lifted edge stands for. */
+export function renderedGraph(cy: Core): VisibleIndex {
+  return renderedFor(cy);
+}
+
+/** Bring a canvas in line with a whole visible graph. */
+export function applyVisibleGraph(cy: Core, visible: VisibleGraph): void {
+  applyVisibleDelta(cy, diffVisibleGraphs(renderedFor(cy), visible));
+}
+
+// ---------------------------------------------------------------------------
+// applyVisibleDelta — the only code that mutates Cytoscape elements.
+//
+// Order matters:
+//   1. nodes — new ones are added parents first, then existing nodes that
+//      changed parent are moved (in place: a moved node keeps its children,
+//      its edges and its selection) while both parents still exist;
+//   2. edges — both endpoints exist by now;
+//   3. removals — Cytoscape removes a compound's children with it, so every
+//      child that survives has already left a parent that goes;
+//   4. positions and sizes — a container that has just lost its last
+//      visible child is still a compound until that child is gone, and
+//      Cytoscape overrides the position of a compound;
+//   5. selection — see syncSelection.
+//
+// Each upsert is compared with what the canvas holds and only the
+// attributes that differ are written, so a delta need not be minimal.
+// ---------------------------------------------------------------------------
+
+export function applyVisibleDelta(cy: Core, delta: VisibleGraphDelta): void {
+  const rendered = renderedFor(cy);
+  if (isEmptyDelta(delta)) {
+    syncSelection(cy, rendered);
+    return;
   }
 
-  // Cytoscape's edge data API requires the keys `source` and `target`; this
-  // is the single translation boundary where our undirected `(a, b)` shape
-  // is mapped to the library's directed naming. Order is incidental — the
-  // stylesheet draws no arrowheads.
-  for (const edge of visible.edges) {
-    wanted.add(edge.id);
-    let el = cy.getElementById(edge.id);
-    if (el.length === 0) {
-      el = cy.add({
-        group: "edges",
-        data: { id: edge.id, source: edge.a, target: edge.b },
-        classes: edge.lifted ? LIFTED_CLASS : undefined,
-      });
-    } else if (el.data("source") !== edge.a || el.data("target") !== edge.b) {
-      el.move({ source: edge.a, target: edge.b });
+  // One batch: Cytoscape recalculates styles and notifies its canvas once,
+  // at the end, instead of once per call.
+  cy.batch(() => {
+    // ---- 1. nodes -------------------------------------------------------
+    const newNodes = delta.nodes.upsert.filter((node) => !rendered.nodes.has(node.id));
+    if (newNodes.length > 0) {
+      cy.add(newNodes.map(nodeDefinition));
+      for (const node of newNodes) {
+        if (node.size) cy.getElementById(node.id).style({ width: node.size.width, height: node.size.height });
+      }
     }
-    el.style("line-color", edge.colour ?? "");
-    el.style("width", edge.width ?? "");
-    if (edge.label !== null) {
-      el.data("label", edge.label);
-      el.addClass(HETEROGENEOUS_CLASS);
-    } else {
-      el.removeData("label");
-      el.removeClass(HETEROGENEOUS_CLASS);
+    for (const node of delta.nodes.upsert) {
+      const before = rendered.nodes.get(node.id);
+      if (!before) continue;
+      const el = cy.getElementById(node.id);
+      if (before.parent !== node.parent) el.move({ parent: node.parent });
+      if (before.label !== node.label) el.data("label", node.label);
+      if (before.colour !== node.colour) el.data("color", node.colour);
+      if (before.hovered !== node.hovered) {
+        if (node.hovered) el.addClass(TREE_HOVER_CLASS);
+        else el.removeClass(TREE_HOVER_CLASS);
+      }
+      if (isCollapsedBox(before) !== isCollapsedBox(node)) {
+        if (isCollapsedBox(node)) el.addClass(COLLAPSED_CLASS);
+        else el.removeClass(COLLAPSED_CLASS);
+      }
     }
-  }
 
-  cy.elements().forEach((el) => {
-    if (!wanted.has(el.id())) el.remove();
+    // ---- 2. edges -------------------------------------------------------
+    const newEdges = delta.edges.upsert.filter((edge) => !rendered.edges.has(edge.id));
+    if (newEdges.length > 0) {
+      cy.add(newEdges.map(edgeDefinition));
+      for (const edge of newEdges) {
+        if (edge.colour !== null) cy.getElementById(edge.id).style("line-color", edge.colour);
+        if (edge.width !== null) cy.getElementById(edge.id).style("width", edge.width);
+      }
+    }
+    for (const edge of delta.edges.upsert) {
+      const before = rendered.edges.get(edge.id);
+      if (!before) continue;
+      const el = cy.getElementById(edge.id);
+      // Undirected: (a, b) and (b, a) are the same edge, no move needed.
+      const sameEnds =
+        (before.a === edge.a && before.b === edge.b) || (before.a === edge.b && before.b === edge.a);
+      if (!sameEnds) el.move({ source: edge.a, target: edge.b });
+      if (before.lifted !== edge.lifted) {
+        if (edge.lifted) el.addClass(LIFTED_CLASS);
+        else el.removeClass(LIFTED_CLASS);
+      }
+      if (before.colour !== edge.colour) el.style("line-color", edge.colour ?? "");
+      if (before.width !== edge.width) el.style("width", edge.width ?? "");
+      if (before.label !== edge.label) {
+        if (edge.label !== null) {
+          el.data("label", edge.label);
+          if (before.label === null) el.addClass(HETEROGENEOUS_CLASS);
+        } else {
+          el.removeData("label");
+          el.removeClass(HETEROGENEOUS_CLASS);
+        }
+      }
+    }
+
+    // ---- 3. removals ----------------------------------------------------
+    // Nodes go as one collection, and Cytoscape takes their edges and
+    // children with them; that is several times cheaper than removing
+    // each edge by hand (bench/micro.mjs). Edges whose endpoints both
+    // stay are whatever is left of the removal list afterwards.
+    if (delta.nodes.remove.length > 0) {
+      const gone = cy.collection();
+      for (const id of delta.nodes.remove) gone.merge(cy.getElementById(id));
+      gone.remove();
+    }
+    if (delta.edges.remove.length > 0) {
+      const gone = cy.collection();
+      for (const id of delta.edges.remove) gone.merge(cy.getElementById(id));
+      if (gone.length > 0) gone.remove();
+    }
+
+    // ---- 4. positions and sizes ----------------------------------------
+    for (const node of delta.nodes.upsert) {
+      const before = rendered.nodes.get(node.id);
+      if (!before) continue; // new: the definition carried its geometry
+      const el = cy.getElementById(node.id);
+      if (node.compound) {
+        // Sized and placed by Cytoscape from its children.
+        if (before.size) {
+          el.style("width", "");
+          el.style("height", "");
+        }
+        continue;
+      }
+      // Not written unless the canonical position changed: Cytoscape moves
+      // nodes itself during a drag or a layout animation, and a render in
+      // the middle of one must not snap them back.
+      const moved = before.compound || !samePosition(before.position, node.position);
+      if (moved && node.position) el.position(node.position);
+      const beforeSize = before.compound ? null : before.size;
+      if (beforeSize?.width !== node.size?.width || beforeSize?.height !== node.size?.height) {
+        el.style("width", node.size ? node.size.width : "");
+        el.style("height", node.size ? node.size.height : "");
+      }
+    }
   });
 
-  // Geometry, after the removals: a container that has just lost its last
-  // visible child is still a compound until that child is gone, and
-  // Cytoscape overrides the position of a compound.
-  for (const node of visible.nodes) {
-    const el = cy.getElementById(node.id);
-    if (node.compound) {
-      // Sized and placed by Cytoscape from its children.
-      el.style("width", "");
-      el.style("height", "");
-    } else {
-      if (node.position) el.position(node.position);
-      el.style("width", node.size ? node.size.width : "");
-      el.style("height", node.size ? node.size.height : "");
-    }
-  }
+  // ---- remember what is on the canvas now ---------------------------------
+  for (const id of delta.edges.remove) rendered.edges.delete(id);
+  for (const id of delta.nodes.remove) rendered.nodes.delete(id);
+  for (const node of delta.nodes.upsert) rendered.nodes.set(node.id, node);
+  for (const edge of delta.edges.upsert) rendered.edges.set(edge.id, edge);
 
-  // Selection. The renderer is the only place that calls .select() /
-  // .unselect() — appState.selected is the single source of truth. A
-  // selected element that is not visible is simply not on the canvas; it
-  // stays selected in appState and is selected again when it returns.
-  const selected = new Set<string>();
-  for (const node of visible.nodes) if (node.selected) selected.add(node.id);
-  for (const edge of visible.edges) if (edge.selected) selected.add(edge.id);
+  syncSelection(cy, rendered);
+}
+
+function samePosition(p: { x: number; y: number } | null, q: { x: number; y: number } | null): boolean {
+  return p === q || (p !== null && q !== null && p.x === q.x && p.y === q.y);
+}
+
+function nodeDefinition(node: VisibleNode): ElementDefinition {
+  return {
+    group: "nodes",
+    data: {
+      id: node.id,
+      label: node.label,
+      color: node.colour,
+      parent: node.parent ?? undefined,
+    },
+    position: node.position ? { ...node.position } : undefined,
+    selected: node.selected,
+    classes: [node.hovered ? TREE_HOVER_CLASS : "", isCollapsedBox(node) ? COLLAPSED_CLASS : ""].join(" ").trim() || undefined,
+    // No inline style here: Cytoscape logs a warning for every element
+    // created with one. Sizes are applied right after the add.
+  };
+}
+
+// Cytoscape's edge data API requires the keys `source` and `target`; this is
+// the single translation boundary where our undirected (a, b) shape is
+// mapped to the library's directed naming. Order is incidental — the
+// stylesheet draws no arrowheads.
+function edgeDefinition(edge: VisibleEdge): ElementDefinition {
+  const classes: string[] = [];
+  if (edge.lifted) classes.push(LIFTED_CLASS);
+  if (edge.label !== null) classes.push(HETEROGENEOUS_CLASS);
+  return {
+    group: "edges",
+    data: {
+      id: edge.id,
+      source: edge.a,
+      target: edge.b,
+      ...(edge.label !== null ? { label: edge.label } : {}),
+    },
+    selected: edge.selected,
+    classes: classes.length > 0 ? classes.join(" ") : undefined,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// syncSelection
+//
+// appState.selected is the single source of truth, and the renderer is the
+// only place that calls .select() / .unselect(). But Cytoscape also changes
+// selection on its own when the user taps or box-selects, before the app
+// has reacted — so selection is the one attribute that is checked against
+// the canvas itself rather than against the last rendered graph. Reading is
+// cheap and writes happen only on a mismatch.
+//
+// A selected element that is not visible is simply not on the canvas; it
+// stays selected in appState and is selected again when it returns.
+//
+// The same pass counts the elements. If the canvas does not hold exactly
+// what the renderer believes it put there, the canvas is rebuilt.
+// ---------------------------------------------------------------------------
+
+function syncSelection(cy: Core, rendered: Rendered): void {
+  let count = 0;
+  let known = true;
   cy.elements().forEach((el) => {
-    const shouldBeSelected = selected.has(el.id());
-    if (shouldBeSelected && !el.selected()) el.select();
-    else if (!shouldBeSelected && el.selected()) el.unselect();
+    count++;
+    const id = el.id();
+    const want = el.isNode() ? rendered.nodes.get(id) : rendered.edges.get(id);
+    if (!want) {
+      known = false;
+      return;
+    }
+    if (want.selected && !el.selected()) el.select();
+    else if (!want.selected && el.selected()) el.unselect();
   });
+  if (!known || count !== rendered.nodes.size + rendered.edges.size) rebuild(cy, rendered);
+}
 
-  // Tree-hover highlight.
-  cy.nodes().removeClass(TREE_HOVER_CLASS);
-  for (const node of visible.nodes) {
-    if (node.hovered) cy.getElementById(node.id).addClass(TREE_HOVER_CLASS);
-  }
+/** Last resort: drop everything and add the rendered graph again. */
+function rebuild(cy: Core, rendered: Rendered): void {
+  const nodes = [...rendered.nodes.values()];
+  const depth = new Map<string, number>();
+  const depthOf = (node: VisibleNode): number => {
+    const known = depth.get(node.id);
+    if (known !== undefined) return known;
+    const parent = node.parent === null ? undefined : rendered.nodes.get(node.parent);
+    const d = parent ? depthOf(parent) + 1 : 0;
+    depth.set(node.id, d);
+    return d;
+  };
+  nodes.sort((p, q) => depthOf(p) - depthOf(q));
+  cy.batch(() => {
+    cy.elements().remove();
+    cy.add(nodes.map(nodeDefinition));
+    cy.add([...rendered.edges.values()].map(edgeDefinition));
+    for (const node of nodes) {
+      if (node.size) cy.getElementById(node.id).style({ width: node.size.width, height: node.size.height });
+    }
+    for (const edge of rendered.edges.values()) {
+      if (edge.colour !== null) cy.getElementById(edge.id).style("line-color", edge.colour);
+      if (edge.width !== null) cy.getElementById(edge.id).style("width", edge.width);
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------

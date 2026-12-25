@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
-import { buildVisibleGraph, displayPosition, moveDisplayedNodes } from "./visibleGraph";
+import {
+  buildVisibleGraph, displayPosition, moveDisplayedNodes,
+  diffVisibleGraphs, indexVisibleGraph, isEmptyDelta, EMPTY_VISIBLE_GRAPH,
+} from "./visibleGraph";
+import type { VisibleGraph } from "./visibleGraph";
 import { addNode, addEdge, emptyGraph, defaultAppState, moveNode } from "./graph";
 import type { Graph, AppState, BudaNode } from "./graph";
 import { DEFAULT_NODE_FILL, PALETTE, SIZE_PX, WIDTH_PX } from "./styling";
@@ -248,5 +252,82 @@ describe("moveDisplayedNodes", () => {
         expect(moved.nodes.find((n) => n.label === "outside")!.position).toEqual({ x: 777, y: 777 });
       },
     ));
+  });
+});
+
+describe("diffVisibleGraphs", () => {
+  const diff = (prev: VisibleGraph, next: VisibleGraph) => diffVisibleGraphs(indexVisibleGraph(prev), next);
+
+  it("from nothing: every element is an upsert, parents first", () => {
+    const f = fixture();
+    const next = buildVisibleGraph(f.graph, state());
+    const d = diff(EMPTY_VISIBLE_GRAPH, next);
+    expect(d.nodes.upsert).toEqual(next.nodes);
+    expect(d.edges.upsert).toEqual(next.edges);
+    expect(d.nodes.remove).toEqual([]);
+    expect(d.edges.remove).toEqual([]);
+    const order = d.nodes.upsert.map((n) => n.id);
+    for (const n of d.nodes.upsert) if (n.parent !== null) expect(order.indexOf(n.parent)).toBeLessThan(order.indexOf(n.id));
+  });
+
+  it("identical graphs, built twice: empty", () => {
+    const f = fixture();
+    const d = diff(buildVisibleGraph(f.graph, state()), buildVisibleGraph(f.graph, state()));
+    expect(isEmptyDelta(d)).toBe(true);
+  });
+
+  it("collapse: the hidden elements are removals, the box and the lifted edges are upserts, the rest is absent", () => {
+    const f = fixture();
+    const d = diff(buildVisibleGraph(f.graph, state()), buildVisibleGraph(f.graph, state({ collapsed: new Set([f.A]) })));
+    expect(d.nodes.remove.sort()).toEqual([f.a1, f.a2].sort());
+    expect(d.edges.remove.sort()).toEqual([f.e1, f.e2, f.e3].sort());
+    expect(d.nodes.upsert.map((n) => n.id)).toEqual([f.A]); // compound → plain box
+    expect(d.edges.upsert.every((e) => e.lifted)).toBe(true);
+    expect(d.edges.upsert).toHaveLength(2);
+  });
+
+  it("detects a change in each attribute of a node", () => {
+    const f = fixture();
+    const base = buildVisibleGraph(f.graph, state());
+    const a1 = base.nodes.find((n) => n.id === f.a1)!;
+    const variants = [
+      { ...a1, label: "x" },
+      { ...a1, parent: f.B },
+      { ...a1, compound: true, position: null },
+      { ...a1, colour: PALETTE.red },
+      { ...a1, selected: true },
+      { ...a1, hovered: true },
+      { ...a1, position: { x: a1.position!.x + 1, y: a1.position!.y } },
+      { ...a1, size: SIZE_PX.xl },
+    ];
+    for (const changed of variants) {
+      const next = { ...base, nodes: base.nodes.map((n) => (n.id === f.a1 ? changed : n)) };
+      expect(diff(base, next).nodes.upsert).toEqual([changed]);
+    }
+    // Equal by value, different objects: no change.
+    const same = { ...base, nodes: base.nodes.map((n) => ({ ...n, position: n.position ? { ...n.position } : null })) };
+    expect(isEmptyDelta(diff(base, same))).toBe(true);
+  });
+
+  it("detects a change in each attribute of an edge, including membership alone", () => {
+    const f = fixture();
+    const base = buildVisibleGraph(f.graph, state({ collapsed: new Set([f.A]) }));
+    const lifted = base.edges.find((e) => e.members.length === 2)!;
+    const variants = [
+      { ...lifted, a: f.loose },
+      { ...lifted, lifted: false },
+      { ...lifted, colour: PALETTE.red },
+      { ...lifted, width: WIDTH_PX.heavy },
+      { ...lifted, label: "⚠ 2" },
+      { ...lifted, selected: true },
+      { ...lifted, members: [lifted.members[0]] },
+      { ...lifted, members: [lifted.members[1], lifted.members[0]] },
+    ];
+    for (const changed of variants) {
+      const next = { ...base, edges: base.edges.map((e) => (e.id === lifted.id ? changed : e)) };
+      expect(diff(base, next).edges.upsert).toEqual([changed]);
+    }
+    const same = { ...base, edges: base.edges.map((e) => ({ ...e, members: [...e.members] })) };
+    expect(isEmptyDelta(diff(base, same))).toBe(true);
   });
 });

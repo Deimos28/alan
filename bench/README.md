@@ -12,6 +12,10 @@ DEVELOPPER.md §14).
 - [RESULTS.md](RESULTS.md) — the original renderer (A), visible-only (B)
   and visible-only incremental (C) on the same inputs.
 - `results/*.json` — raw output of every run quoted in those two files.
+  `A` is the original renderer, `B` visible-only, `C` incremental;
+  `Cnb` and `Cpa` are C without `cy.batch` and with one `add` per
+  element; `D` is C plus [prototype-skip-style-pipeline.patch](prototype-skip-style-pipeline.patch),
+  which is not part of the app.
 
 ## Running it
 

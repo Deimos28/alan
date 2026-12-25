@@ -262,11 +262,15 @@ src/
                            value between visibility and the renderer: exactly
                            the nodes and edges that are on the canvas, with
                            parents, positions and visual attributes.
-                           displayPosition, moveDisplayedNodes (§5).
+                           diffVisibleGraphs / VisibleGraphDelta — what
+                           changed between two of them. displayPosition,
+                           moveDisplayedNodes (§5).
   renderer.ts              The ONLY file that calls Cytoscape APIs (except for
                            the hooks reading state via cyRef in event handlers).
                            Exports renderGraph, applyRuleHighlight, STYLESHEET.
-                           Keeps Cytoscape equal to the VisibleGraph.
+                           Keeps Cytoscape equal to the VisibleGraph by
+                           applying only the difference from the last render
+                           (applyVisibleDelta).
   ruleEval.ts              Pure rule evaluator. evaluateRuleSet (node) and
                            evaluateEdgeRuleSet (edge, symmetric). Last-match-
                            wins; predicate errors batched per rule.
@@ -341,7 +345,8 @@ src/
     cyInspect.ts           describeCanvas / describeVisible (element-by-element
                            comparison of a headless Cytoscape with a
                            VisibleGraph) and countMutations (which Cytoscape
-                           mutator calls a render made).
+                           mutator calls a render made — the basis of the
+                           work-counter tests in renderer.work.test.ts).
 
 bench/                     Playwright + Chromium benchmark of the production
                            build. Not part of the app, of `npm test` or of CI.
@@ -383,9 +388,8 @@ spec §4.2). The canonical-as-dashed merge must run AFTER lift so it can
 absorb canonical ids into existing lifted entries via `pairKey` (§7).
 
 `renderGraph` is the single Cytoscape mutator. It asks
-`buildVisibleGraph` what should be on the canvas and makes Cytoscape
-match: missing elements are added, elements that are no longer visible
-are removed, the rest are updated in place.
+`buildVisibleGraph` what should be on the canvas, compares that with the
+visible graph it applied last time, and writes only the difference.
 
 ### Visible-only rendering
 
@@ -460,6 +464,75 @@ was on the canvas and in the canonical graph, and applies the drop as
 would be wrong for a collapsed container (drawn at `displayPosition`,
 not at its own position) and for an expanded compound (placed by
 Cytoscape). A selected node that is not on the canvas does not move.
+
+### Incremental reconciliation
+
+`renderGraph` is three steps:
+
+```
+next  = buildVisibleGraph(graph, appState, ruleHidden…, runtimeRenderState)
+delta = diffVisibleGraphs(rendered(cy), next)      // pure, one scan of each
+applyVisibleDelta(cy, delta)                       // the only Cytoscape writes
+```
+
+- **The record.** For each Cytoscape instance the renderer keeps the
+  visible elements it has put there, by id (a `WeakMap` keyed by the
+  instance). It is a record of the renderer's own output, kept so the
+  next render can be a difference; it is not a source of truth. If it is
+  missing (a canvas the renderer has not drawn on) or is found not to
+  match the canvas, the canvas is rebuilt from the visible graph.
+  `renderedGraph(cy)` exposes it, including what Cytoscape is never
+  given — the canonical edges each lifted edge stands for.
+- **The delta.** `VisibleGraphDelta` is `{ nodes: { upsert, remove },
+  edges: { upsert, remove } }`. An upsert is the complete new element; a
+  removal is an id. `diffVisibleGraphs` finds it by scanning the previous
+  and the next visible graph once each, so the comparison costs what is
+  *visible*, never what is hidden. A delta does not have to be minimal:
+  `applyVisibleDelta` compares every upsert with the record and writes
+  only the attributes that differ. That makes the delta the seam for a
+  future engine that produces changes directly instead of whole states.
+  No such engine exists.
+- **Guarantees, pinned by work-counter tests**
+  ([src/renderer.work.test.ts](src/renderer.work.test.ts)): rendering an
+  identical state makes **zero** Cytoscape mutations; changing one node's
+  colour writes one node; collapsing one subtree touches no unrelated
+  element; a toggle costs the same number of writes on a 3-group canvas
+  and on a 40-group one; growing a hidden subtree changes nothing on the
+  canvas.
+- **Same id, different element.** A node that changes parent is moved in
+  place (`ele.move`), keeping its children, edges and selection. A lifted
+  edge that keeps its id but lands on other proxies is moved, not
+  replaced. Label, colour, size, width and the heterogeneous badge are
+  each written only when they change. Membership of a lifted edge can
+  change without anything visible changing; then only the record is
+  updated.
+- **Cytoscape is a second writer of two things.** It selects on tap and
+  box-select, and it moves nodes during a drag or a layout animation,
+  before the app has reacted. So *selection* is the one attribute checked
+  against the canvas itself on every render (reads; a write only on a
+  mismatch — `syncSelection`), and *positions* are written only when the
+  canonical position changed, never "to be sure": a render in the middle
+  of a drag must not snap the dragged node back.
+- **Order inside `applyVisibleDelta`**: add new nodes (parents first) and
+  move re-parented ones; add and move edges; remove; then positions and
+  sizes; then selection. Removals come after moves because Cytoscape
+  removes a compound's children with it. Positions come after removals
+  because a container that has just lost its last visible child is still
+  a compound, and ignores its position, until that child is gone.
+
+Cytoscape-specific choices, each measured with
+[bench/micro.mjs](bench/micro.mjs) and the browser benchmark before being
+kept — see [bench/RESULTS.md](bench/RESULTS.md) ▸ "Optimisations that did
+and did not help":
+
+- New elements are added with one `cy.add([...])` per group.
+- Removed nodes go as one collection and take their edges with them.
+- Sizes, edge colours and widths stay **inline style overrides**. A
+  data-driven stylesheet (`width: data(w)`) was measured and is not
+  cheaper once Cytoscape's deferred style recalculation is counted, and
+  an inline style in the element definition makes Cytoscape log a
+  warning per element, so overrides are applied right after the add.
+  Node fill and labels were already data-driven and stay so.
 
 **What no longer goes through Cytoscape.** Code outside the renderer
 must not expect a canonical id to resolve to a Cytoscape element:
@@ -1178,6 +1251,7 @@ Every feature or fix ships with tests in the same commit. The stack:
 | Algorithms with edge cases                                    | fast-check                          | Property-based; finds what hand-written tests miss                   |
 | Renderer structure (which elements exist, which classes)      | Vitest + Cytoscape headless         | `headless: true`, no browser                                         |
 | Renderer equals a fresh visible state after any history       | fast-check + Cytoscape headless     | [src/renderer.diff.test.ts](src/renderer.diff.test.ts): random toggles, selections, style changes and edits; element-by-element comparison |
+| How much the renderer writes                                  | Vitest + Cytoscape headless + `countMutations` | [src/renderer.work.test.ts](src/renderer.work.test.ts): exact mutation counts. Assert work, not time — timings belong to `bench/` |
 | React / Cytoscape event wiring                                | Vitest + jsdom + `MockCy`           | Stateful Cy stub at [src/test-utils/mockCy.ts](src/test-utils/mockCy.ts) |
 | Expression editor + autocomplete                              | Vitest + jsdom + CodeMirror driver  | [src/test-utils/cmDriver.ts](src/test-utils/cmDriver.ts)             |
 | Interaction requiring real browser timing                     | Playwright (not yet set up)         | Only for cases the above can't cover                                 |
@@ -1276,6 +1350,13 @@ runtimes (Claude Code, Codex). They point at this section.
   "Visible-only rendering".
 - **Hiding with `display: none`** — do not keep an element resident and
   hide it with a style. Leave it out of the VisibleGraph.
+- **Writing to Cytoscape "to be sure"** — re-applying an attribute that
+  did not change is how one toggle came to cost 130,000 writes. Every
+  write in `applyVisibleDelta` is guarded by a comparison with the
+  record. If you add an attribute to `VisibleNode` / `VisibleEdge`, add
+  it to `sameVisibleNode` / `sameVisibleEdge` and write it only on
+  change; a work-counter test will tell you if you did not.
+- **Asserting timings in CI** — assert mutation counts instead.
 - **Reaching for `edge.source` / `edge.target`** — `BudaEdge` has `a` /
   `b`. The translation to Cytoscape's `source` / `target` happens
   *only* in `renderer.ts`. Reading `.source` / `.target` outside that file
@@ -1376,6 +1457,27 @@ toggle over a 340-node graph and 3.9 s over a 10,140-node one
 The collapsed-box position rule (`displayPosition`) and the rigid move of
 hidden subtrees (`moveDisplayedNodes`) follow from it: with hidden nodes
 absent from Cytoscape, both had to be defined on canonical state.
+
+### Incremental reconciliation against a retained visible graph
+
+Visible-only rendering made the cost follow the canvas. It still
+re-applied every attribute of every visible element on every render,
+hover and selection included. The renderer now keeps the last visible
+graph and applies the difference (§5 ▸ "Incremental reconciliation").
+
+- *Diff against Cytoscape itself* (read each attribute back and compare)
+  was rejected: reads are cheaper than writes but still one per attribute
+  per element, bypass styles cannot be read back cleanly, and it keeps
+  Cytoscape in the role of a store.
+- *Diff two plain values (chosen).* `VisibleGraph` is data, so the
+  comparison is a pure function that is tested without Cytoscape, and the
+  delta it yields is a value another producer could supply.
+- The cost of retaining state is the risk of the record and the canvas
+  drifting apart. Three things contain it: nothing but the renderer
+  mutates elements (§2); the two things Cytoscape changes on its own are
+  handled explicitly; and every render counts the canvas and rebuilds it
+  if the count or an id does not match. The differential test replays
+  thousands of random histories and never reaches that rebuild.
 
 ### Hover highlight kept separate from `renderGraph` (commit `1333535`)
 

@@ -28,7 +28,7 @@ the detailed *why* behind each shipped item.
 ## 1. Status overview
 
 ALAN is a single-page React app at ~1.25 MB minified / 391 KB gzipped.
-1092 tests pass; coverage is ~95% statements / ~97% lines.
+1176 tests pass; coverage is ~95% statements / ~97% lines.
 
 The core product is **shipped and stable**: import CSV, edit data
 inline, build hierarchies and edges via projection, write per-view
@@ -333,7 +333,10 @@ possible.
 | ----------------------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
 | Bundle size ~1.25 MB minified / 391 KB gzipped              | build output                       | Code-split DuckDB (Phase 4) is the next big win |
 | No undo/redo across CSV imports (intentional)               | `store.ts`                         | By design; revert via Load                      |
-| Interaction tests requiring real browser timing             | App / Phase4 tests                 | MockCy covers most cases; Playwright deferred   |
+| Interaction tests requiring real browser timing             | App / Phase4 tests                 | MockCy covers most cases. `bench/features.mjs` drives the main features with real input in Chromium, by hand, not in CI |
+| The style pipeline re-runs on every toggle, selection and hover, and grows faster than linearly with the graph (2.7 s per toggle on a 10k-node import, 13.5 s at 30k) | `App.tsx` render effect, `pipeline.ts` | Not mitigated. It is 83% of a toggle on the 10k sample now that the renderer is incremental; skipping it when its own inputs did not change was measured at 3.1 s → 0.29 s. See [bench/RESULTS.md §8](bench/RESULTS.md#8-what-dominates-now) |
+| The data table renders every row and cell, twice per interaction (173 ms on 9,065 rows) | `TableView.tsx`                    | Not mitigated; virtualise or memoise. Next after the pipeline |
+| Drawing cost grows with what is visible (164 ms for 1,005 nodes / 5,000 edges on a software canvas) | Cytoscape canvas renderer          | Large imports open collapsed; semantic zoom / expansion budgets are not built |
 | Canvas does not differentiate rule-driven from manual-override fills | renderer.ts                | Inspector ◆ + tree row ◆ are the single source today; canvas-level differentiator possible later |
 | `MEDIAN` exact-sort on > 10 000 leaves                      | `aggregate.ts`                     | `console.warn`; t-digest is the Phase 6 plan    |
 | No real `:hover` state on canvas nodes                      | `renderer.ts`                      | Cytoscape doesn't support `:hover` as a state pseudo-class. If needed: wire `cy.on("mouseover" / "mouseout")` to add / remove a `cy-hover` class, then style `node.cy-hover` (mirrors the existing `node.tree-hovered` pattern). |
