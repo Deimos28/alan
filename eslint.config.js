@@ -44,6 +44,18 @@ export default defineConfig([
     },
   },
   {
+    // Benchmark harness (not part of the app build or of CI): Node scripts
+    // plus a probe that Playwright injects into the page.
+    files: ['bench/**/*.{js,mjs}'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+    },
+  },
+  {
     files: ['src/renderer.ts'],
     rules: {
       'no-restricted-imports': ['error', {

@@ -11,6 +11,7 @@ node_modules
 dist
 coverage
 dist-ssr
+bench/out
 *.local
 
 # Editor directories and files
