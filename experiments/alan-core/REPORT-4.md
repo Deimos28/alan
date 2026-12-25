@@ -1,5 +1,14 @@
 # Experiment 4 · Incremental exploration and projection coverage
 
+## Executive summary
+
+**Yes, with a boundary at the materialised selection.** On an immutable snapshot, one sparse session can combine exact rectangle subdivision, intermediate endpoints, ALAN shadowing and integer traffic sums. The display is maintained by deltas. A filter that changes the eligible universe currently requires a new selection and replay. The projection checker can often decide whether the evidence is already present, but that decision alone says nothing about whether recomputation will be fast.
+
+* On the original 10M-leaf, 100M-pair trace, the 65,536-entry cache again lost all 70,378 answers at operation 298. Keeping active values reduced 300-step p95 from **113.84 to 6.08 ms**. At 600 operations the active map reached 169,910 relationships with p95 **7.68 ms**. Historical caching is optional.
+* Work tracks changed **latent** links. A disconnected expansion elsewhere added zero count work. Randomly attaching endpoints across services made the root graph nearly complete and pushed p95 to **24.28 ms**. Immutable does not mean cheap to construct. Uniform structural and traffic indexes together took **20.33 seconds**.
+* Query coverage, retained resolution and execution cost deserve separate checks. Bounds alone settled 96.26% of clustered groups at .9 and zero uniform groups. Broad ID lists could slow scans. Reuse depends on both selectivity and the information preserved.
+* Start with native weighted projections and a thin client applying versioned deltas. The library compiles for bare WASM. The measured native projection footprint and the size of even a hypothetical navigation-only download argue for testing smaller fragments before committing to browser-side indexing.
+
 ## Method and reproduction
 
 Starting point [0ba7356](https://github.com/Deimos28/alan/commit/0ba7356). See the [matrix](REPORT.md), [range index](REPORT-2.md) and [expressiveness](REPORT-3.md) experiments for baseline behavior. From experiments/alan-core on Linux x86-64 with Rust stable, Node 24 and Python 3, run sequentially. Scripts overwrite their own data4 CSVs. Allow at least 7 GiB free and several minutes.
@@ -21,7 +30,7 @@ The last command requires the wasm32-unknown-unknown standard library. Benchmark
 
 [Baseline rows](data4/cliff.csv) · [Baseline builds](data4/cliff-build.csv) · [Incremental rows](data4/deltas.csv) · [Incremental builds](data4/deltas-build.csv) · [Quantiles and work](data4/explore-summary.csv)
 
-Each operation records zero-based index, count-index work, changes, sums computed, active groups retained, thread CPU and wall ns, allocations and bytes. Allocation counters use the Experiment 3 system allocator wrapper. Freed bytes include released old state. Wire encoding, state-size estimation and validation are outside the toggle timer. Baseline nav_ns includes the whole structural toggle. Incremental nav_ns sums inner cut phases only, excluding journal reconciliation, node changes, classification and weight updates. Use ns for the complete comparison. Cells and rectangles refer to structural counts and shadow checks. Each sum computation also traverses its own rank tree, counted separately as one computation. Raw visits are canonical records read for navigation, excluding construction and optional inspection. Baseline zeros for node and wire fields mean unmeasured. Hash iteration can change exactly where the original cache clears.
+Each operation records zero-based index, count-index work, changes, sums computed, active groups retained, thread CPU and wall ns, allocations and bytes. Allocation counters use the Experiment 3 system allocator wrapper. Freed bytes include released old state. Wire encoding, state-size estimation and validation are outside the toggle timer. Baseline nav_ns includes the whole structural toggle. Incremental nav_ns sums inner cut phases only, excluding journal reconciliation, node changes, classification and weight updates. Use ns for the complete comparison. Cells and rectangles refer to structural counts and shadow checks. Each sum computation also traverses its own rank tree, counted separately as one computation. Raw visits are canonical records read for navigation, excluding construction and optional inspection. Baseline zeros for node and wire fields mean unmeasured. Baseline raw hits are also placeholders. The summary derives clear-cache hits from groups minus computations. Hash iteration can change exactly where the original cache clears.
 
 ## 4A · Active state versus a cache
 
@@ -38,7 +47,7 @@ Each operation records zero-based index, count-index work, changes, sums compute
 | 200 | 97.57% | 14.86 | 123.28 |
 | 300 | 86.55% | 113.84 | 220.44 |
 
-At operation 298 the cut contained 70,378 groups. Exactly 70,090 persisted, 85 disappeared and 288 appeared. The cache missed 70,378 times. Structural work took 0.482 ms of 207.48 ms. The active engine computed 288 sums and took 0.634 ms including delta production. Across the 300 steps, 10,722,748 of 10,889,165 occurrences persisted (98.47%). A single clearing sweep can discard most of the preceding working set, including results inserted earlier in that same sweep. High prefix hit rates masked the cliff.
+At operation 298 the cut contained 70,378 groups. Exactly 70,090 persisted, 85 disappeared and 288 appeared. The cache missed 70,378 times. Structural work took 0.482 ms of 207.48 ms. The active engine computed 288 sums and took 0.634 ms including delta production. Across the 300 steps, 10,722,748 of 10,889,165 occurrences persisted (98.47%). The independent reviewer measured 215.79 ms p95 over 300 steps and a 646.78 ms maximum. We reproduced the work cliff at a lower absolute latency. A single clearing sweep can discard most of the preceding working set, including results inserted earlier in that same sweep. High prefix hit rates masked the cliff.
 
 ### Implementation
 
@@ -52,7 +61,7 @@ The [projection and session interface](src/explore.rs) borrows immutable endpoin
 
 Canonical membership and TypeScript order are recoverable from the projection. IDs are not repeated on the wire. The active engine excludes canonical self-loops, repeated hierarchy membership and dynamic rule evaluation. Rule-hidden witnesses are distinct from a genuinely absent relationship in a new universe. The masked path keeps two complete indexes and was tested at small scale. Large cases use the unmasked path.
 
-Let J be the number of latent link and drain events, D changed visible elements, Q actual count rectangles and A sum misses. In addition to the prior cut work, reconciliation costs expected O(J + D) map operations plus O((Q + A) log N) rank work including bounded byte-prefix fringes. Temporary staging is O(J + D). Active memory scales with remembered opens, cut adjacency and visible groups. There is no required visible-map pass. Worst cases include hash growth, broad restoration, dense output and expensive shadow tests. J can exceed D substantially. The result is local to affected latent regions, not a guarantee of work linear in final output changes.
+Let J be the number of latent link and drain events, D changed visible elements, Q actual count rectangles and A sum misses. In addition to the prior cut work, reconciliation costs expected O(J + D) map operations plus O((Q + A) log N) rank work including bounded byte-prefix fringes. Temporary staging is O(J + D). Active memory scales with remembered opens, cut adjacency and visible groups. There is no required visible-map pass. Worst cases include hash growth, broad restoration, dense output and expensive shadow tests. J can exceed D substantially. This localizes work to affected latent regions. It cannot guarantee work linear in final display changes.
 
 ### Matched navigation measurements
 
@@ -67,6 +76,8 @@ Let J be the number of latent link and drain events, D changed visible elements,
 | Uniform, active, 10% intermediate | 300 | 0.458 | 5.421 | 10.407 | 49.858 | 162,807 |
 
 The 600-step run reached 169,910 groups and 6,804 visible nodes. The first 300 steps are a prefix, not independent samples. No unchanged visible relationship needed reclassification on the leaf-only trace. Both baselines revisited every persistent group. Occasional large changes still exceeded 16 ms. At 100k leaves with 10% intermediate records and seed 73, 600 operations included 120 in-place modifications, reaching 89,223 groups. All compared variants agree on group counts, changes and total visible traffic at each common step. Baseline runs produce no UI delta.
+
+The 600-step active trace issued 947,807 structural rectangles, 93,945 allocations and 368,887 sum queries, with 209,770 deletions and 47,758,489 retained group occurrences. Across the first 300 operations it allocated 62.36 MB versus 22.61 MB for the clear-cache loop. Allocating a journal, dirty map and explicit output trades allocation traffic for fewer rank traversals.
 
 ### Bounded navigation, locality and replay
 
@@ -85,7 +96,7 @@ History saved 17,631 sums on warm replay, but added 1.57 MB per session and fail
 
 ### Memory and payloads
 
-[Array accounting](data4/layout.csv) for 10,599,184 nodes and 100M pairs, decimal MB. Logical parent and end arrays 84.79, bit planes 300.00, rank 150.00, offsets 42.40 and IDs 400.00. The exact index alone retained 1,292.40 MB of measured allocator storage including spare capacity. Byte traffic sums added 2,812.50 MB. An estimated packed structural-only subset is 577.19 MB before headers, private endpoint maps, masks and alignment. This is a leaf-only size calculation, not a working stripped implementation. Inspection needs ID recovery, and raw evidence for attributes. Even the structural subset is a substantial download. An entire weighted session plus projection exceeds wasm32's ordinary 4 GiB address space.
+[Array accounting](data4/layout.csv) for 10,599,184 nodes and 100M pairs, decimal MB. Logical parent and end arrays 84.79, bit planes 300.00, rank 150.00, offsets 42.40 and IDs 400.00. The exact index alone retained 1,292.40 MB of measured allocator storage including spare capacity. Byte traffic sums added 2,812.50 MB. An estimated packed structural-only subset is 577.19 MB before headers, private endpoint maps, masks and alignment. This is a leaf-only estimate. No stripped implementation was built. Inspection needs ID recovery, and raw evidence for attributes. Even the structural subset is a substantial download. An entire weighted session plus projection exceeds wasm32's ordinary 4 GiB address space.
 
 The unmasked uniform engine built in 14.83 + 5.50 s (endpoints and counts, then sums), missing the projection goal. RSS and process peak at that checkpoint were 5.35 GB, including the graph and owner maps. Build timings exclude source generation, session bootstrap and initial group sums. Peak includes prior generation. Baseline fresh RSS was 5.21 GB. Capacity-based active session estimates peaked at 13.25 MB for 600 steps, 0.71 MB bounded, excluding the validation replica. Map control bytes, spare buckets and allocator fragmentation make these estimates approximate. Total allocations in those two traces were 133.08 and 23.36 MB including temporary work and growth. Per-step freed bytes also include retired persistent entries.
 
@@ -105,7 +116,7 @@ Random rewiring essentially fills the root-pair matrix. It changes the workload 
 
 ### Correctness
 
-[Tests](tests/explore.rs) compare 4,800 randomized steps across 40 seeds against full recomputation and apply each delta to a second display. They check exact member order, uniqueness, sums, masks, reversed and parallel edges, remembered opens, history loss, collisions, and simultaneous changes of eligibility, version and traffic. Additional cases use actual TypeScript fixtures, a filtered shadow witness and a working set larger than cache capacity. Large runs check replica equality at the end and compare operation keys, group churn and traffic totals across common traces. They do not enumerate all IDs at target scale.
+[Tests](tests/explore.rs) compare 4,800 randomized steps across 40 seeds against full recomputation and apply each delta to a second display. They check exact member order, uniqueness, sums, masks, reversed and parallel edges, remembered opens, history loss, collisions, and simultaneous changes of eligibility, version and traffic. Additional cases use actual TypeScript fixtures (16 unmasked states plus [384 masked states](tests/masked.mjs) across 24 mask combinations), a filtered shadow witness and a working set larger than cache capacity. Large runs check replica equality at the end and compare operation keys, group churn and traffic totals across common traces. They do not enumerate all IDs at target scale.
 
 ## 4B · Projection coverage
 
@@ -166,7 +177,7 @@ Bounds use min and max. A width-100 histogram has 11 bins including 1,000. Parti
 | Random group center ±.02, clipped | 410 | 4,403 | 187 | 37,400 | 41 |
 | Uniform .88–.92 | 0 | 0 | 5,000 | 1,000,000 | 335 |
 
-At .900 a schema-only bounds checker without rows would decline all 20,000 tightening requests from a pure co-change universe starting at zero. Actual bounds suffice for 8,911 (44.56% of requests, all of the locally resolvable cases here). This measures avoidable refusals in this constructed workload, not a population-wide false negative rate. Use a second, data-dependent interval check. At .913 the uniform histogram needed every score again, median 359 µs instead of 31 µs at .900. Even on clustered groups it read 119,400 scores versus 41,000 with bounds. Histogram resolution and grouping matter more than the global fraction that passes.
+At .900 a schema-only bounds checker without rows would decline all 20,000 tightening requests from a pure co-change universe starting at zero. Actual bounds suffice for 8,911 (44.56% of requests, all of the locally resolvable cases here). This measures avoidable refusals only for this constructed workload. Use a second, data-dependent interval check. At .913 the uniform histogram needed every score again, median 359 µs instead of 31 µs at .900. Even on clustered groups it read 119,400 scores versus 41,000 with bounds. Histogram resolution and grouping matter more than the global fraction that passes.
 
 ## 4D · Reuse across probes
 
@@ -189,3 +200,30 @@ All three queries use co-change and unequal teams over the base window. Q1 requi
 Q1 membership avoids 759,304 record visits per mixed request. One ID build or conditional summary supports both refinements without building additional selection indexes. The eager cache computed three vectors once instead of 300 times, avoiding 297 evaluations for this deliberately repetitive sequence. A novel key misses. The broad control actually slowed median Q3 from 3.790 to 5.101 ms using Q1 IDs. The indirect scan saved no visits and allocated another 4.19 MB. A cheap sequential scan belongs in the candidate set. Sorted tails cost 17.10 ms to prepare on that control. An isolated request is unlikely to amortize this.
 
 Raw, ID and conditional plans cost O(records), O(selected IDs) and O(groups × log group size) respectively. Cached output still costs O(groups) to copy. Invalidate on snapshot, row order or population, grouping, cut, time anchor, policy, selected attributes or statistic changes. The prototype uses an immutable borrow, context equality, typed scope and statistic. Missing context matches fall back to replanning. Only the exact cache is keyed by full query. Fixed-group results cannot safely be reused across arbitrary structural changes without stable group identities and evidence.
+
+## Local computation and WASM
+
+| Operation | With display and prior deltas | Additional information for independent computation |
+|---|---|---|
+| Apply next delta, restyle or threshold by visible count | Exact on a synchronized base | Ordered stream and version transitions |
+| Open an unexplored branch | Insufficient | Hierarchy slice, incident partition and internal counts, endpoint maps and witness tests, matching sum planes or equivalent cells |
+| Collapse | Possible for simple disjoint leaf groups with known parent mapping | General case needs latent links, including suppressed relationships, plus direct identity and shadow information |
+| Reopen | Replay from the identical base only | Remembered descendant opens and current neighbor partition, or versioned evidence for re-refinement |
+| Restrict records | Only when retained summaries resolve every affected group and policy is invariant | Compatible score summaries or rows, plus full witness coverage when masks apply |
+| Relax selection | Current display generally insufficient | Check broader materialisation, then refine or rebuild |
+| Weighted sums | Existing totals and proven disjoint unions | Conditional sum index or members with weights |
+| Inspect canonical evidence | Counts and traffic do not identify records | ID permutation, original endpoint association and evidence store |
+
+The computational modules operate on borrowed in-memory snapshots. Native benchmark binaries use Linux clocks, allocator instrumentation and RSS. Bare WASM disables the cut's phase clock. The release library compiled for wasm32-unknown-unknown. No browser timing, bindings, serialized index or fragment delivery was tested. Deltas update presentation, excluding a full latent cut, hidden toggles and previous values of removed groups. A client cannot invert every operation from that stream alone. A consumer must enforce sequencing and version checks externally.
+
+## Recommendation, limits and next experiment
+
+Use **immutable versioned projections, incremental active state and explicit coverage**. Keep stable evidence IDs and original source orientation outside the projection-local DFS order. Derive compact count indexes per useful grouping. Add sum planes only for frequently explored combinations. Maintain current groups and their presentation class per session. Keep historical values disposable. Route fixed-group questions through coverage and resolution checks before selecting exact vectors, sufficient conditional summaries, a range index or a sequential scan. Ensure shared UI and agent caches include the witness policy and never assume the displayed graph is complete evidence.
+
+A simple multiplication of the uniform 5.35 GB process footprint by 20 gives roughly 107 GB without sharing. The measured sum arrays alone would cost about 56 GB across 20 projections. A hundred bounded sessions at the sampled active capacity would add about 71 MB before runtime overhead, compared with about 1.33 GB at the growing uniform maximum or 18.85 GB at the dense software maximum. These are sizing illustrations. They exclude builds in flight, shared storage savings, user concurrency, replicas and caches. No 300 QPS throughput claim follows from single-thread measurements.
+
+The chief unresolved costs are constructing and refreshing weighted selections, memory for the second witness index, and initialising dense cuts. The masked constructor takes a reference graph whose static shadow preprocessing can itself be quadratic for intermediate endpoints. Only small cases exercised it. The benchmarked all-record constructor converts endpoints before that check. Direct solids are grouped by pair with canonical multiplicity, whereas TypeScript can emit separate parallel solids. Inspection reconstructs the individual IDs. Classification here covers dashed or solid, not arbitrary formatting rules. Forest preorder, one location per entity, valid u32 coordinates and stable identity assignment are caller contracts. A replacement across regrouped hierarchies needs a new session or an explicit mapping.
+
+The bounded and fixed-group studies were smaller than target. The long native traces have one process per configuration, correlated steps, scheduling noise and limited tail samples. The validating replica and memory sampling touch session data between operations. The isolated cache loop avoids deliberate prewarming but validation itself may affect subsequent locality. This experiment measured no concurrent readers, full filtered navigation at target scale, cross-version rebuild latency, browser execution or network costs. No general implication solver, distinct-count engine or recomputation of correlations was attempted.
+
+**Next experiment.** Measure exact filter transitions on a changing cut. Hold one full witness index fixed, alternate .7 and .9 co-change selections, then change team and time independently. Compare rebuilding each selected snapshot, reusing two indexed threshold slices and refining only unresolved groups using canonical evidence. Include an absent-versus-hidden witness control and verify each emitted delta against the TypeScript oracle. Record cold build and peak coexistence memory, p95 including replay, bytes needed to refine each incident region and the fraction of resolved groups. Those measurements can determine whether a browser should receive summary fragments or only presentation deltas.

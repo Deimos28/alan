@@ -178,3 +178,79 @@ fn active_outlives_cache() {
         assert!(s.display().groups.is_empty());
     }
 }
+
+#[test]
+fn masked_ts() {
+    let result = std::process::Command::new("node")
+        .arg("tests/masked.mjs")
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let text = String::from_utf8(result.stdout).unwrap();
+    let mut lines = text.lines();
+    let edges: Vec<Pair> = lines
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .map(|xy| {
+            let (a, b) = xy.split_once(',').unwrap();
+            (a.parse().unwrap(), b.parse().unwrap())
+        })
+        .collect();
+    let rows: Vec<_> = lines.collect();
+    assert_eq!(rows.len(), 24 * 16);
+    for (version, trace) in rows.as_chunks::<16>().0.iter().enumerate() {
+        let mut g = Graph::new(vec![0, 0, 1, 1, 0, 5, 5, 6, 6, 5], edges.clone());
+        let mut first = trace[0].split_whitespace().skip(1);
+        for r in [&mut g.hidden, &mut g.filtered] {
+            for i in first.next().unwrap().split(',').filter(|x| *x != "-") {
+                r[i.parse::<usize>().unwrap()] = true;
+            }
+        }
+        let p = Projection::masked(version as u64, &g);
+        let w = p.weights(|id| id as u8 + 1);
+        let mut s = Session::new(&w, 2);
+        let mut replica = s.display().clone();
+        let mut prior = 15;
+        for line in trace {
+            let mut fields = line.split_whitespace();
+            let mask = fields.next().unwrap().parse::<usize>().unwrap();
+            for (i, x) in [0, 1, 5, 6].into_iter().enumerate() {
+                if (prior ^ mask) >> i & 1 != 0 {
+                    s.toggle(x, &mut Metrics::default()).apply(&mut replica)
+                }
+            }
+            prior = mask;
+            let nodes = fields
+                .nth(2)
+                .unwrap()
+                .split(',')
+                .filter(|x| *x != "-")
+                .map(|x| x.parse::<u32>().unwrap())
+                .collect();
+            assert_eq!(replica.nodes, nodes);
+            let mut got = vec![];
+            for (&(a, b), &v) in &replica.groups {
+                let ids = p.ordered((a, b), v);
+                assert_eq!(v.count as usize, ids.len());
+                assert_eq!(v.sum, ids.iter().map(|x| *x as u64 + 1).sum());
+                if v.dashed {
+                    got.push(
+                        ids.into_iter()
+                            .fold(format!("{a},{b},1"), |s, i| format!("{s},{i}")),
+                    )
+                } else {
+                    for i in ids {
+                        got.push(format!("{a},{b},0,{i}"))
+                    }
+                }
+            }
+            got.sort();
+            assert_eq!(got, fields.collect::<Vec<_>>(), "{version} {mask}");
+        }
+    }
+}
