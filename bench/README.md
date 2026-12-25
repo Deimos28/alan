@@ -17,7 +17,8 @@ DEVELOPPER.md §14).
   element; `D` is C plus a throw-away prototype of skipping the style
   pipeline, since removed; `E` is the version of that change that
   shipped, and `C-ref` is C measured again on E's machine
-  (RESULTS.md §11).
+  (RESULTS.md §11); `F` is E plus the memoised data table
+  (RESULTS.md §12).
 
 ## Running it
 

@@ -181,6 +181,37 @@ matching `<tr>` elements. The set is computed in `App.tsx` from
 Computation is `O(nodes)` for the children index plus `O(subtree)` per
 selected node. Re-runs only when selection or graph changes.
 
+### What the data table renders
+
+The table is the largest piece of DOM in the app: one `<tr>` per data
+row and one `<td>` per column, more than 100,000 cells on a 9,000-row
+import. `App` re-renders on every expand, collapse, hover and selection.
+Two memo boundaries in `TableView.tsx` keep the table out of them:
+
+| Interaction | Table | Rows that render |
+| --- | --- | --- |
+| Expand, collapse, hover | skipped | none |
+| Selection | renders | those whose highlight changed |
+| Opening a cell, each keystroke, commit, cancel | renders | the row being edited (two when the edit moves) |
+| An edit that replaces one row object | renders | that row |
+| New data, new columns | renders | all |
+
+- **`TableView` is a `memo` component.** It is skipped when every prop
+  is the object it last received. That is `App`'s half of the contract:
+  the data (`augmentedData`), the read-only column set, the highlighted
+  row ids and all six handlers come out of `useMemo` / `useCallback`.
+  An inline `() => …` or a `new Set(…)` in that JSX silently brings back
+  a full render of the table on every toggle.
+- **Each row (`RawTableRow`) is a `memo` component.** When the table does
+  render, a row renders again only if one of its own props changed. The
+  table therefore gives every row the same `cols` array and the same
+  handlers each time, and passes the edit in progress only to the row it
+  is in. The handlers keep one identity by reading the current edit from
+  a ref that is written in event handlers only.
+
+Rows are **not windowed**: every row is in the DOM. See §17 ▸ "Data
+table memoised, not windowed" for why.
+
 This is a pure render-side echo: the table never writes to selection.
 The same node-vs-row mapping is also what the
 [load/save format](#12-save--load-format) uses to anchor stable
@@ -1313,6 +1344,7 @@ Every feature or fix ships with tests in the same commit. The stack:
 | Renderer equals a fresh visible state after any history       | fast-check + Cytoscape headless     | [src/renderer.diff.test.ts](src/renderer.diff.test.ts): random toggles, selections, style changes and edits; element-by-element comparison |
 | How much the renderer writes                                  | Vitest + Cytoscape headless + `countMutations` | [src/renderer.work.test.ts](src/renderer.work.test.ts): exact mutation counts. Assert work, not time — timings belong to `bench/` |
 | Which interactions run the style pass                         | Vitest + jsdom + `MockCy`; fast-check for the memo | [src/App.test.tsx](src/App.test.tsx) ▸ "the style pass runs only when one of its inputs changed" (a pass creates new rule-hidden sets, so their identity across `renderGraph` calls says whether one ran; React commits are counted with a `Profiler`), [src/pipeline.test.ts](src/pipeline.test.ts) ▸ `createStylePipelineMemo` |
+| How much of the data table renders                           | Vitest + jsdom; counted rows                   | [src/TableView.test.tsx](src/TableView.test.tsx) ▸ "how much renders": row objects count their own reads, the row list counts its walks. [src/App.table.test.tsx](src/App.table.test.tsx): which interactions change which of the table's props |
 | React / Cytoscape event wiring                                | Vitest + jsdom + `MockCy`           | Stateful Cy stub at [src/test-utils/mockCy.ts](src/test-utils/mockCy.ts) |
 | Expression editor + autocomplete                              | Vitest + jsdom + CodeMirror driver  | [src/test-utils/cmDriver.ts](src/test-utils/cmDriver.ts)             |
 | Interaction requiring real browser timing                     | Playwright (not yet set up)         | Only for cases the above can't cover                                 |
@@ -1425,6 +1457,12 @@ runtimes (Claude Code, Codex). They point at this section.
   (§5 ▸ "When the style pass runs").
 - **Mutating a pipeline input in place** — the memo compares identities;
   an in-place edit is invisible to it.
+- **Unstable props on `TableView` or on its rows** — an inline callback,
+  a `new Set(...)` or a rebuilt array in the JSX defeats the memo and
+  re-renders more than 100,000 cells per interaction on a large import, with no
+  visible symptom on a small one. `App.table.test.tsx` and the work
+  counters in `TableView.test.tsx` fail if you do (§3 ▸ "What the data
+  table renders").
 - **Reaching for `edge.source` / `edge.target`** — `BudaEdge` has `a` /
   `b`. The translation to Cytoscape's `source` / `target` happens
   *only* in `renderer.ts`. Reading `.source` / `.target` outside that file
@@ -1471,6 +1509,31 @@ A `Map<elementId, CachedStyle>` populated by `runStylePipeline` and read by
 overrides (from deleted nodes) GC themselves naturally. Not stored in the
 canonical graph because it's purely a render-layer optimisation; not
 stored in Cytoscape because Cytoscape isn't the source of truth.
+
+### Data table memoised, not windowed
+
+After the style pass was taken off the toggle path, rendering the table
+was the largest part of what remained in React: 97 ms of a 502 ms toggle
+on the 10k sample (9,065 rows), every row and cell, although a toggle
+changes nothing the table shows.
+
+- **Memoise the table and its rows** — chosen. No row renders unless its
+  own props change; the DOM, the column widths and the scroll behaviour
+  are exactly what they were. On the 10k sample a toggle went from
+  359 to 238 ms p50 and React's share from 105 to under 4 ms
+  ([bench/RESULTS.md §12](bench/RESULTS.md)).
+- **Window the rows** (render only those in view) — not done, on
+  purpose. It would not make a toggle faster than the memo already does;
+  what it would buy is the cost of mounting the table once per import
+  and the memory of that many cells. What it would cost is visible:
+  the table uses automatic column widths, which would change as rows
+  scroll in unless the layout is fixed; browser find-in-page would stop
+  finding rows that are not rendered; and the table has no scroll
+  container of its own — it sits in the left panel's single scroll,
+  above Projection and Rules — so windowing would have to follow that
+  panel's scroll. Those are design decisions (DESIGN.md), not a
+  performance patch. Worth revisiting together with where a
+  9,000-row table should live in that panel.
 
 ### Style pass memoised on its own inputs
 

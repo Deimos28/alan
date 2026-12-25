@@ -50,11 +50,25 @@ function instrument() {
       const profilerId = PROFILED[rel];
       if (profilerId) {
         const m = out.match(/export default function (\w+)\(/);
+        // A component exported by name (`export default TableView;`), as a
+        // memo component has to be. The Profiler goes outside the memo, so
+        // a render the memo skips is reported with a duration of about
+        // zero, not left out.
+        const named = m ? null : out.match(/export default (\w+);/);
         if (m) {
           out = out.replace(m[0], `function ${m[1]}__impl(`) +
             `\nimport { Profiler as __BenchProfiler, createElement as __benchCreate } from "react";\n` +
             `export default function ${m[1]}(props) {\n` +
             `  return __benchCreate(__BenchProfiler, { id: ${JSON.stringify(profilerId)}, onRender: globalThis.__benchReact ?? (() => {}) }, __benchCreate(${m[1]}__impl, props));\n}\n`;
+        } else if (named) {
+          out = out.replace(named[0], `const ${named[1]}__impl = ${named[1]};`) +
+            `\nimport { Profiler as __BenchProfiler, createElement as __benchCreate } from "react";\n` +
+            `export default function ${named[1]}__profiled(props) {\n` +
+            `  return __benchCreate(__BenchProfiler, { id: ${JSON.stringify(profilerId)}, onRender: globalThis.__benchReact ?? (() => {}) }, __benchCreate(${named[1]}__impl, props));\n}\n`;
+        } else {
+          // Fail the build: a silently missing Profiler reads as "this
+          // panel never rendered" in the report.
+          throw new Error(`bench: no default-exported component found to profile in ${rel}`);
         }
       }
       return out === code ? null : { code: out, map: null };

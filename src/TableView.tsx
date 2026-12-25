@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import type { Graph, BudaNode } from "./graph";
-import type { InMemoryDataSource } from "./projection";
+import type { InMemoryDataSource, RawRow } from "./projection";
 import Button from "./ui/Button";
 import "./TableView.css";
 
@@ -46,11 +46,31 @@ function buildPathMap(nodes: BudaNode[]): Map<string, string[]> {
   return cache;
 }
 
-export default function TableView({ graph, rawData, onEditCell, onAddRow, onDeleteRow, onAddColumn, onRenameColumn, onDeleteColumn, readOnlyColumns, highlightedRowIds }: Props) {
+// The table is by far the largest piece of DOM in the app: one <tr> per data
+// row, one <td> per column (more than 100,000 cells on a 9,000-row import). App
+// re-renders on every expand, collapse, hover and selection, and none of
+// the first three changes anything the table shows. Two memo boundaries
+// keep that work out of those interactions:
+//
+//   - TableView itself: skipped when its props are the ones it last saw.
+//     That only works if the caller passes stable props — App memoises the
+//     data, the read-only column set, the highlighted row ids and every
+//     handler.
+//   - Each row (RawTableRow): when the table does render — a selection, a
+//     keystroke in a cell, an edit — only the rows whose own props changed
+//     render again.
+//
+// Rows are NOT windowed: every row is still in the DOM, so column widths,
+// find-in-page and scroll position behave as before.
+const TableView = memo(function TableView({ graph, rawData, onEditCell, onAddRow, onDeleteRow, onAddColumn, onRenameColumn, onDeleteColumn, readOnlyColumns, highlightedRowIds }: Props) {
   // Prefer raw CSV rows when available — they show the original data directly.
   if (rawData) return <RawTable rawData={rawData} onEditCell={onEditCell} onAddRow={onAddRow} onDeleteRow={onDeleteRow} onAddColumn={onAddColumn} onRenameColumn={onRenameColumn} onDeleteColumn={onDeleteColumn} readOnlyColumns={readOnlyColumns} highlightedRowIds={highlightedRowIds} />;
   return <DerivedTable graph={graph} />;
-}
+});
+
+export default TableView;
+
+interface EditCell { rowId: string; col: string; value: string }
 
 // ---------------------------------------------------------------------------
 // Raw CSV table — used when a file has been loaded.
@@ -77,24 +97,48 @@ function RawTable({
   readOnlyColumns?: Set<string>;
   highlightedRowIds?: Set<string>;
 }) {
-  // Omit empty connectedCol (e.g. when user chose "None" during CSV import)
-  const cols = rawData.connectedCol
-    ? [...rawData.allColumns, rawData.connectedCol]
-    : [...rawData.allColumns];
+  // Omit empty connectedCol (e.g. when user chose "None" during CSV import).
+  // Memoised: rows are memo components and take this array as a prop.
+  const { allColumns, connectedCol } = rawData;
+  const cols = useMemo(
+    () => (connectedCol ? [...allColumns, connectedCol] : [...allColumns]),
+    [allColumns, connectedCol],
+  );
   const rows = rawData.rows;
 
-  const [editCell, setEditCell] = useState<{ rowId: string; col: string; value: string } | null>(
-    null,
-  );
+  // The cell being edited. The state drives rendering; the ref holds the
+  // same value for the handlers, so that they keep one identity for the
+  // life of the table and do not defeat the rows' memo. The ref is written
+  // in event handlers only.
+  const [editCell, setEditCell] = useState<EditCell | null>(null);
+  const editRef = useRef<EditCell | null>(null);
   const [renamingCol, setRenamingCol] = useState<{ name: string; value: string } | null>(null);
 
-  const commit = () => {
-    if (!editCell) return;
-    onEditCell?.(editCell.rowId, editCell.col, editCell.value);
-    setEditCell(null);
-  };
+  const startEdit = useCallback((rowId: string, col: string, value: string) => {
+    const next = { rowId, col, value };
+    editRef.current = next;
+    setEditCell(next);
+  }, []);
 
-  const cancel = () => setEditCell(null);
+  const changeEdit = useCallback((value: string) => {
+    if (!editRef.current) return;
+    const next = { ...editRef.current, value };
+    editRef.current = next;
+    setEditCell(next);
+  }, []);
+
+  const commit = useCallback(() => {
+    const edit = editRef.current;
+    if (!edit) return;
+    editRef.current = null;
+    onEditCell?.(edit.rowId, edit.col, edit.value);
+    setEditCell(null);
+  }, [onEditCell]);
+
+  const cancel = useCallback(() => {
+    editRef.current = null;
+    setEditCell(null);
+  }, []);
 
   const commitRename = () => {
     if (!renamingCol) return;
@@ -176,69 +220,24 @@ function RawTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
-            const isHighlighted = highlightedRowIds?.has(row.__rowId) ?? false;
-            return (
-            <tr
+          {rows.map((row) => (
+            <RawTableRow
               key={row.__rowId}
-              data-testid={`row-${row.__rowId}`}
-              className={[
-                "group",
-                isHighlighted ? "table-view__row--selected" : "",
-              ].filter(Boolean).join(" ")}
-              aria-selected={isHighlighted || undefined}
-            >
-              {onDeleteRow && (
-                <td className="table-view__col--action">
-                  <button
-                    type="button"
-                    className={DELETE_ICON_BTN}
-                    aria-label={`Delete row ${row.__rowId}`}
-                    onClick={() => onDeleteRow(row.__rowId)}
-                  >
-                    ×
-                  </button>
-                </td>
-              )}
-              {cols.map((c) => {
-                const isReadOnly = readOnlyColumns?.has(c) ?? false;
-                const isEditing  = !isReadOnly && editCell?.rowId === row.__rowId && editCell?.col === c;
-                return (
-                  <td
-                    key={c}
-                    className={`${row[c] ? "" : "table-view__cell--empty"} ${onEditCell && !isReadOnly ? "table-view__cell--editable" : ""}`}
-                    style={isReadOnly ? { background: "#f9fafb", color: "#6b7280" } : undefined}
-                    onClick={() => {
-                      if (!onEditCell || isReadOnly) return;
-                      setEditCell({ rowId: row.__rowId, col: c, value: row[c] ?? "" });
-                    }}
-                  >
-                    {isEditing ? (
-                      <input
-                        className="table-view__cell-input"
-                        autoFocus
-                        value={editCell.value}
-                        onChange={(e) =>
-                          setEditCell((prev) =>
-                            prev ? { ...prev, value: e.target.value } : null,
-                          )
-                        }
-                        onBlur={commit}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") commit();
-                          if (e.key === "Escape") cancel();
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    ) : (
-                      row[c] || "—"
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-            );
-          })}
+              row={row}
+              cols={cols}
+              readOnlyColumns={readOnlyColumns}
+              highlighted={highlightedRowIds?.has(row.__rowId) ?? false}
+              // Only the row being edited receives the edit, so a keystroke
+              // re-renders that row and no other.
+              editing={editCell?.rowId === row.__rowId ? editCell : null}
+              editable={onEditCell !== undefined}
+              onStartEdit={startEdit}
+              onChangeEdit={changeEdit}
+              onCommitEdit={commit}
+              onCancelEdit={cancel}
+              onDeleteRow={onDeleteRow}
+            />
+          ))}
         </tbody>
       </table>
       {onAddRow && (
@@ -251,6 +250,94 @@ function RawTable({
     </div>
   );
 }
+
+// One data row. A memo component: it renders again only when one of its own
+// props changes, which for almost every row is never. Everything it is
+// given must therefore keep its identity across renders of the table — the
+// row object (rows are immutable), `cols`, the read-only set and the
+// handlers.
+const RawTableRow = memo(function RawTableRow({
+  row,
+  cols,
+  readOnlyColumns,
+  highlighted,
+  editing,
+  editable,
+  onStartEdit,
+  onChangeEdit,
+  onCommitEdit,
+  onCancelEdit,
+  onDeleteRow,
+}: {
+  row: RawRow;
+  cols: readonly string[];
+  readOnlyColumns?: Set<string>;
+  highlighted: boolean;
+  /** The edit in progress if it is in this row, else null. */
+  editing: EditCell | null;
+  editable: boolean;
+  onStartEdit: (rowId: string, col: string, value: string) => void;
+  onChangeEdit: (value: string) => void;
+  onCommitEdit: () => void;
+  onCancelEdit: () => void;
+  onDeleteRow?: (rowId: string) => void;
+}) {
+  return (
+    <tr
+      data-testid={`row-${row.__rowId}`}
+      className={[
+        "group",
+        highlighted ? "table-view__row--selected" : "",
+      ].filter(Boolean).join(" ")}
+      aria-selected={highlighted || undefined}
+    >
+      {onDeleteRow && (
+        <td className="table-view__col--action">
+          <button
+            type="button"
+            className={DELETE_ICON_BTN}
+            aria-label={`Delete row ${row.__rowId}`}
+            onClick={() => onDeleteRow(row.__rowId)}
+          >
+            ×
+          </button>
+        </td>
+      )}
+      {cols.map((c) => {
+        const isReadOnly = readOnlyColumns?.has(c) ?? false;
+        const isEditing  = !isReadOnly && editing?.col === c;
+        return (
+          <td
+            key={c}
+            className={`${row[c] ? "" : "table-view__cell--empty"} ${editable && !isReadOnly ? "table-view__cell--editable" : ""}`}
+            style={isReadOnly ? { background: "#f9fafb", color: "#6b7280" } : undefined}
+            onClick={() => {
+              if (!editable || isReadOnly) return;
+              onStartEdit(row.__rowId, c, row[c] ?? "");
+            }}
+          >
+            {isEditing ? (
+              <input
+                className="table-view__cell-input"
+                autoFocus
+                value={editing.value}
+                onChange={(e) => onChangeEdit(e.target.value)}
+                onBlur={onCommitEdit}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") onCommitEdit();
+                  if (e.key === "Escape") onCancelEdit();
+                }}
+                onClick={(e) => e.stopPropagation()}
+              />
+            ) : (
+              row[c] || "—"
+            )}
+          </td>
+        );
+      })}
+    </tr>
+  );
+});
 
 // ---------------------------------------------------------------------------
 // Derived table — used when nodes were created manually (no raw data).
