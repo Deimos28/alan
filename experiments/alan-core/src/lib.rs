@@ -158,6 +158,9 @@ pub mod matrix;
 /// Optional counters for experiment 2. Times are nanoseconds.
 #[derive(Default)]
 pub struct Metrics {
+    pub rectangles: usize,
+    pub empty: usize,
+    pub emitted: usize,
     pub raw: usize,
     pub cells: usize,
     pub locate: u128,
@@ -173,4 +176,5 @@ pub struct Metrics {
 pub mod cache;
 pub mod cut;
 pub mod range;
+pub mod reporting;
 pub mod workloads;

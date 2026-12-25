@@ -74,3 +74,11 @@ to compare shared trace prefixes and test disconnected work counts.
 Run `sh replay.sh` for two target seeds with a 100-step mixed traversal,
 its reverse and a warm repeat. See [Experiment 2](REPORT-2.md) for all
 measurements and limitations.
+
+## Experiment 3
+
+Use Linux x86-64, release Rust and Python 3. Run `sh wide.sh` and
+`python3 summary3.py wide` for the fanout sweep. The baseline uses
+Cut::initial, split uses recursive reporting, and auto switches to
+reporting at 32 children. The allocation-counting driver includes
+instrumentation overhead. CSV durations are nanoseconds except *_us.

@@ -239,6 +239,7 @@ fn main() {
             cache_bytes,
             prep,
             wasted,
+            ..
         } = m;
         println!("{algo},{n},{dist},{trace},{s},{rep},{i},{stage},{x},{expand},{d},{sub},{incident},{raw},{cells},{affected},{split},{blocks},{nodes},{next},{before},{after},{hits},{misses},{locate},{refine},{proxy},{update},{elapsed},{prep},{wasted},{cache_bytes},{overhead},{weight},{inspect}{extra}");
         nodes = next;

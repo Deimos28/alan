@@ -159,6 +159,23 @@ impl Index {
         let count = q.visit::<PAGE>(0, 0, self.offsets[a as usize], self.offsets[end as usize]);
         (count, q.out)
     }
+    /// Half-open source and destination intervals on the DFS upper triangle.
+    pub fn rectangle(&self, g: &Graph, x: Pair, y: Pair, m: &mut Metrics) -> u32 {
+        let mut q = Search {
+            index: self,
+            g,
+            lo: y.0,
+            hi: y.1,
+            limit: 0,
+            skip: 0,
+            out: vec![],
+            m,
+        };
+        let n = q.visit::<false>(0, 0, self.offsets[x.0 as usize], self.offsets[x.1 as usize]);
+        m.rectangles += 1;
+        m.empty += usize::from(n == 0);
+        n
+    }
     pub fn count(&self, g: &Graph, a: u32, b: u32, m: &mut Metrics) -> u32 {
         self.query::<false>(g, a, b, 0, 0, m).0
     }

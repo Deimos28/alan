@@ -5,11 +5,32 @@ use std::{collections::HashSet, time::Instant};
 
 #[derive(Default)]
 pub struct Cut {
+    threshold: Option<usize>,
     pub groups: Groups,
     neighbors: HashMap<u32, HashSet<u32>>,
     open: HashSet<u32>,
 }
 impl Cut {
+    /// Use subdivision at or above the specified sibling count.
+    pub fn reporting(g: &Graph, index: &Index, threshold: usize) -> Self {
+        let mut v = Self {
+            threshold: Some(threshold),
+            ..Self::default()
+        };
+        let mut add = vec![];
+        reporting::discover(
+            g,
+            index,
+            &roots(g),
+            vec![],
+            &mut Metrics::default(),
+            &mut add,
+        );
+        for (x, y, w) in add {
+            v.link(g, x, y, w)
+        }
+        v
+    }
     pub fn initial(g: &Graph, index: &Index) -> Self {
         let mut v = Self::default();
         let r = roots(g);
@@ -129,35 +150,45 @@ impl Cut {
         m.locate += t.elapsed().as_nanos();
         let t = Instant::now();
         let mut add = vec![];
-        let mut count = |a, b| match cache {
-            Some(c) => c.query::<false>(g, index, a, b, m),
-            None => index.count(g, a, b, m),
-        };
-        for (i, &c) in kids.iter().enumerate() {
-            for &d in &kids[..i] {
-                let w = count(c as u32, d as u32);
-                if w > 0 {
-                    add.push((c as u32, d as u32, w))
+        if self.threshold.is_some_and(|k| kids.len() >= k) {
+            reporting::discover(g, index, &kids, links, m, &mut add)
+        } else {
+            let mut count = |a, b| match cache {
+                Some(c) => c.query::<false>(g, index, a, b, m),
+                None => {
+                    let n = index.count(g, a, b, m);
+                    m.rectangles += 1;
+                    m.empty += usize::from(n == 0);
+                    n
                 }
-            }
-        }
-        for (y, mut left) in links {
+            };
             for (i, &c) in kids.iter().enumerate() {
-                // The final marginal follows by conservation.
-                let w = if i + 1 == kids.len() {
-                    left
-                } else {
-                    count(c as u32, y)
-                };
-                if w > 0 {
-                    add.push((c as u32, y, w));
-                    left -= w
+                for &d in &kids[..i] {
+                    let w = count(c as u32, d as u32);
+                    if w > 0 {
+                        add.push((c as u32, d as u32, w))
+                    }
                 }
-                if left == 0 {
-                    break;
+            }
+            for (y, mut left) in links {
+                for (i, &c) in kids.iter().enumerate() {
+                    // The final marginal follows by conservation.
+                    let w = if i + 1 == kids.len() {
+                        left
+                    } else {
+                        count(c as u32, y)
+                    };
+                    if w > 0 {
+                        add.push((c as u32, y, w));
+                        left -= w
+                    }
+                    if left == 0 {
+                        break;
+                    }
                 }
             }
         }
+        m.emitted += add.len();
         m.refine += t.elapsed().as_nanos();
         let t = Instant::now();
         for (a, b, w) in add {
