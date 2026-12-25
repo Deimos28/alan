@@ -1,3 +1,5 @@
+import { refine, invalidate } from "./refine.mjs";
+import { journal } from "./history.mjs";
 import {
   cy,
   nodes,
@@ -39,6 +41,7 @@ const lab = (globalThis.lab = {
   busy: 0,
   done: 0,
 });
+const cache = journal(mode === "history" ? 12 : mode === "undo" ? 1 : 0);
 let input = 0,
   op = 0,
   step = 0,
@@ -125,6 +128,11 @@ async function request(action, x, y, m) {
   m.decode = now() - t;
   if (d.op !== id || d.projection !== info.projection) throw Error("identity");
   if (action !== "new") {
+    if (
+      action === "sync" &&
+      (d.revision < state.revision || d.snapshot < state.snapshot)
+    )
+      throw Error("old sync");
     if (d.session !== state.session) throw Error("session");
     if (
       action !== "sync" &&
@@ -193,7 +201,48 @@ async function execute(action, x, y, m) {
       return;
     }
     if (action === "toggle") m.kind = nodes.get(x)?.[3] ? "close" : "open";
-    d = await request(action, x, y, m);
+    const hit = action === "toggle" && cache.lookup(x);
+    if (action === "filter" && mode === "hybrid" && info.fixture) {
+      d = refine(info.fixture, state, x, m);
+      cache.pending.length = 0;
+      cache.pending.push({ x, filter: true });
+      m.bytes = 0;
+      m.local = true;
+    } else if (hit) {
+      m.hit = true;
+      m.bytes = 0;
+      d = { ...state, ...hit, full: false };
+    } else {
+      // The server revision remains authoritative. Adjacent inverse pairs
+      // cancel. Replay any remaining path before asking about new territory.
+      if (cache.pending.length) {
+        const t = now();
+        m.extraRequests = cache.pending.length;
+        m.extraBytes = 0;
+        for (const step of cache.pending) {
+          const res = { t: now() };
+          const ack = await request(
+            step.filter ? "filter" : "toggle",
+            step.x,
+            0,
+            res,
+          );
+          state.revision = ack.revision;
+          m.extraBytes += res.bytes;
+        }
+        m.reconcile = now() - t;
+        cache.pending.length = 0;
+      }
+      d = await request(action, x, y, m);
+      if (action === "toggle" && !d.full) cache.remember(x, d);
+      if (d.full || action === "filter") {
+        m.invalidated = cache.bytes > 0;
+        cache.clear();
+      }
+    }
+    if (action !== "filter" && action !== "inspect") invalidate();
+    m.historyBytes = cache.bytes;
+    m.pending = cache.pending.length;
     if (action === "inspect") {
       const [, , n, sum] = edges.get(key([x, y]));
       el("detail").textContent =
@@ -214,7 +263,13 @@ async function execute(action, x, y, m) {
     }
   }
   replace(d, m, action === "new");
-  status("Synced · r" + d.revision);
+  status(
+    (m.local
+      ? "Local selection · base r"
+      : m.hit
+        ? "Local history · base r"
+        : "Synced · r") + d.revision,
+  );
   await paint(m);
 }
 function run(action, x = 0, y = 0) {
@@ -231,6 +286,8 @@ function run(action, x = 0, y = 0) {
       await execute(action, x, y, m);
     } catch (e) {
       m.error = e.message;
+      cache.clear();
+      invalidate();
       try {
         const res = { t: now() };
         replace(await request("sync", 0, 0, res), res, false);
@@ -239,7 +296,7 @@ function run(action, x = 0, y = 0) {
         status("Resynchronized");
       } catch {
         status("Offline · retry Sync");
-        lab.errors.push(e.message);
+        if (lab.errors.length < 64) lab.errors.push(e.message);
       }
     }
     m.end = now() - m.t;
@@ -381,3 +438,5 @@ async function start() {
   lab.start = now();
 }
 start();
+if (params.has("kernel"))
+  lab.compare = async () => (await import("./kernel.mts")).compare();

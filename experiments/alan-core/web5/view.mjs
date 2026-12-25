@@ -203,6 +203,11 @@ export function update(d, m, mode, initial, diagnose) {
   });
   if (initial || d.projection === "wide" || mode === "grid")
     cy.fit(undefined, 32);
+  if (initial && mode === "solid")
+    cy.style()
+      .selector("edge.lifted")
+      .style({ "line-style": "solid" })
+      .update();
   if (initial && small) {
     cy.style()
       .selector("node")
@@ -210,11 +215,24 @@ export function update(d, m, mode, initial, diagnose) {
       .selector("edge.lifted")
       .style({ width: 2.5, "line-color": "#69839c" })
       .update();
-    cy.zoom(Math.min(cy.width() / 1640, cy.height() / 800));
+    cy.zoom(Math.min(cy.width() / 1850, cy.height() / 800));
     cy.pan({
       x: cy.width() / 2 - 570 * cy.zoom(),
       y: cy.height() / 2 - 194 * cy.zoom(),
     });
+  }
+  if (initial && small && globalThis.location.search.includes("record")) {
+    cy.style()
+      .selector("edge")
+      .style({
+        label: "data(count)",
+        "font-size": "20px",
+        "text-background-opacity": 1,
+        "text-background-color": "#fff",
+        "text-background-padding": "3px",
+        color: "#17375a",
+      })
+      .update();
   }
   m.pan = Math.hypot(view.x - cy.pan().x, view.y - cy.pan().y);
   m.zoom = cy.zoom() - z;
@@ -225,7 +243,12 @@ export function update(d, m, mode, initial, diagnose) {
     cy.edges().length.toLocaleString() +
     " / " +
     edges.size.toLocaleString() +
-    " links";
+    " links" +
+    (small
+      ? " · " +
+        Array.from(edges.values()).reduce((a, e) => a + e[2], 0) +
+        " records"
+      : "");
   m.render = now() - start;
 }
 cy.style()

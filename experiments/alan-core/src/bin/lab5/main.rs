@@ -274,7 +274,11 @@ fn main() {
         .iter()
         .map(|(_, x)| x.weights(|i| attr(i).traffic))
         .collect();
-    let mut st = fresh(&m, &weights[0], 0, 1);
+    let epoch = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_micros() as u64;
+    let mut st = fresh(&m, &weights[0], epoch, 1);
     let info = format!(
         r#"{{"projection":"{}","edges":{},"trace":{:?},"fixture":{}}}"#,
         m.kind, m.edges, m.trace, m.fixture
@@ -304,6 +308,7 @@ fn main() {
             }
             let x = a.next()?.parse::<u32>().ok()?;
             let y = a.next()?.parse::<u32>().ok()?;
+            let response = a.next()?;
             match action {
                 "toggle" if st.s.display().nodes.contains(&x) && m.end[x as usize] > x + 1 => {
                     delta = Some(toggle(&mut st, x));
@@ -341,7 +346,7 @@ fn main() {
                 st.rev += 1;
                 st.last = op
             }
-            if a.next()? == "full" {
+            if response == "full" {
                 delta = None
             }
         }

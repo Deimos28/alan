@@ -72,7 +72,7 @@ export async function network(c, latency, mbps = 100) {
 }
 export async function correctness() {
   await server("small", async (b) => {
-    for (const mode of ["delta", "full"]) {
+    for (const mode of ["delta", "full", "undo", "history", "hybrid"]) {
       const { ctx, p } = await open(b, "mode=" + mode);
       const closed = new Set([0, 1, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26]);
       let filter = 0;
@@ -82,7 +82,7 @@ export async function correctness() {
           [[...closed], filter],
         );
       await verify();
-      if (mode === "delta") await p.screenshot({ path: "/tmp/initial5.png" });
+
       for (const step of [
         0, 1, 5, 6, 0, 0, 5, 1, 0, 15, 20, 21, 25, 20, 10, 11, 10, 15, 25,
       ]) {

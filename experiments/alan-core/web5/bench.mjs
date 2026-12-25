@@ -142,9 +142,23 @@ if (suite === "target") {
   ]);
   await run("uniform", [["delta", 2, 50, 20, 1, "model"]]);
 }
-if (suite === "filters")
-  await server("small", async (b) => {
-    const { p, ctx, c } = await open(b);
+if (suite === "history") {
+  await run("small", [
+    ["undo", 64, 100],
+    ["history", 64, 100],
+  ]);
+  await run("typical", [
+    ["history", 8, 20],
+    ["delta", 16, 20, 100, 1, "solid"],
+  ]);
+  await run("uniform", [["history", 2, 50, 20, 1, "model"]]);
+}
+if (suite === "filters" || suite === "hybrid")
+  await server("small", async (b, argumentsPid) => {
+    const { p, ctx, c } = await open(
+      b,
+      suite === "hybrid" ? "mode=hybrid" : "",
+    );
     await network(c, 20);
     for (let rep = 1; rep <= 10; rep++) {
       for (const action of [
@@ -167,10 +181,18 @@ if (suite === "filters")
         "#hot",
       ]) {
         const m = await interact(p, action);
-        write({ type: "filter", action, rep, m });
+        write({ type: "filter", action, rep, m, ...pressure(argumentsPid) });
         assert(!m.error);
       }
       await check(p);
     }
     await ctx.close();
   });
+if (suite === "controls") {
+  await run("typical", [
+    ["delta", 8, 20, 100, 6],
+    ["delta", 8, 20, 100, 7, "preset", true],
+    ["delta", 8, 20, 100, 8, "solid"],
+  ]);
+  await run("wide", [["delta", 12, 20]]);
+}
