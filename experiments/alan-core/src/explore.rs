@@ -44,6 +44,14 @@ impl Projection {
     fn id(&self, j: u32) -> u32 {
         self.ids.as_ref().map_or(j, |v| v[j as usize])
     }
+    /// Bounded index-order inspection, translated back into snapshot IDs.
+    pub fn page(&self, k: Pair, v: Value, limit: usize) -> Vec<u32> {
+        self.selected
+            .page((k.0, k.1, v.dashed), 0, limit)
+            .into_iter()
+            .map(|i| self.id(i as u32))
+            .collect()
+    }
     pub fn ordered(&self, k: Pair, v: Value) -> Vec<u32> {
         self.selected
             .ordered((k.0, k.1, v.dashed))
