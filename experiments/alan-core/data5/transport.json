@@ -1,0 +1,304 @@
+{
+  "cold": [
+    {
+      "connect": 0.6846140000016021,
+      "reused": false,
+      "total": 24.88563300000169
+    },
+    {
+      "connect": 0.7328950000010082,
+      "reused": false,
+      "total": 0.948314000001119
+    },
+    {
+      "connect": 0.6235430000015185,
+      "reused": false,
+      "total": 1.3577800000020943
+    },
+    {
+      "connect": 0.49419200000193086,
+      "reused": false,
+      "total": 0.8594029999985651
+    },
+    {
+      "connect": 0.6211399999992864,
+      "reused": false,
+      "total": 0.8196940000016184
+    },
+    {
+      "connect": 0.7122140000028594,
+      "reused": false,
+      "total": 0.9375780000009399
+    },
+    {
+      "connect": 0.47268999999869266,
+      "reused": false,
+      "total": 0.6768120000015188
+    },
+    {
+      "connect": 0.3590619999995397,
+      "reused": false,
+      "total": 0.5528689999991911
+    },
+    {
+      "connect": 0.30016499999692314,
+      "reused": false,
+      "total": 0.43337199999950826
+    },
+    {
+      "connect": 0.3672930000029737,
+      "reused": false,
+      "total": 0.5038560000029975
+    },
+    {
+      "connect": 0.4128119999986666,
+      "reused": false,
+      "total": 0.549724000000424
+    },
+    {
+      "connect": 0.48289500000100816,
+      "reused": false,
+      "total": 0.6724949999988894
+    },
+    {
+      "connect": 0.3982499999983702,
+      "reused": false,
+      "total": 0.5454279999976279
+    },
+    {
+      "connect": 0.3178509999997914,
+      "reused": false,
+      "total": 0.6327969999983907
+    },
+    {
+      "connect": 0.34629300000233343,
+      "reused": false,
+      "total": 0.49384099999952014
+    },
+    {
+      "connect": 0.24363099999754922,
+      "reused": false,
+      "total": 0.3502389999994193
+    },
+    {
+      "connect": 0.23935399999754736,
+      "reused": false,
+      "total": 0.44390699999712524
+    },
+    {
+      "connect": 0.3773490000021411,
+      "reused": false,
+      "total": 1.0089640000005602
+    },
+    {
+      "connect": 0.5264900000001944,
+      "reused": false,
+      "total": 0.7252939999998489
+    },
+    {
+      "connect": 0.38324699999793665,
+      "reused": false,
+      "total": 0.5508850000005623
+    }
+  ],
+  "warm": [
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 1.6297530000010738
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.48828299999877345
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 1.1108950000016193
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.5055089999987104
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.3287270000000717
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.2862639999984822
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.3156380000000354
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.272623000000749
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 2.4775689999987662
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.3467530000016268
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.2992030000023078
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.28590299999996205
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.27395500000056927
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.27374500000223634
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.2759180000030028
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.30078599999978906
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.5512559999988298
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.3372589999999036
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 1.4711379999971541
+    },
+    {
+      "connect": 0,
+      "reused": true,
+      "total": 0.3636580000020331
+    }
+  ],
+  "samples": [
+    {
+      "mode": "delta",
+      "i": 0,
+      "raw": 2070,
+      "gzip": 738
+    },
+    {
+      "mode": "delta",
+      "i": 1,
+      "raw": 2320,
+      "gzip": 867
+    },
+    {
+      "mode": "delta",
+      "i": 2,
+      "raw": 1594,
+      "gzip": 600
+    },
+    {
+      "mode": "delta",
+      "i": 3,
+      "raw": 2261,
+      "gzip": 791
+    },
+    {
+      "mode": "delta",
+      "i": 4,
+      "raw": 2481,
+      "gzip": 808
+    },
+    {
+      "mode": "delta",
+      "i": 5,
+      "raw": 1734,
+      "gzip": 592
+    },
+    {
+      "mode": "delta",
+      "i": 6,
+      "raw": 1517,
+      "gzip": 531
+    },
+    {
+      "mode": "delta",
+      "i": 7,
+      "raw": 1899,
+      "gzip": 602
+    },
+    {
+      "mode": "full",
+      "i": 0,
+      "raw": 150012,
+      "gzip": 46173
+    },
+    {
+      "mode": "full",
+      "i": 1,
+      "raw": 151794,
+      "gzip": 46955
+    },
+    {
+      "mode": "full",
+      "i": 2,
+      "raw": 150012,
+      "gzip": 46173
+    },
+    {
+      "mode": "full",
+      "i": 3,
+      "raw": 151541,
+      "gzip": 46768
+    },
+    {
+      "mode": "full",
+      "i": 4,
+      "raw": 153425,
+      "gzip": 47432
+    },
+    {
+      "mode": "full",
+      "i": 5,
+      "raw": 151896,
+      "gzip": 46844
+    },
+    {
+      "mode": "full",
+      "i": 6,
+      "raw": 150333,
+      "gzip": 46287
+    },
+    {
+      "mode": "full",
+      "i": 7,
+      "raw": 148449,
+      "gzip": 45576
+    }
+  ]
+}

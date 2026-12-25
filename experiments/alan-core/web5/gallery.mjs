@@ -29,29 +29,25 @@ async function record(c, name) {
   return async () => {
     await c.send("Page.stopScreencast");
     const end = Date.now() / 1000;
-    const list = frames
-      .map(
-        ({ file, t }, i) =>
-          "file " +
-          file +
-          "\nduration " +
-          Math.max(0.001, (frames[i + 1]?.t ?? end) - t),
-      )
-      .join("\n");
-    fs.writeFileSync(
-      dir + "/times",
-      list + "\nfile " + frames.at(-1).file + "\n",
-    );
+    // Frame delivery is irregular. Hold the most recent image at each
+    // wall-clock tick, including idle intervals. Hard links avoid copying.
+    let index = 0;
+    const ticks = Math.ceil(20 * (end - frames[0].t));
+    for (let i = 0; i < ticks; i++) {
+      const time = frames[0].t + i / 20;
+      while (index + 1 < frames.length && frames[index + 1].t <= time) index++;
+      fs.linkSync(dir + "/" + frames[index].file, dir + "/tick" + i + ".jpg");
+    }
     execFileSync("ffmpeg", [
       "-v",
       "error",
       "-y",
-      "-f",
-      "concat",
+      "-framerate",
+      "20",
       "-i",
-      dir + "/times",
+      dir + "/tick%d.jpg",
       "-vf",
-      "fps=20,format=yuv420p",
+      "format=yuv420p",
       "-c:v",
       "libx264",
       "-threads",
@@ -120,54 +116,55 @@ async function trace(b) {
   await ctx.close();
 }
 if (process.argv[2] !== "history") {
-  await server("small", async (b) => {
-    const { p, ctx } = await open(
-      b,
-      "note=Commerce%20%20%C2%B7%20%20Snapshot%20V",
-    );
-    await shot(p, "initial");
-    await interact(p, node(0));
-    await interact(p, node(1));
-    await interact(p, node(5));
-    await shot(p, "expanded");
-    for (const [i, n] of [
-      [6, "teams"],
-      [1, "narrow"],
-      [2, "broad"],
-    ]) {
-      await interact(p, i);
-      await shot(p, n);
-    }
-    await interact(p, 0);
-    await interact(p, node(0));
-    await interact(p, node(0));
-    await shot(p, "restored");
-    await ctx.close();
-    await trace(b);
-    for (const rtt of [20, 100])
-      await clip(b, "remote" + rtt, rtt, "delta", [
+  if (process.argv[2] !== "remaining")
+    await server("small", async (b) => {
+      const { p, ctx } = await open(
+        b,
+        "record&note=Commerce%20%20%C2%B7%20%20Snapshot%20V",
+      );
+      await shot(p, "initial");
+      await interact(p, node(0));
+      await interact(p, node(1));
+      await interact(p, node(5));
+      await shot(p, "expanded");
+      for (const [i, n] of [
+        [6, "teams"],
+        [1, "narrow"],
+        [2, "broad"],
+      ]) {
+        await interact(p, i);
+        await shot(p, n);
+      }
+      await interact(p, 0);
+      await interact(p, node(0));
+      await interact(p, node(0));
+      await shot(p, "restored");
+      await ctx.close();
+      await trace(b);
+      for (const rtt of [20, 100])
+        await clip(b, "remote" + rtt, rtt, "delta", [
+          node(0),
+          node(1),
+          node(5),
+          "#hot",
+          node(15),
+          node(5),
+          node(1),
+          node(0),
+        ]);
+      await clip(b, "filters", 50, "delta", [
         node(0),
-        node(1),
         node(5),
-        "#hot",
-        node(15),
-        node(5),
-        node(1),
-        node(0),
+        1,
+        0,
+        2,
+        3,
+        6,
+        7,
+        9,
+        0,
       ]);
-    await clip(b, "filters", 50, "delta", [
-      node(0),
-      node(5),
-      1,
-      0,
-      2,
-      3,
-      6,
-      7,
-      9,
-      0,
-    ]);
-  });
+    });
   await server("wide", async (b) => {
     const { p, ctx } = await open(b, "note=160%20containers");
     await interact(p);
@@ -196,3 +193,15 @@ if (process.argv[2] !== "primary")
       node(0),
     ]),
   );
+
+if (!process.argv[2] || process.argv[2] === "remaining")
+  await server("software", async (b) => {
+    const { p, ctx, c } = await open(
+      b,
+      "note=10M%20leaves%20%C2%B7%2020%20ms%20setting",
+    );
+    await network(c, 20);
+    await interact(p);
+    await shot(p, "software");
+    await ctx.close();
+  });

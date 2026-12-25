@@ -1,5 +1,7 @@
 # ALAN Core laboratory
 
+[Experiment 5 report and demo commands](REPORT-5.md) · [Screenshots and short videos](data5/gallery/README.md)
+
 See [Experiment 4](REPORT-4.md) for incremental sessions, delta replay and materialisation coverage.
 
 Run `cargo test --release` with Node 24 (native TS stripping) and Rust stable.

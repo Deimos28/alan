@@ -283,8 +283,7 @@ fn main() {
         r#"{{"projection":"{}","edges":{},"trace":{:?},"fixture":{}}}"#,
         m.kind, m.edges, m.trace, m.fixture
     );
-    eprintln!("ready {} {} ms", m.kind, start.elapsed().as_millis());
-    transport::serve(|cmd| {
+    transport::serve(&m.kind, start, |cmd| {
         let t = Instant::now();
         if cmd == "info" {
             return Some((info.clone(), 0, 0));

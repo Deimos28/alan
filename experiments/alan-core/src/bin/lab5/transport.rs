@@ -6,8 +6,12 @@ use std::{
 };
 type Reply = Option<(String, u128, u128)>;
 type Job = (Instant, String, SyncSender<(Reply, u128)>);
-pub fn serve(mut handle: impl FnMut(&str) -> Reply) {
-    let listener = TcpListener::bind("127.0.0.1:4317").unwrap();
+pub fn serve(kind: &str, start: Instant, mut handle: impl FnMut(&str) -> Reply) {
+    let port = std::env::var("ALAN_PORT").map_or(4317, |s| {
+        s.parse::<u16>().expect("ALAN_PORT must be numeric")
+    });
+    let listener = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    eprintln!("ready {kind} {} ms", start.elapsed().as_millis());
     let (send, recv) = sync_channel::<Job>(8);
     std::thread::spawn(move || {
         for sock in listener.incoming().flatten() {
@@ -23,6 +27,9 @@ pub fn serve(mut handle: impl FnMut(&str) -> Reply) {
     }
 }
 fn connection(mut sock: TcpStream, tx: SyncSender<Job>) -> std::io::Result<()> {
+    let port = sock.local_addr()?.port();
+    let local = format!("localhost:{port}");
+    let ip = format!("127.0.0.1:{port}");
     sock.set_nodelay(true)?;
     sock.set_read_timeout(Some(Duration::from_secs(60)))?;
     let mut reader = BufReader::new(sock.try_clone()?);
@@ -48,9 +55,11 @@ fn connection(mut sock: TcpStream, tx: SyncSender<Job>) -> std::io::Result<()> {
             if let Some((name, v)) = h.trim().split_once(": ") {
                 match name.to_lowercase().as_str() {
                     "content-length" => len = v.parse().unwrap_or(4097),
-                    "host" => host = matches!(v, "127.0.0.1:4317" | "localhost:4317"),
+                    "host" => host = v == local || v == ip,
                     "origin" => {
-                        foreign = !matches!(v, "http://127.0.0.1:4317" | "http://localhost:4317")
+                        foreign = !v
+                            .strip_prefix("http://")
+                            .is_some_and(|host| host == local || host == ip)
                     }
                     _ => (),
                 }

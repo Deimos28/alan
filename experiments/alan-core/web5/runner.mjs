@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 import console from "node:console";
 const { chromium } = createRequire(import.meta.url)("playwright");
-const origin = "http://127.0.0.1:4317";
+export const origin = "http://127.0.0.1:" + (process.env.ALAN_PORT || 4317);
 const base = { viewport: { width: 1160, height: 760 }, deviceScaleFactor: 1 };
 export async function server(kind, fn) {
   const s = spawn("target/release/lab5", [kind], {
@@ -32,7 +32,12 @@ export async function server(kind, fn) {
       await browser.close();
     }
   } finally {
-    s.kill();
+    if (s.exitCode === null && s.signalCode === null) {
+      await new Promise((resolve) => {
+        s.once("exit", resolve);
+        s.kill();
+      });
+    }
   }
 }
 export async function open(browser, params = "", opts = {}) {
@@ -82,12 +87,30 @@ export async function correctness() {
           [[...closed], filter],
         );
       await verify();
-
+      const point = await p.evaluate(() => {
+        const { cy } = globalThis.lab;
+        const rect = cy.container().getBoundingClientRect();
+        const point = cy.$id("r0-5").renderedMidpoint();
+        return [rect.left + point.x, rect.top + point.y];
+      });
+      await p.mouse.click(...point);
+      await p.waitForFunction(() => globalThis.lab.ids?.length === 3);
+      assert.deepEqual(
+        (await p.evaluate(() => globalThis.lab.ids)).sort((a, b) => a - b),
+        [0, 1, 7],
+      );
+      await verify();
       for (const step of [
         0, 1, 5, 6, 0, 0, 5, 1, 0, 15, 20, 21, 25, 20, 10, 11, 10, 15, 25,
       ]) {
         const r = await interact(p, '[data-id="' + step + '"]');
         assert(!r.error, JSON.stringify(r));
+        assert(
+          await p.evaluate(
+            (x) => globalThis.lab.cy.$id("n" + x).selected(),
+            step,
+          ),
+        );
         if (!closed.delete(step)) closed.add(step);
         await verify();
       }
@@ -97,6 +120,31 @@ export async function correctness() {
         else filter = i;
         await verify();
       }
+      for (const [selector, minimum, hot] of [
+        ["#cut", 2, false],
+        ["#hot", 2, true],
+        ["#cut", 1, true],
+        ["#hot", 1, false],
+      ]) {
+        const result = await interact(p, selector);
+        assert(!result.error);
+        assert(
+          await p.evaluate(
+            ([minimum, hot]) => {
+              const { cy, edges } = globalThis.lab;
+              return [...edges].every(([id, [, , count, sum]]) => {
+                const e = cy.$id(id);
+                return count < minimum
+                  ? !e.length
+                  : e.length === 1 &&
+                      e.hasClass("traffic") === (hot && sum >= 200);
+              });
+            },
+            [minimum, hot],
+          ),
+        );
+      }
+      await verify();
       await p.evaluate(() => globalThis.lab.run("inspect", 0, 5));
       assert.deepEqual(
         (await p.evaluate(() => globalThis.lab.ids)).sort((a, b) => a - b),
