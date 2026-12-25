@@ -1,0 +1,11 @@
+{
+  "name": "alan-real-dataset",
+  "private": true,
+  "type": "module",
+  "description": "SCIP extraction and export scripts for experiment 5. Not part of the app build.",
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@scip-code/scip": "0.10.0",
+    "@sourcegraph/scip-typescript": "0.6.2"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "repo": "vscode",
+  "target": 10000,
+  "subset": [
+    "src/vs/workbench/contrib/chat/browser/widget",
+    "src/vs/workbench/contrib/chat/browser/agentSessions",
+    "src/vs/workbench/contrib/chat/browser/aiCustomization"
+  ],
+  "nodes": 10203,
+  "rows": 9065,
+  "perKind": {
+    "repo": 1,
+    "dir": 21,
+    "file": 477,
+    "class": 1749,
+    "function": 7955
+  },
+  "hierarchyColumns": [
+    "repo",
+    "dir1",
+    "dir2",
+    "dir3",
+    "dir4",
+    "dir5",
+    "dir6",
+    "dir7",
+    "dir8",
+    "dir9",
+    "dir10",
+    "file",
+    "class",
+    "function"
+  ],
+  "edges": {
+    "extractedPairs": 1102024,
+    "outsideSubset": 1078111,
+    "containerToContainer": 385,
+    "exported": 23528
+  },
+  "extractedKindPairsInSubset": {
+    "function–function": 14319,
+    "class–function": 7567,
+    "class–class": 1515,
+    "file–function": 378,
+    "class–file": 119,
+    "file–file": 15
+  },
+  "siblingLabelsRenamed": 434,
+  "csvBytes": 1839773
+}
