@@ -1,0 +1,38 @@
+{
+  "repo": "alan",
+  "target": "full",
+  "subset": "everything",
+  "nodes": 573,
+  "rows": 479,
+  "perKind": {
+    "repo": 1,
+    "dir": 4,
+    "file": 86,
+    "function": 342,
+    "class": 140
+  },
+  "hierarchyColumns": [
+    "repo",
+    "dir1",
+    "dir2",
+    "file",
+    "class",
+    "function"
+  ],
+  "edges": {
+    "extractedPairs": 1617,
+    "outsideSubset": 0,
+    "containerToContainer": 22,
+    "exported": 1595
+  },
+  "extractedKindPairsInSubset": {
+    "class–class": 164,
+    "class–function": 745,
+    "function–function": 351,
+    "class–file": 193,
+    "file–file": 12,
+    "file–function": 152
+  },
+  "siblingLabelsRenamed": 0,
+  "csvBytes": 47263
+}

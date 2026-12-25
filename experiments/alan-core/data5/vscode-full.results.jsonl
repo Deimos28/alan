@@ -1,0 +1,4 @@
+{"prefix":"vscode-full","mode":"import","nodes":162701,"edges":1060732,"rows":138215,"csvBytes":54270443,"csvOverLimit":false,"rowsOverLimit":false,"readMs":163.84,"parseMs":822.14,"projectionMs":8437.49,"mismatches":0,"heapMb":1028,"rssMb":1171}
+{"prefix":"vscode-full","mode":"toggles","nodes":162701,"edges":1060732,"rows":138215,"after20":{"visibleNodes":100,"solidEdges":68,"liftedEdges":56},"steps":100,"stepsPlanned":100,"allCollapsed":{"visibleNodes":1,"solidEdges":0,"liftedEdges":0},"initMs":1977.8,"p50":2239.27,"p95":2991.75,"max":3139.88,"over100ms":100,"final":{"visibleNodes":578,"solidEdges":569,"liftedEdges":1088}}
+{"prefix":"vscode-full","mode":"cytoscape","failed":124,"limitS":600,"stderr":""}
+{"prefix":"vscode-full","mode":"expanded","failed":124,"limitS":600,"stderr":""}

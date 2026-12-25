@@ -1,0 +1,149 @@
+{
+  "classLevelKinds": {
+    "interface": 81,
+    "type-alias": 51,
+    "class": 8
+  },
+  "fanout": {
+    "directory": {
+      "n": 5,
+      "mean": 18,
+      "p50": 8,
+      "p90": 61,
+      "p99": 61,
+      "max": 61
+    },
+    "file": {
+      "n": 86,
+      "mean": 4.78,
+      "p50": 3,
+      "p90": 12,
+      "p99": 23,
+      "max": 23
+    },
+    "fileNonEmpty": {
+      "n": 81,
+      "mean": 5.07,
+      "p50": 3,
+      "p90": 12,
+      "p99": 23,
+      "max": 23
+    },
+    "classWithFunctions": {
+      "n": 8,
+      "mean": 8.88,
+      "p50": 2,
+      "p90": 25,
+      "p99": 25,
+      "max": 25
+    },
+    "anyContainer": {
+      "n": 94,
+      "mean": 6.09,
+      "p50": 3,
+      "p90": 13,
+      "p99": 61,
+      "max": 61
+    }
+  },
+  "classesWithoutFunctions": 132,
+  "filesWithoutDefinitions": 5,
+  "leafDepth": {
+    "1": 1,
+    "2": 4,
+    "3": 245,
+    "4": 159,
+    "5": 70
+  },
+  "leafDepthSummary": {
+    "n": 479,
+    "mean": 3.61,
+    "p50": 3,
+    "p90": 5,
+    "p99": 5,
+    "max": 5
+  },
+  "fileDepth": {
+    "n": 86,
+    "mean": 2.3,
+    "p50": 2,
+    "p90": 3,
+    "p99": 3,
+    "max": 3
+  },
+  "pairs": 1617,
+  "references": 10423,
+  "pairsPerFunction": 4.73,
+  "functionDegree": {
+    "n": 342,
+    "mean": 4.68,
+    "p50": 3,
+    "p90": 10,
+    "p99": 27,
+    "max": 99
+  },
+  "functionDegreeBuckets": {
+    "0": 28,
+    "1": 73,
+    "2-3": 107,
+    "64-127": 1,
+    "4-7": 71,
+    "8-15": 47,
+    "16-31": 15
+  },
+  "classDegree": {
+    "n": 140,
+    "mean": 9.04,
+    "p50": 5,
+    "p90": 23,
+    "p99": 52,
+    "max": 66
+  },
+  "fileDegree": {
+    "n": 86,
+    "mean": 4.29,
+    "p50": 2,
+    "p90": 13,
+    "p99": 22,
+    "max": 22
+  },
+  "degreeAllEndpoints": {
+    "n": 568,
+    "mean": 5.69,
+    "p50": 3,
+    "p90": 14,
+    "p99": 33,
+    "max": 99
+  },
+  "degreeBuckets": {
+    "0": 62,
+    "1": 97,
+    "16-31": 42,
+    "2-3": 147,
+    "64-127": 2,
+    "4-7": 128,
+    "8-15": 86,
+    "32-63": 4
+  },
+  "share": {
+    "sameClass": 0.0266,
+    "sameFile": 0.3067,
+    "sameDirectory": 0.8862,
+    "samePackage": 0.5275
+  },
+  "packageRoot": "src",
+  "lcaDepth": {
+    "1": 764,
+    "2": 582,
+    "3": 228,
+    "4": 43
+  },
+  "endpointKinds": {
+    "class–class": 164,
+    "class–function": 745,
+    "function–function": 351,
+    "class–file": 193,
+    "file–file": 12,
+    "file–function": 152
+  }
+}

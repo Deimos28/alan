@@ -1,0 +1,51 @@
+{
+  "repo": "vscode",
+  "target": 1000,
+  "subset": [
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatThinkingContentPart.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/workPresentation",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatQuestionCarouselPart.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatSubagentContentPart.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatSubagentOpenChat.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/codeBlockPart.ts"
+  ],
+  "nodes": 917,
+  "rows": 809,
+  "perKind": {
+    "repo": 1,
+    "dir": 10,
+    "file": 42,
+    "class": 114,
+    "function": 750
+  },
+  "hierarchyColumns": [
+    "repo",
+    "dir1",
+    "dir2",
+    "dir3",
+    "dir4",
+    "dir5",
+    "dir6",
+    "dir7",
+    "dir8",
+    "dir9",
+    "file",
+    "class",
+    "function"
+  ],
+  "edges": {
+    "extractedPairs": 1102024,
+    "outsideSubset": 1100247,
+    "containerToContainer": 41,
+    "exported": 1736
+  },
+  "extractedKindPairsInSubset": {
+    "class–class": 97,
+    "class–function": 354,
+    "function–function": 1325,
+    "class–file": 1
+  },
+  "siblingLabelsRenamed": 434,
+  "csvBytes": 168965
+}

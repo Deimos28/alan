@@ -1,0 +1,25 @@
+{
+  "index": [
+    "alan.scip",
+    "alan.scip"
+  ],
+  "documents": 86,
+  "occurrences": 49572,
+  "nodes": {
+    "file": 86,
+    "class": 140,
+    "function": 342
+  },
+  "references": 41481,
+  "dropped": {
+    "definitions": 8091,
+    "local": 10617,
+    "external": 16198,
+    "importStatement": 809,
+    "self": 1655,
+    "ancestor": 1779
+  },
+  "keptReferences": 10423,
+  "distinctPairs": 1617,
+  "filesNotReadForImportFilter": 0
+}
