@@ -406,6 +406,14 @@ fixed yet. Keep one-liners; the goal is to remember, not to plan.
   visually; alternatives (single neutral colour + tooltip) lost too
   much information. If the badge cluttering becomes an issue at zoom,
   hiding it below a zoom threshold is reasonable.
+- **Large imports open as an overview, on one fixed number.** Above
+  2,000 canonical elements a fresh import (or a rebuilt projection)
+  starts with every container collapsed and the single-child chain at
+  the top opened ([DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸
+  "Initial state for large imports"). No viewport or density heuristic
+  on purpose — the rule has to be explainable in one sentence. If users
+  want the overview to open one level further when it is small, that is
+  a second number and needs the visible edge count, which is not free.
 - **No "edit rule order across properties".** Rules are reordered
   inside their property cascade; cross-property reordering isn't a
   thing the cascade respects, so the UI doesn't expose it. Don't add

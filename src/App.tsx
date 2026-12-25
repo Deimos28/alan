@@ -36,6 +36,7 @@ import { evaluate, makeClock } from "./expr/eval";
 import SearchBox, { type SearchMode } from "./ui/SearchBox";
 import LayoutMenu, { type LayoutName } from "./ui/LayoutMenu";
 import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
+import { initialCollapsed, exceedsOverviewBudget } from "./initialCollapse";
 import ViewSwitcher from "./ViewSwitcher";
 import SectionHeader from "./ui/SectionHeader";
 import { runStylePipeline, type RuleStats } from "./pipeline";
@@ -422,11 +423,28 @@ export default function App() {
     const newGraph = buildGraphFromProjection(effectiveRawData, newProjection, currentGraph);
 
     const newStableKeyMap = buildStableNodeKeyMap(newGraph.nodes);
-    const newCollapsed = new Set(
-      newGraph.nodes
-        .filter((n) => collapsedKeys.has(newStableKeyMap.get(n.id)!))
-        .map((n) => n.id),
-    );
+    let newCollapsed: Set<string>;
+    if (exceedsOverviewBudget(newGraph)) {
+      // Large graph: containers the user has not seen yet start collapsed
+      // (see initialCollapse.ts). Containers that survive the projection
+      // change keep the state they had — expanded stays expanded.
+      const oldKeys = new Set(oldStableKeyMap.values());
+      const stillExpanded = new Set(
+        newGraph.nodes
+          .filter((n) => {
+            const key = newStableKeyMap.get(n.id)!;
+            return oldKeys.has(key) && !collapsedKeys.has(key);
+          })
+          .map((n) => n.id),
+      );
+      newCollapsed = initialCollapsed(newGraph, stillExpanded);
+    } else {
+      newCollapsed = new Set(
+        newGraph.nodes
+          .filter((n) => collapsedKeys.has(newStableKeyMap.get(n.id)!))
+          .map((n) => n.id),
+      );
+    }
 
     mutate((draft) => {
       const view = draft.views.find((v) => v.id === draft.activeViewId);
@@ -629,7 +647,9 @@ export default function App() {
       activeViewId: newView.id,
       rawData: rawDataNew,
     });
-    setAppState({ selected: new Set(), collapsed: new Set(), hoveredId: null });
+    // Small imports open fully expanded, as always. Above the element
+    // budget the import opens as a collapsed overview (initialCollapse.ts).
+    setAppState({ selected: new Set(), collapsed: initialCollapsed(newGraph), hoveredId: null });
     setPendingCsv(null);
   }, [replaceAll]);
 

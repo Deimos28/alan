@@ -151,6 +151,30 @@ After import, the canonical graph is built and rendered. The Data section
 shows the imported rows; the Projection section reflects the hierarchy you
 chose; the Formatting Rules section is empty.
 
+#### Large imports open as an overview
+
+A small import opens fully expanded: every node and every edge is on the
+canvas. A large one would be unreadable that way, and slow, so it opens
+**collapsed to an overview** instead.
+
+- **Where the line is.** More than **2,000 elements** (nodes plus edges)
+  in the imported graph. At or below that, nothing changes.
+- **What you see.** Every container starts collapsed, except the chain of
+  single-child containers at the top, which is opened for you. For a
+  repository imported as `vscode / src / vs / …` the three outer folders
+  are opened and you start on the children of `vs`, each one a collapsed
+  box, with dashed edges between them.
+- **From there** expand what you care about: chevrons in the tree, or
+  double-click a box on the canvas (see
+  [Collapsing and expanding](#collapsing-and-expanding)).
+- **Changing the projection** of a large graph follows the same rule:
+  containers that already existed keep the state you left them in, and
+  containers that are new start collapsed.
+
+The overview is only a starting state. Nothing is removed from the data,
+and a saved session reopens exactly as you saved it, however much was
+expanded.
+
 The original file is **not embedded** in the app state — it is parsed
 into an in-memory data source, which becomes the source of truth for
 projection rebuilds.
@@ -159,7 +183,9 @@ projection rebuilds.
 
 Drag-and-drop or **Load…** the `.zip`. ALAN restores the full session:
 data, schema, derived columns, projections, rules, manual overrides,
-layouts, viewports.
+layouts, viewports, and which containers were collapsed. A saved session
+always reopens in the collapse state it was saved in; the large-import
+overview above applies to fresh CSV imports only.
 
 If the file is corrupt or version-skewed, a dismissible banner appears at
 the top of the workspace with a user-readable error. The app remains in

@@ -238,6 +238,9 @@ src/
   visibility.ts            computeHiddenIds, computeVisualLeaves,
                            computeLiftedEdges, computeVisibility (steps 5/6/7
                            of the render pipeline; see §5 + §7).
+  initialCollapse.ts       initialCollapsed, OVERVIEW_ELEMENT_BUDGET — the
+                           collapse state a freshly built graph opens in
+                           (§5 ▸ "Initial state for large imports").
   pipeline.ts              runStylePipeline — orchestrates aggregation, rule
                            evaluation, and runtimeRenderState writes. Returns
                            ruleHidden* sets and ruleStats (§6).
@@ -359,6 +362,45 @@ add/update/remove diff against the canonical graph; lifted edges are
 synthesised inside its body. Selection sync, tree-hover highlight, and
 display:none for hidden / culled nodes/edges all happen inside renderGraph
 in that order.
+
+### Initial state for large imports
+
+A graph built by a fresh CSV import used to open with nothing collapsed.
+That state does not scale: every canonical element is on the canvas, and
+`computeVisibility`'s Step 5 shadow check tests each container-touching
+edge against every edge. Measured on a graph extracted from vscode (Node,
+headless): 12 ms at 917 nodes / 1,736 edges, 90 ms at 3,152 / 6,254,
+0.9 s at 10,203 / 23,528, and no result after ten minutes at 102,868 /
+375,947.
+
+So `initialCollapsed(graph)` in
+[src/initialCollapse.ts](src/initialCollapse.ts) decides the opening state:
+
+- **Budget.** `OVERVIEW_ELEMENT_BUDGET = 2000` canonical elements (nodes +
+  edges). At or below it the function returns the empty set and behaviour
+  is exactly what it was. It is one fixed number on purpose — no viewport
+  or density heuristics.
+- **Overview.** Above the budget every container is collapsed, except the
+  **top chain**: while exactly one node is showing and it is a container,
+  it is opened. `vscode › src › vs` opens all three; the overview is the
+  children of `vs`.
+- **No visibility pass.** The decision is made from node and edge counts
+  and the parent links alone. It must never call `computeVisibility` on
+  the expanded graph — that call is the failure it exists to avoid. A test
+  pins this.
+
+Call sites, both in App.tsx:
+
+- `handleCsvImport` — the collapse state of a new import.
+- `handleApplyProjection` — when the rebuilt graph is over the budget,
+  containers that survive the change (same stable key) keep their state
+  and every other container starts collapsed
+  (`initialCollapsed(graph, keepExpanded)`). Under the budget the old
+  rule applies: only what was collapsed stays collapsed.
+
+Loading a `.buda.zip` does **not** go through this: a saved session
+restores its saved `collapsed` set verbatim (§12), including a fully
+expanded one.
 
 `applyRuleHighlight(cy, ids)` is a SEPARATE renderer entry point that
 toggles the `.rule-hover-match` class on the elements matching the
