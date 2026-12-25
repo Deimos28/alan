@@ -177,6 +177,7 @@ pub mod attributes;
 pub mod cache;
 pub mod cut;
 pub mod endpoints;
+pub mod explore;
 pub mod range;
 pub mod reporting;
 pub mod workloads;

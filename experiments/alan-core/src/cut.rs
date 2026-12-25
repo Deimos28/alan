@@ -1,14 +1,29 @@
 //! Sparse mixed-depth view. Only toggled containers and displayed edges
 //! require per-session state. Expanded descendants survive a parent close.
 use super::{cache::Cache, range::Index, workloads::*, *};
-use std::{collections::HashSet, time::Instant};
+use std::collections::HashSet;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+// Inner phase clocks are optional diagnostics, unavailable on bare WASM.
+#[cfg(target_arch = "wasm32")]
+struct Instant;
+#[cfg(target_arch = "wasm32")]
+impl Instant {
+    fn now() -> Self {
+        Self
+    }
+    fn elapsed(&self) -> std::time::Duration {
+        std::time::Duration::ZERO
+    }
+}
 
 #[derive(Default)]
 pub struct Cut {
     threshold: Option<usize>,
     pub groups: Groups,
     neighbors: HashMap<u32, HashSet<u32>>,
-    open: HashSet<u32>,
+    pub(crate) open: HashSet<u32>,
+    pub(crate) journal: Option<Vec<Key>>,
 }
 impl Cut {
     /// Use subdivision at or above the specified sibling count.
@@ -61,6 +76,9 @@ impl Cut {
     }
     fn link(&mut self, g: &Graph, x: u32, y: u32, w: u32) {
         let key = Self::key(g, x, y);
+        if let Some(j) = &mut self.journal {
+            j.push(key)
+        }
         *self.groups.entry(key).or_default() += w;
         self.neighbors.entry(x).or_default().insert(y);
         self.neighbors.entry(y).or_default().insert(x);
@@ -73,6 +91,9 @@ impl Cut {
                 row.remove(&x);
                 if row.is_empty() {
                     self.neighbors.remove(&y);
+                }
+                if let Some(j) = &mut self.journal {
+                    j.push(Self::key(g, x, y))
                 }
                 out.push((y, self.groups.remove(&Self::key(g, x, y)).unwrap()))
             }
@@ -91,7 +112,7 @@ impl Cut {
     pub fn toggle(&mut self, g: &Graph, index: &Index, x: u32, m: &mut Metrics) {
         self.cached(g, index, x, m, None)
     }
-    fn visible(&self, g: &Graph, mut x: u32) -> bool {
+    pub(crate) fn visible(&self, g: &Graph, mut x: u32) -> bool {
         while g.parent[x as usize] != x {
             x = g.parent[x as usize];
             if !self.open.contains(&x) {

@@ -1,5 +1,7 @@
 # ALAN Core laboratory
 
+See [Experiment 4](REPORT-4.md) for incremental sessions, delta replay and materialisation coverage.
+
 Run `cargo test --release` with Node 24 (native TS stripping) and Rust stable.
 The oracle loads the application’s actual visibility module. Inputs are trusted DFS-preorder forests with self-parent roots, stable u32 edge positions and fixed rule masks. Call `View::new` once masks are set. Keep the snapshot immutable. Groups count canonical identities per undirected pair and dash state. Use Graph::ids on demand for inspector order.
 

@@ -249,3 +249,14 @@ impl Search<'_> {
     }
 }
 pub mod weights;
+impl Index {
+    /// Logical array payloads in bytes, excluding vector headers and slack.
+    pub fn payload(&self) -> [usize; 4] {
+        [
+            self.levels.iter().map(|l| 8 * l.ones.len()).sum(),
+            self.levels.iter().map(|l| 4 * l.prefix.len()).sum(),
+            4 * self.offsets.len(),
+            4 * self.ids.len(),
+        ]
+    }
+}

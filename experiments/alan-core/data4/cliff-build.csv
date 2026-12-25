@@ -1,0 +1,3 @@
+mode,dist,n,seed,trace,percent,index_ms,weights_ms,rss,peak,session,history,final_rss
+clear,uniform,10000000,42,mixed,0,21221,15121,5205905408,5205905408,3157788,1949696,5212631040
+fresh,uniform,10000000,42,mixed,0,15169,10626,5205929984,5205929984,3154524,0,5209288704

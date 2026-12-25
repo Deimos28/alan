@@ -10,9 +10,9 @@ use super::{
 pub struct Endpoints {
     pub graph: Graph,
     pub index: Index,
-    node: Vec<u32>,
-    point: Vec<u32>,
-    owner: Vec<u32>,
+    pub(crate) node: Vec<u32>,
+    pub(crate) point: Vec<u32>,
+    pub(crate) owner: Vec<u32>,
 }
 impl Endpoints {
     pub fn build(parent: Vec<u32>, mut edges: Vec<Pair>) -> Self {
@@ -57,11 +57,11 @@ impl Endpoints {
     pub fn toggle(&self, v: &mut Cut, x: usize, m: &mut Metrics) {
         v.toggle(&self.graph, &self.index, self.node[x], m)
     }
-    fn direct(&self, a: u32, b: u32, m: &mut Metrics) -> u32 {
+    pub(crate) fn direct(&self, a: u32, b: u32, m: &mut Metrics) -> u32 {
         let (a, b) = pair(self.point[a as usize], self.point[b as usize]);
         self.index.rectangle(&self.graph, (a, a + 1), (b, b + 1), m)
     }
-    fn crossing(&self, a: u32, b: u32, m: &mut Metrics) -> u32 {
+    pub(crate) fn crossing(&self, a: u32, b: u32, m: &mut Metrics) -> u32 {
         let (x, y) = pair(self.node[a as usize], self.node[b as usize]);
         let g = &self.graph;
         let (u, v) = (g.end[x as usize], g.end[y as usize]);
