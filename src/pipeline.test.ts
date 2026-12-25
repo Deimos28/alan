@@ -9,7 +9,8 @@
 // ---------------------------------------------------------------------------
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { runStylePipeline } from "./pipeline";
+import * as fc from "fast-check";
+import { runStylePipeline, createStylePipelineMemo, type StylePipelineInputs } from "./pipeline";
 import { runtimeRenderState, PALETTE, SIZE_PX } from "./styling";
 import { emptyViewRuleSets } from "./styling";
 import type { ViewRuleSets, ManualOverrides } from "./styling";
@@ -505,5 +506,192 @@ describe("runStylePipeline — ruleStats", () => {
     const { ruleStats } = runStylePipeline(graph, ruleSets, {}, rows, schema, SEP);
     expect(ruleStats.matches.get("eR")).toEqual(new Set(["e1"]));
     expect(ruleStats.wins.get("eR")).toEqual(new Set(["e1"]));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// createStylePipelineMemo — skip the pass when none of its inputs changed
+// ---------------------------------------------------------------------------
+
+describe("createStylePipelineMemo", () => {
+  const blueRule: ViewRuleSets = {
+    ...emptyViewRuleSets(),
+    nodeColour: [{ id: "r1", predicate: "TRUE", property: "nodeColour", value: "blue" }],
+  };
+
+  function mkInputs(over: Partial<StylePipelineInputs> = {}): StylePipelineInputs {
+    return {
+      graph: mkGraph([mkGroup("root"), mkLeaf("n1", "r1", "root")]),
+      ruleSets: blueRule,
+      manualOverrides: {},
+      augRows: [mkRow("r1")],
+      schema: {},
+      separator: SEP,
+      projection: [],
+      ...over,
+    };
+  }
+
+  it("runs the pass on the first call", () => {
+    const run = createStylePipelineMemo();
+    const { result, reran } = run(mkInputs());
+    expect(reran).toBe(true);
+    expect(runtimeRenderState.get("n1")?.colour).toBe(PALETTE["blue"]);
+    expect(result.ruleStats.matches.get("r1")).toEqual(new Set(["root", "n1"]));
+  });
+
+  it("returns the same result object, without touching the cache, when no input changed", () => {
+    const run = createStylePipelineMemo();
+    const inputs = mkInputs();
+    const first = run(inputs);
+    const cached = runtimeRenderState.get("n1");
+
+    // A different wrapper object around the same seven inputs: what App
+    // builds on every render.
+    const second = run({ ...inputs });
+
+    expect(second.reran).toBe(false);
+    expect(second.result).toBe(first.result);
+    // Not cleared and refilled: the very same entry is still there.
+    expect(runtimeRenderState.get("n1")).toBe(cached);
+  });
+
+  // One case per input. Each replaces exactly one of the seven with a new
+  // value and expects a fresh pass: an input left out of the comparison
+  // would show up here as a stale result.
+  const changes: [keyof StylePipelineInputs, (i: StylePipelineInputs) => Partial<StylePipelineInputs>][] = [
+    ["graph",           (i) => ({ graph: { ...i.graph } })],
+    ["ruleSets",        (i) => ({ ruleSets: { ...i.ruleSets } })],
+    ["manualOverrides", () => ({ manualOverrides: {} })],
+    ["augRows",         (i) => ({ augRows: [...i.augRows] })],
+    ["schema",          () => ({ schema: {} })],
+    ["separator",       () => ({ separator: "|" })],
+    ["projection",      () => ({ projection: ["level_1"] })],
+  ];
+  it.each(changes)("re-runs the pass when %s is replaced", (_name, change) => {
+    const run = createStylePipelineMemo();
+    const inputs = mkInputs();
+    const first = run(inputs);
+    const second = run({ ...inputs, ...change(inputs) });
+    expect(second.reran).toBe(true);
+    expect(second.result).not.toBe(first.result);
+  });
+
+  it("compares the projection by content: an equal list built afresh does not re-run", () => {
+    const run = createStylePipelineMemo();
+    const inputs = mkInputs({ projection: ["level_1", "level_2"] });
+    run(inputs);
+    expect(run({ ...inputs, projection: ["level_1", "level_2"] }).reran).toBe(false);
+    expect(run({ ...inputs, projection: ["level_2", "level_1"] }).reran).toBe(true);
+    expect(run({ ...inputs, projection: ["level_2"] }).reran).toBe(true);
+  });
+
+  it("picks up a changed rule: the new pass replaces the cached styles", () => {
+    const run = createStylePipelineMemo();
+    const inputs = mkInputs();
+    run(inputs);
+    const red: ViewRuleSets = {
+      ...emptyViewRuleSets(),
+      nodeColour: [{ id: "r2", predicate: "TRUE", property: "nodeColour", value: "red" }],
+    };
+    const { result } = run({ ...inputs, ruleSets: red });
+    expect(runtimeRenderState.get("n1")?.colour).toBe(PALETTE["red"]);
+    expect(result.ruleStats.matches.has("r1")).toBe(false);
+  });
+
+  it("re-runs when another caller has overwritten runtimeRenderState in between", () => {
+    const run = createStylePipelineMemo();
+    const inputs = mkInputs();
+    run(inputs);
+
+    // Someone else runs the pipeline on a different graph. The singleton
+    // cache now describes that graph, not ours.
+    runStylePipeline(mkGraph([mkLeaf("other", "r9")]), emptyViewRuleSets(), {}, [], {}, SEP);
+    expect(runtimeRenderState.has("n1")).toBe(false);
+
+    const again = run(inputs);
+    expect(again.reran).toBe(true);
+    expect(runtimeRenderState.get("n1")?.colour).toBe(PALETTE["blue"]);
+  });
+
+  it("two memos sharing the cache never serve a pass the other one replaced", () => {
+    const runA = createStylePipelineMemo();
+    const runB = createStylePipelineMemo();
+    const a = mkInputs();
+    const b = mkInputs({ graph: mkGraph([mkLeaf("b1", "r1")]) });
+
+    runA(a);
+    runB(b);
+    expect(runA(a).reran).toBe(true);   // B replaced A's pass
+    expect(runtimeRenderState.has("n1")).toBe(true);
+    expect(runB(b).reran).toBe(true);   // and A replaced B's
+    expect(runtimeRenderState.has("b1")).toBe(true);
+    expect(runB(b).reran).toBe(false);  // undisturbed since
+  });
+
+  // The memo must be indistinguishable from calling runStylePipeline every
+  // time, whatever the order in which inputs repeat or change.
+  it("matches an unmemoised pass after any sequence of repeated and changed inputs", () => {
+    const graphs = [
+      mkGraph([mkGroup("root"), mkLeaf("n1", "r1", "root"), mkLeaf("n2", "r2", "root")]),
+      mkGraph([mkLeaf("n1", "r1")]),
+      mkGraph([mkGroup("g"), mkLeaf("n3", "r2", "g")]),
+    ];
+    const ruleSetsPool: ViewRuleSets[] = [
+      emptyViewRuleSets(),
+      blueRule,
+      {
+        ...emptyViewRuleSets(),
+        nodeVisibility: [{ id: "h", predicate: "kind = 'x'", property: "nodeVisibility", value: "hidden" }],
+        nodeSize: [{ id: "s", predicate: "TRUE", property: "nodeSize", value: "xl" }],
+      },
+    ];
+    const overridesPool: ManualOverrides[] = [{}, { n1: { nodeColour: "red" } }];
+    const rowsPool: RawRow[][] = [
+      [mkRow("r1", { kind: "x" }), mkRow("r2", { kind: "y" })],
+      [mkRow("r1", { kind: "y" }), mkRow("r2", { kind: "x" })],
+    ];
+    const schema: Schema = { kind: "string" };
+
+    const inputsOf = (s: { g: number; r: number; o: number; d: number }): StylePipelineInputs => ({
+      graph: graphs[s.g], ruleSets: ruleSetsPool[s.r], manualOverrides: overridesPool[s.o],
+      augRows: rowsPool[s.d], schema, separator: SEP, projection: [],
+    });
+    const keyOf = (s: { g: number; r: number; o: number; d: number }) => `${s.g}/${s.r}/${s.o}/${s.d}`;
+
+    // The reference: every combination, evaluated once by the plain
+    // pipeline before any memo exists. Computing it inside the property
+    // would overwrite the cache between memo calls and force every call to
+    // re-run, which is the behaviour under test.
+    const reference = new Map<string, { result: ReturnType<typeof runStylePipeline>; cache: Map<string, unknown> }>();
+    for (let g = 0; g < graphs.length; g++) for (let r = 0; r < ruleSetsPool.length; r++)
+      for (let o = 0; o < overridesPool.length; o++) for (let d = 0; d < rowsPool.length; d++) {
+        const i = inputsOf({ g, r, o, d });
+        const result = runStylePipeline(i.graph, i.ruleSets, i.manualOverrides, i.augRows, i.schema, i.separator, i.projection);
+        reference.set(keyOf({ g, r, o, d }), { result, cache: new Map(runtimeRenderState) });
+      }
+
+    const step = fc.record({
+      g: fc.nat(graphs.length - 1),
+      r: fc.nat(ruleSetsPool.length - 1),
+      o: fc.nat(overridesPool.length - 1),
+      d: fc.nat(rowsPool.length - 1),
+    });
+
+    fc.assert(fc.property(fc.array(step, { minLength: 1, maxLength: 25 }), (steps) => {
+      const run = createStylePipelineMemo();
+      let previous: string | null = null;
+      for (const s of steps) {
+        const { result, reran } = run(inputsOf(s));
+        const expected = reference.get(keyOf(s))!;
+
+        // It skips exactly when the step repeats the one before it …
+        expect(reran).toBe(previous !== keyOf(s));
+        // … and either way the caller sees what a full pass would give.
+        expect(result).toEqual(expected.result);
+        expect(new Map(runtimeRenderState)).toEqual(expected.cache);
+        previous = keyOf(s);
+      }
+    }));
   });
 });

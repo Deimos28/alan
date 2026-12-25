@@ -14,8 +14,10 @@ DEVELOPPER.md §14).
 - `results/*.json` — raw output of every run quoted in those two files.
   `A` is the original renderer, `B` visible-only, `C` incremental;
   `Cnb` and `Cpa` are C without `cy.batch` and with one `add` per
-  element; `D` is C plus [prototype-skip-style-pipeline.patch](prototype-skip-style-pipeline.patch),
-  which is not part of the app.
+  element; `D` is C plus a throw-away prototype of skipping the style
+  pipeline, since removed; `E` is the version of that change that
+  shipped, and `C-ref` is C measured again on E's machine
+  (RESULTS.md §11).
 
 ## Running it
 

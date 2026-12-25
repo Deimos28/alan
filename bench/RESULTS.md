@@ -314,12 +314,12 @@ On the 10k sample, per toggle, C:
 To size the first item, the pipeline effect was split in a throw-away
 build (`D`): the pipeline runs when one of its own inputs changes, and a
 change of `appState` alone re-renders with the styles already computed.
-That also removes the second React commit. **It is not part of this
+That also removes the second React commit. **It was not part of that
 branch** — the brief was to report and stop if the expected target was
-missed — and it has no tests of its own beyond the existing suites
-passing. The change is kept as a patch so the measurement can be
-repeated: [prototype-skip-style-pipeline.patch](prototype-skip-style-pipeline.patch)
-(`git apply` it, build, run the harness).
+missed. It has since been built properly, with tests, and measured
+again: section 11. The throw-away patch is no longer in the repository
+(it does not apply to the current `App.tsx`); `results/D-*.json` are its
+raw data.
 
 | 10k sample | n | Correct frame | Frame work | Writes p50 |
 | --- | ---: | ---: | ---: | ---: |
@@ -365,6 +365,10 @@ pipeline. Its effect shows where the pipeline is small or removed: at
 
 ## 10. Not measured
 
+Sections 1 to 9 describe A, B and C as they were measured. Section 11
+was added later and supersedes two lines below: selection and hover no
+longer take the pipeline path.
+
 - Hardware-accelerated rendering, other browsers, a physical display.
 - The fully expanded state of a large graph (a known failure; large
   imports now open collapsed).
@@ -377,3 +381,86 @@ pipeline. Its effect shows where the pipeline is small or removed: at
   same path as a toggle: the pipeline, then `renderGraph` with a handful
   of writes.
 - Memory.
+
+## 11. The style pass skipped when its inputs did not change (E)
+
+**E** is C plus one change: `App.tsx` calls the style pipeline through a
+memo (`createStylePipelineMemo` in `src/pipeline.ts`), which returns its
+previous result when the graph, the rules, the overrides, the data, the
+schema and the projection are the objects it last saw. Expand, collapse,
+selection and hover change none of them. React state fed by the pass
+(`ruleStats`, the pipeline version) is set only after a fresh pass, which
+removes the second commit. The renderer is untouched. Design and
+contract: DEVELOPPER.md §5 ▸ "When the style pass runs".
+
+E was measured on a **different machine** from sections 1 to 9: a 2-CPU
+Linux container, same Chromium 159 / Playwright 1.63, same flags,
+software rendering. C was therefore measured again there (`C-ref`), on
+the 10k sample only; it is slower than in section 1 (3,670 against
+3,113 ms p50), so compare E with C-ref, not with the C rows above.
+
+### The 10k sample
+
+Whole trace, open and close (C-ref once, E twice):
+
+| | n | Correct frame | Writes p50 / p95 / max | Frame work |
+| --- | ---: | ---: | ---: | ---: |
+| C-ref | 32 | 3,670 / 4,685 / 4,802 | 29 / 431 / 432 | 103 / 210 / 231 |
+| E | 64 | 359 / 555 / 636 | 29 / 431 / 432 | 128 / 202 / 227 |
+
+One toggle is ten times shorter. The canvas after each of the 32 steps is
+identical in both builds (`report.mjs C-ref E-plain`: 0 steps differ),
+and the feature checklist passes 17 / 17 on E (`results/features-E.json`).
+
+**The 100 ms target is still missed: 555 ms p95.** What is left is what
+section 8 lists after the pipeline: the data table's React render,
+canvas drawing, and `computeVisibility`. E was not run instrumented, so
+there is no phase split for it; the prototype's split in section 8 is
+the nearest thing.
+
+### Against hidden size and visible size
+
+Same fixtures as sections 2 and 3, n = 20 each. The C column is copied
+from those sections — other machine, so read it for the shape, not the
+ratio.
+
+| Canonical nodes / edges | Visible nodes / edges | C correct frame (sections 2, 3) | E correct frame |
+| ---: | ---: | ---: | ---: |
+| 340 / 700 | 140 / 460 | 93 / 112 / 112 | 58 / 84 / 86 |
+| 1,140 / 2,300 | 140 / 460 | 139 / 158 / 214 | 63 / 83 / 98 |
+| 3,140 / 6,300 | 140 / 460 | 331 / 340 / 343 | 76 / 102 / 106 |
+| 10,140 / 20,300 | 140 / 460 | 1,294 / 1,404 / 1,426 | 138 / 170 / 171 |
+| 30,140 / 60,300 | 140 / 460 | 13,238 / 13,535 / 13,535 (n = 6) | 341 / 405 / 555 |
+| 11,005 / 5,000 | 35 / 100 | 521 / 638 / 645 | 117 / 141 / 147 |
+| 11,005 / 5,000 | 105 / 500 | 543 / 601 / 626 | 141 / 180 / 185 |
+| 11,005 / 5,000 | 305 / 1,000 | 587 / 652 / 678 | 154 / 182 / 186 |
+| 11,005 / 5,000 | 655 / 3,500 | 712 / 854 / 866 | 274 / 304 / 314 |
+| 11,005 / 5,000 | 1,005 / 5,000 | 780 / 940 / 1,206 | 410 / 483 / 494 |
+
+- With the same 140 / 460 on screen, a toggle is at most 102 ms p95 up
+  to 3,140 canonical nodes, and 341 ms p50 at 30,140, where it was 13 s.
+- It is **still not flat** in the hidden graph (58 → 341 ms). The
+  renderer's writes are (80 at every size); what grows was not split by
+  phase here. Section 2 measured `computeVisibility` at 33 ms at 30,140
+  nodes, and the data table renders every row.
+- 1,005 nodes and 5,000 edges visible: 410 ms. The target of 100 ms is
+  not met; section 3 puts canvas drawing alone at 164 ms on a software
+  canvas.
+
+### What E does not change
+
+- **The first render of an import or a loaded session** runs the pass
+  once, in full: about 2.7 s on the 10k sample, 13.5 s at 30,140 nodes,
+  199 s at 100,140 (section 8). Opening collapsed does not help there:
+  the pass styles every canonical node and edge, visible or not.
+- **Every edit** of the graph, the data, a rule or an override runs it
+  again. That includes dropping a dragged node, because positions are
+  part of the graph object although no rule reads them.
+- The pass is as super-linear as before. Why was not investigated.
+
+Not measured for E: selection, hover and search on large graphs (they
+now take the same path as a toggle, without the pass, but were not
+timed); hardware-accelerated rendering; C-ref on the synthetic families.
+
+Raw data: `results/E-plain.json`, `results/C-ref.json`,
+`results/features-E.json`.

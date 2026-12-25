@@ -6,11 +6,13 @@
 // real browser and without the async race conditions of Playwright.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { Profiler, type ReactElement } from "react";
 import { render, screen, act, cleanup, fireEvent } from "@testing-library/react";
 import App from "./App";
 import { MockCy, MockElement, MockLayout, type MockEvent } from "./test-utils/mockCy";
 import JSZip from "jszip";
 import { resetStoreForTesting, useBudaStore } from "./store";
+import { PALETTE } from "./styling";
 
 // ---------------------------------------------------------------------------
 // Module mocks — must be at top level (vi.mock is hoisted)
@@ -1097,5 +1099,223 @@ describe("App — initial collapse state", () => {
     expect(graph.nodes.length + graph.edges.length).toBeGreaterThan(2000);
     // Saved with nothing collapsed → opens with nothing collapsed.
     expect(appState.collapsed.size).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Style pass and appState
+//
+// The style pass (rules, aggregates) reads the graph, the rules, the
+// overrides and the data. Expanding, collapsing, selecting and hovering
+// change appState only, so they must re-render the canvas from the styles
+// already computed instead of evaluating every rule again — that pass was
+// 83% of a toggle on a 10k-node import.
+//
+// renderGraph is mocked. Whether a pass ran is read from its arguments: the
+// rule-hidden id sets are created by each pass, so the same Set objects in
+// two calls mean no pass ran in between.
+// ---------------------------------------------------------------------------
+
+describe("App — the style pass runs only when one of its inputs changed", () => {
+  async function renderCalls() {
+    const { renderGraph } = await import("./renderer");
+    return vi.mocked(renderGraph).mock.calls;
+  }
+  async function highlightCalls() {
+    const { applyRuleHighlight } = await import("./renderer");
+    return vi.mocked(applyRuleHighlight).mock.calls;
+  }
+
+  /** box › (a, b), plus a root leaf c; one colour rule matching everything. */
+  async function setup(ui: ReactElement = <App />) {
+    const utils = render(ui);
+    await act(async () => {
+      useBudaStore.getState().mutate((draft) => {
+        const view = draft.views[0];
+        const at = { x: 0, y: 0 };
+        view.graph = {
+          nodes: [
+            { id: "box", label: "box", parent: null,  sourceRowId: null, position: at, annotation: false },
+            { id: "a",   label: "a",   parent: "box", sourceRowId: "ra", position: at, annotation: false },
+            { id: "b",   label: "b",   parent: "box", sourceRowId: "rb", position: at, annotation: false },
+            { id: "c",   label: "c",   parent: null,  sourceRowId: "rc", position: at, annotation: false },
+          ],
+          edges: [{ id: "e1", a: "a", b: "c" }],
+          nextId: 10,
+        };
+        view.ruleSets.nodeColour.push({ id: "blue", predicate: "TRUE", property: "nodeColour", value: "blue" });
+      });
+    });
+    (await renderCalls()).length = 0;
+    (await highlightCalls()).length = 0;
+    return utils;
+  }
+
+  /** Runs `action` and reports the renders it caused and whether a style
+   *  pass ran, judged against the last render before it. */
+  async function during(action: () => void) {
+    const calls = await renderCalls();
+    // setup() clears the log, so take the baseline from a harmless render.
+    await act(async () => { mockCy.trigger("tap", backgroundTap()); });
+    const before = calls.at(-1)!;
+    const from = calls.length;
+    await act(async () => { action(); });
+    const caused = calls.slice(from);
+    const last = caused.at(-1);
+    return {
+      renders: caused.length,
+      appState: last?.[2],
+      styled: last !== undefined && (last[3] !== before[3] || last[4] !== before[4]),
+    };
+  }
+
+  const chevronOf = (label: string) => {
+    const row = [...document.querySelectorAll(".side-panel-node")].find((el) => el.textContent?.includes(label))!;
+    return row.querySelector(".side-panel-node__chevron")!;
+  };
+
+  it("collapsing and expanding a container re-renders without a style pass", async () => {
+    await setup();
+    const collapse = await during(() => { fireEvent.click(chevronOf("box")); });
+    expect(collapse.renders).toBe(1);
+    expect(collapse.appState!.collapsed.has("box")).toBe(true);
+    expect(collapse.styled).toBe(false);
+
+    const expand = await during(() => { fireEvent.click(chevronOf("box")); });
+    expect(expand.renders).toBe(1);
+    expect(expand.appState!.collapsed.has("box")).toBe(false);
+    expect(expand.styled).toBe(false);
+  });
+
+  it("selecting a node re-renders without a style pass", async () => {
+    await setup();
+    const r = await during(() => { mockCy.trigger("tap", nodeTap("a")); });
+    expect(r.renders).toBe(1);
+    expect(r.appState!.selected.has("a")).toBe(true);
+    expect(r.styled).toBe(false);
+  });
+
+  it("hovering a node re-renders without a style pass", async () => {
+    await setup();
+    const r = await during(() => { mockCy.trigger("mouseover", { target: new MockElement("c"), originalEvent: {} }); });
+    expect(r.appState!.hoveredId).toBe("c");
+    expect(r.styled).toBe(false);
+  });
+
+  it("a toggle is one React commit, not two", async () => {
+    // The old effect set ruleStats and bumped the pipeline version after
+    // every render, which committed the whole tree — data table included —
+    // a second time per interaction.
+    let commits = 0;
+    await setup(<Profiler id="app" onRender={() => { commits++; }}><App /></Profiler>);
+    const before = commits;
+    await act(async () => { fireEvent.click(chevronOf("box")); });
+    expect(commits - before).toBe(1);
+
+    // A rule change still needs the second commit: it is how the new match
+    // counts and tree colours reach the panels.
+    const beforeRule = commits;
+    await act(async () => {
+      useBudaStore.getState().mutate((draft) => {
+        draft.views[0].ruleSets.nodeColour.push({ id: "red", predicate: "TRUE", property: "nodeColour", value: "red" });
+      });
+    });
+    expect(commits - beforeRule).toBe(2);
+  });
+
+  it("changing a rule runs a style pass and renders its result", async () => {
+    await setup();
+    const r = await during(() => {
+      useBudaStore.getState().mutate((draft) => {
+        draft.views[0].ruleSets.nodeVisibility.push({ id: "hide-c", predicate: "@label = 'c'", property: "nodeVisibility", value: "hidden" });
+      });
+    });
+    expect(r.styled).toBe(true);
+    const last = (await renderCalls()).at(-1)!;
+    expect(last[3]).toEqual(new Set(["c"]));
+  });
+
+  it("editing the graph runs a style pass", async () => {
+    await setup();
+    const r = await during(() => {
+      useBudaStore.getState().mutate((draft) => { draft.views[0].graph.nodes[3].label = "renamed"; });
+    });
+    expect(r.styled).toBe(true);
+  });
+
+  it("a manual override runs a style pass", async () => {
+    await setup();
+    const r = await during(() => {
+      useBudaStore.getState().mutate((draft) => { draft.views[0].manualOverrides["c"] = { nodeVisibility: "hidden" }; });
+    });
+    expect(r.styled).toBe(true);
+    expect((await renderCalls()).at(-1)![3]).toEqual(new Set(["c"]));
+  });
+
+  it("a style pass that follows a toggle sees the toggled state", async () => {
+    // The skipped pass must not leave a stale closure behind: collapse,
+    // then change a rule, and the render that follows has both.
+    await setup();
+    await during(() => { fireEvent.click(chevronOf("box")); });
+    await during(() => {
+      useBudaStore.getState().mutate((draft) => {
+        draft.views[0].ruleSets.nodeVisibility.push({ id: "hide-c", predicate: "@label = 'c'", property: "nodeVisibility", value: "hidden" });
+      });
+    });
+    const last = (await renderCalls()).at(-1)!;
+    expect(last[2].collapsed.has("box")).toBe(true);
+    expect(last[3]).toEqual(new Set(["c"]));
+  });
+
+  it("rule match counts survive interactions that skip the pass", async () => {
+    await setup();
+    const count = () => screen.getByTestId("rule-matches-blue").textContent;
+    const before = count();
+    expect(before).toMatch(/4/);
+    await during(() => { fireEvent.click(chevronOf("box")); });
+    await during(() => { mockCy.trigger("tap", nodeTap("a")); });
+    expect(count()).toBe(before);
+  });
+
+  it("tree colours survive interactions that skip the pass", async () => {
+    await setup();
+    // Each tree row has a dot painted with the node's computed colour.
+    const dots = () => [...document.querySelectorAll<HTMLElement>(".side-panel-node__chevron + span")].map((el) => el.style.background);
+    const before = dots();
+    // The rule paints every node blue; jsdom reports the hex as rgb().
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(PALETTE.blue.slice(i, i + 2), 16));
+    expect(before).toEqual(Array(4).fill(`rgb(${r}, ${g}, ${b})`));
+    await during(() => { mockCy.trigger("tap", nodeTap("a")); });
+    expect(dots()).toEqual(before);
+  });
+
+  it("re-applies the hovered rule's highlight after a toggle", async () => {
+    // The canvas holds visible elements only. A match that has just been
+    // expanded into view was not there when the highlight was painted, and
+    // the toggle no longer produces new rule statistics to trigger it.
+    await setup();
+    await act(async () => { fireEvent.mouseEnter(screen.getByTestId("rule-row-blue")); });
+    const calls = await highlightCalls();
+    expect(calls.at(-1)![1]).toEqual(new Set(["box", "a", "b", "c"]));
+
+    const n = calls.length;
+    await act(async () => { fireEvent.click(chevronOf("box")); });
+    expect(calls.length).toBe(n + 1);
+    expect(calls.at(-1)![1]).toEqual(new Set(["box", "a", "b", "c"]));
+
+    // Painted after the render of the same commit, not before it.
+    const { renderGraph, applyRuleHighlight } = await import("./renderer");
+    const lastRender = vi.mocked(renderGraph).mock.invocationCallOrder.at(-1)!;
+    const lastHighlight = vi.mocked(applyRuleHighlight).mock.invocationCallOrder.at(-1)!;
+    expect(lastHighlight).toBeGreaterThan(lastRender);
+  });
+
+  it("selection alone does not repaint the rule highlight", async () => {
+    await setup();
+    await act(async () => { fireEvent.mouseEnter(screen.getByTestId("rule-row-blue")); });
+    const calls = await highlightCalls();
+    const n = calls.length;
+    await act(async () => { mockCy.trigger("tap", nodeTap("a")); });
+    expect(calls.length).toBe(n);
   });
 });

@@ -40,7 +40,7 @@ import { initialCollapsed, exceedsOverviewBudget } from "./initialCollapse";
 import { moveDisplayedNodes } from "./visibleGraph";
 import ViewSwitcher from "./ViewSwitcher";
 import SectionHeader from "./ui/SectionHeader";
-import { runStylePipeline, type RuleStats } from "./pipeline";
+import { createStylePipelineMemo, type RuleStats } from "./pipeline";
 import { computeRollup, buildNodeContext, buildEdgeContext } from "./aggregate";
 import { evaluateRuleSet, evaluateEdgeRuleSet } from "./ruleEval";
 import type { RuleEvalResult } from "./ruleEval";
@@ -246,34 +246,51 @@ export default function App() {
     [derivedColumns],
   );
 
+  // One memo per App instance: it remembers the last style pass so that a
+  // render whose pipeline inputs did not change can reuse it.
+  const [stylePipeline] = useState(createStylePipelineMemo);
+
   useEffect(() => {
     if (!cyRef.current) return;
-    // Step 4 — Style: evaluate rule sets and populate runtimeRenderState.
-    const { ruleHiddenNodeIds, ruleHiddenEdgeIds, ruleStats: nextStats } = runStylePipeline(
+    // Steps 1-4 — Style: evaluate rule sets and populate runtimeRenderState.
+    // Skipped when only appState changed (expand / collapse, selection,
+    // hover): none of those is an input of the style pass, and re-running
+    // it was 83% of a toggle on a 10k-node import (bench/RESULTS.md §8).
+    const { result, reran } = stylePipeline({
       graph,
-      activeView.ruleSets,
-      activeView.manualOverrides,
-      augmentedData.rows,
-      effectiveSchema,
-      augmentedData.separator,
-      effectiveProjection,
-    );
+      ruleSets: activeView.ruleSets,
+      manualOverrides: activeView.manualOverrides,
+      augRows: augmentedData.rows,
+      schema: effectiveSchema,
+      separator: augmentedData.separator,
+      projection: effectiveProjection,
+    });
     // Steps 5-7 — Cull / Lift / Render.
-    renderGraph(cyRef.current, graph, appState, ruleHiddenNodeIds, ruleHiddenEdgeIds);
-    setRuleStats(nextStats);
+    renderGraph(cyRef.current, graph, appState, result.ruleHiddenNodeIds, result.ruleHiddenEdgeIds);
+    // Only a fresh pass has anything new for React. Setting state on every
+    // render would also cost a second commit of the whole tree per toggle.
+    if (!reran) return;
+    setRuleStats(result.ruleStats);
     // Bump version so computedColours useMemo re-snapshots runtimeRenderState.
     setPipelineVersion(v => v + 1);
-  }, [graph, appState, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema, effectiveProjection]);
+  }, [stylePipeline, graph, appState, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema, effectiveProjection]);
 
   // Rule-hover highlight — separate effect so the cursor moving between
   // rule rows doesn't trigger a full pipeline + renderGraph reconcile. Only
   // a CSS class flips on the matching elements; renderer.ts owns the
   // Cytoscape API call. Data flow stays one-way (React → renderer).
+  //
+  // It runs after the render effect above (effects run in source order) and
+  // again whenever the set of elements on the canvas may have changed:
+  // a new style pass (ruleStats) or a toggle (appState.collapsed). The
+  // canvas holds visible elements only, so a match that has just been
+  // expanded into view has no class yet.
+  const collapsed = appState.collapsed;
   useEffect(() => {
     if (!cyRef.current) return;
     const ids = hoveredRuleId ? ruleStats.matches.get(hoveredRuleId) ?? new Set<string>() : new Set<string>();
     applyRuleHighlight(cyRef.current, ids);
-  }, [hoveredRuleId, ruleStats]);
+  }, [hoveredRuleId, ruleStats, collapsed]);
 
   // -----------------------------------------------------------------------
   // View switching — snapshot current state, restore new view's state
