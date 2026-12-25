@@ -19,6 +19,18 @@ DEVELOPPER.md §14).
 
 ## Running it
 
+Playwright and a Chromium for it are **not** dependencies of the app and
+are not installed by `npm ci`. Install them once, outside `package.json`
+(the recorded runs used Playwright 1.63 with Chromium 159):
+
+```sh
+npm install --no-save playwright
+npx playwright install chromium
+```
+
+Node 22.18 or later is needed: the fixtures are built by importing the
+app's TypeScript sources directly.
+
 ```sh
 npm ci
 npm run build                                   # the build under test → dist/
