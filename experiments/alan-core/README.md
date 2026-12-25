@@ -1,7 +1,9 @@
 # ALAN Core laboratory
 
+[Experiment 5A report and demo commands](REPORT-5A.md) · [Screenshots and short videos](data5a/gallery/README.md) · [Experiment 5B report](REPORT-5B.md)
+
 See [Experiment 4](REPORT-4.md) for incremental sessions, delta replay and materialisation coverage.
-See [Experiment 5](REPORT-5.md) for the same engines and the application itself on a graph extracted from microsoft/vscode.
+Experiment 5A measures the remote session engine in a real browser on synthetic graphs. Experiment 5B measures the current application and the `full`, `csr` and `range` engines on a graph extracted from microsoft/vscode. They ran independently and keep separate scripts and data.
 
 Run `cargo test --release` with Node 24 (native TS stripping) and Rust stable.
 The oracle loads the application’s actual visibility module. Inputs are trusted DFS-preorder forests with self-parent roots, stable u32 edge positions and fixed rule masks. Call `View::new` once masks are set. Keep the snapshot immutable. Groups count canonical identities per undirected pair and dash state. Use Graph::ids on demand for inspector order.
@@ -95,10 +97,26 @@ nominal container endpoint percentage for atoms, and actual selected edge
 count for filters. The latency fields in summary files use _50, _95, _99
 and _100 for nearest-rank percentiles and maximum.
 
-## Experiment 5
+## Experiment 5A
+
+Remote exploration in a real browser, on synthetic graphs. The server is
+`src/bin/lab5`, the client and drivers are in `web5/`, the measurements and
+gallery in `data5a/`. It needs Node 24, Chromium, Playwright in `web5/`,
+Python 3 and FFmpeg. [REPORT-5A.md](REPORT-5A.md#run-locally) has the
+set-up commands.
+
+```sh
+cd experiments/alan-core
+sh run5.sh test     # Rust tests, browser differential and adversarial checks
+sh run5.sh all      # overwrites data5a, including the gallery
+python3 summary5.py # recheck recorded samples and aggregate
+```
+
+## Experiment 5B
 
 Real code instead of generated graphs. The scripts live in `real/`, the
-measurements in `data5/`, the committed sample in `real/sample/`.
+measurements in `data5b/`, the committed sample in `real/sample/`. It needs
+Node 22.18 or later and no browser. See [REPORT-5B.md](REPORT-5B.md).
 
 ```sh
 cd experiments/alan-core

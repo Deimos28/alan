@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ALAN · Exploration lab</title>
+    <link rel="stylesheet" href="./lab.css" />
+  </head>
+  <body>
+    <header>
+      <strong><i>◈</i> ALAN</strong><span>Architecture explorer</span
+      ><b id="badge">Local projection</b>
+    </header>
+    <main>
+      <aside>
+        <h2>Projection</h2>
+        <h1 id="project">Loading</h1>
+        <label for="filters">Evidence</label>
+        <select id="filters">
+          <option value="0">Co-change ≥ .90 · 7d</option>
+          <option value="1">Co-change ≥ .95 · 7d</option>
+          <option value="2">Co-change ≥ .70 · 7d</option>
+          <option value="3">Co-change ≥ .30 · 7d</option>
+          <option value="4">Co-change ≥ .90 · 14d</option>
+          <option value="5">Co-change ≥ .90 · 60d</option>
+          <option value="6">Cross-team ≥ .90 · 7d</option>
+          <option value="7">Calls only · 7d</option>
+          <option value="8">Ownership · 7d</option>
+          <option value="9">All evidence</option>
+        </select>
+        <button id="cut">Count ≥ 2</button><button id="hot">Traffic</button>
+        <h2>Hierarchy</h2>
+        <section id="tree"></section>
+        <div id="detail">Select a node or link to inspect it.</div>
+      </aside>
+      <article>
+        <div id="canvas"></div>
+        <div id="counts"></div>
+        <nav>
+          <button id="fit">Fit</button><button id="next">Next step ›</button>
+        </nav>
+        <footer>
+          <span id="status">Connecting…</span><button id="sync">Sync</button
+          ><span id="timing"></span>
+        </footer>
+      </article>
+    </main>
+    <div id="cursor"></div>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>

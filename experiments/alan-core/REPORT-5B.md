@@ -1,4 +1,6 @@
-# Experiment 5 · One real codebase, end to end
+# Experiment 5B · One real codebase, end to end
+
+Experiments 5A and 5B ran independently from the same starting revision. [Experiment 5A](REPORT-5A.md) puts the weighted session engine behind a real browser over an emulated network, on synthetic graphs. Its data is in `data5a/`, this report's in `data5b/`. Section "How the two experiments relate" at the end compares them.
 
 ## Summary
 
@@ -32,7 +34,7 @@ The second indexing attempt used the same indexer and the same tsconfig. [split_
 
 Environment: Linux 6.18 x86-64, 4 CPUs, 16 GiB memory limit shared by all processes, Node 22.24, Rust 1.100.1 release, Cytoscape 3.33 headless with styles enabled. The 10k, 100k and full timings ran with nothing else on the machine, apart from steps that ran into their limit. The four smaller sizes ran next to one other single-threaded process. Each step had a 600 s limit (900 s for 10k). Percentiles are nearest rank over the steps of one run.
 
-Reproduction is in the [README](README.md#experiment-5). Raw results are in [data5](data5/), the 10k sample in [real/sample](real/sample/).
+Reproduction is in the [README](README.md#experiment-5b). Raw results are in [data5b](data5b/), the 10k sample in [real/sample](real/sample/).
 
 ### How the graph is defined
 
@@ -210,7 +212,7 @@ The four small rows are extra subsets, added to find where the renderer crosses 
 
 "All collapsed" shows one element because the repository is the only root. For the two large sizes the element count is nodes plus edges, which `renderGraph` must add before it returns, and the displayed count is what `computeVisibility` reports after 20 toggles (visible nodes plus solid plus lifted edges).
 
-A CPU profile of the 10k graph (first render plus four toggles) puts 65% of `renderGraph` in per-element `style()` writes, 18.5% in `data()` writes, 10% in `add()` and 0.4% in `computeVisibility`. The loops run over all nodes and all edges on every call. The breakdown is in [render-profile-10k.txt](data5/render-profile-10k.txt).
+A CPU profile of the 10k graph (first render plus four toggles) puts 65% of `renderGraph` in per-element `style()` writes, 18.5% in `data()` writes, 10% in `add()` and 0.4% in `computeVisibility`. The loops run over all nodes and all edges on every call. The breakdown is in [render-profile-10k.txt](data5b/render-profile-10k.txt).
 
 ### Rust engines, same graph and trace
 
@@ -322,3 +324,18 @@ Until that is done, the sub-millisecond updates of the Rust engines cannot reach
 * The Rust `matrix`, `undo` and incremental session engines, filters, weights and inspector queries on real data.
 * Run-to-run variation. Each configuration ran once. The small sizes ran twice and the second run is reported, because the first shared the machine with a 5 GB process.
 * Memory of the app at 100k and above, beyond the 4.9 GB seen shortly before the render was stopped.
+
+## How the two experiments relate
+
+[Experiment 5A](REPORT-5A.md) and this one were run separately and neither used the other's results. They differ in what they hold fixed.
+
+| | 5A | 5B |
+|---|---|---|
+| Graph | Synthetic: the generators, up to 10M leaves | Extracted from vscode, up to 163k nodes |
+| Engine | Rust weighted session behind a loopback server | The app's `computeVisibility`, and Rust `full`, `csr`, `range` |
+| Renderer | A lab client on Cytoscape that holds only the visible cut | The app's `renderGraph`, which holds every node and edge |
+| Browser | Chromium, software canvas, emulated network | None. Headless Cytoscape in Node |
+
+Both find that computing the cut is not the bottleneck and that drawing is. The causes are different. Here the cost grows with the size of the whole graph because the app keeps all of it in Cytoscape. In 5A only the visible cut is in Cytoscape, and the cost comes from the browser drawing a large visible cut (about 1,000 nodes and 5,000 links). The recommendation above removes the first cost and would leave the app where 5A starts.
+
+Neither experiment covers the other's gap. 5A has no real graph, and this one has no browser.
