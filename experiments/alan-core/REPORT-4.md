@@ -7,6 +7,9 @@ Starting point [0ba7356](https://github.com/Deimos28/alan/commit/0ba7356). See t
 ```sh
 cargo test --release
 cargo run --release --bin coverage >data4/coverage.csv
+cargo run --release --bin refine >data4/refine.csv
+cargo run --release --bin probes >data4/probes.csv
+python3 probes4.py
 sh cliff.sh
 sh deltas.sh
 python3 summary4.py
@@ -133,3 +136,56 @@ Base is calls plus co-change ≥.5 over 30 days at V. View is co-change ≥.9 ov
 Across eight catalogs the routes were 12 visible, 7 index, 17 scan, 32 missing data, 60 different materialisation and 8 unknown. Tests compare 500 random scope and column combinations on 4,000 generated facts, checking intersection and row collisions. Fifty pairs of indistinguishable three-record summaries have equal bounds, histogram and count yet different ≥.95 counts. Swapping the team assignments of two scores preserves both marginals and changes a joint query. No such tested ambiguity was classified as exact. This does not prove arbitrary catalog soundness. A lying completeness declaration or a changed time anchor under the same version breaks the premise.
 
 A new universe removing a descendant witness can **reveal** a previously shadowed direct relationship. Masking that witness under ALAN's rules still suppresses the direct relationship. An aggregate display threshold can also drop a whole group after one deletion. Restricting records is therefore insufficient justification for deleting display edges in place. Use the replacement path when eligibility or witness semantics change.
+
+## 4C · Retaining evidence
+
+**Hypothesis.** Bounds avoid refinement when groups are homogeneous. Test the distribution of values *within* groups rather than relying on global selectivity.
+
+[Implementation](src/evidence.rs) · [Raw](data4/refine.csv) · [Quantiles](data4/refine-summary.csv) · [Tests](tests/evidence.rs)
+
+Scores are stored integers from 0 to 1,000. For [.95, .85, .75] the count is three, but only one member passes .9. Bounds prove that at least one and at most two pass. A bin starting at .9 gives the exact answer. Changing the population or observation window and **recomputing** the scores is outside this algebra. Pearson correlation, for example, needs aligned observation counts, sums, squared sums and cross-products over the requested population, plus an explicit missing-data policy. Filtering stored scores is a different operation.
+
+Seed 42, 5,000 fixed disjoint groups of 200 records, 1M scores. Each method builds once per distribution. Each of 100 timed queries per threshold produces all 5,000 exact counts. Partial intervals always trigger refinement using the external contiguous score range or stored member IDs. The first result per configuration is compared group by group with a scan after timing. We also merge 50 pairs of neighboring summaries per step, varying their positions. This models the aggregation portion of merging disjoint groups. It excludes structural discovery and shadow changes. It does **not** time full navigation for each representation or recover child summaries from a parent. Scores occupy another 2 MB if retained. Entries use u32 slots including sorted scores. Live memory includes the per-group vectors and spare capacity.
+
+| Uniform, ≥.900 | Payload / live MB | Build ms | Query p50 / p95 / p99 / max µs | Merge 50 p50 µs | Exact without external records |
+|---|---:|---:|---:|---:|---|
+| Count | .02 / .18 | .17 | 252 / 338 / 406 / 508 | 1.41 | Empty or trivial threshold |
+| Count + bounds | .06 / .24 | 1.18 | 335 / 415 / 453 / 466 | 2.16 | All pass, all fail or interval resolves |
+| Histogram | .24 / .40 | 2.08 | 31 / 36 / 76 / 128 | 1.87 | Aligned or empty boundary bin |
+| Frequencies | 20.04 / 20.20 | 11.70 | 156 / 458 / 902 / 962 | 27.07 | Every discrete score threshold |
+| Sorted | 4.02 / 4.18 | 9.21 | 95 / 246 / 324 / 593 | 169.44 | Every score threshold |
+| Member references | 4.02 / 4.18 | .45 | 473 / 636 / 795 / 862 | 5.68 | Identity, no nontrivial score test |
+| Threshold slices | .08 / .24 | 1.41 | 35 / 105 / 142 / 209 | 2.11 | .7, .9, .95 or equal bracketing counts |
+
+Bounds use min and max. A width-100 histogram has 11 bins including 1,000. Partial bins give an interval by excluding or including the whole boundary bin. Slices use neighboring cumulative counts as bounds. No interpolation is reported as exact. Frequency and histogram merges add bins in O(bins), sorted queries use O(log group size) after sorting, sorted merges concatenate and re-sort here, IDs concatenate in linear time. Bounds and fixed slices merge in constant space. None alone recovers a conditional weight sum. Dedicated byte-sum indexes in 4A support the selected universe only. An average needs a matching denominator. Marginal scores lose associations with other fields.
+
+| Distribution | All pass | None pass | Bounds refine | Raw visits | Bounds p50 µs |
+|---|---:|---:|---:|---:|---:|
+| Uniform | 0 | 0 | 5,000 | 1,000,000 | 335 |
+| 0.1% at .999, rest below .6 | 0 | 4,098 | 902 | 180,400 | 95 |
+| Random group center ±.02, clipped | 410 | 4,403 | 187 | 37,400 | 41 |
+| Uniform .88–.92 | 0 | 0 | 5,000 | 1,000,000 | 335 |
+
+At .900 a schema-only bounds checker without rows would decline all 20,000 tightening requests from a pure co-change universe starting at zero. Actual bounds suffice for 8,911 (44.56% of requests, all of the locally resolvable cases here). This measures avoidable refusals in this constructed workload, not a population-wide false negative rate. Use a second, data-dependent interval check. At .913 the uniform histogram needed every score again, median 359 µs instead of 31 µs at .900. Even on clustered groups it read 119,400 scores versus 41,000 with bounds. Histogram resolution and grouping matter more than the global fraction that passes.
+
+## 4D · Reuse across probes
+
+**Hypothesis.** A broader result can save both construction and record visits only if it preserves relevant attributes or sufficient conditional statistics.
+
+[Implementation](src/reuse.rs) · [Raw](data4/probes.csv) · [Quantiles](data4/probes-summary.csv)
+
+All three queries use co-change and unequal teams over the base window. Q1 requires ≥.7, Q2 ≥.9 and Q3 ≥.8 with source team payments. Typed intersections canonicalize predicate order, duplicate constraints and irrelevant call floors. A Q1 ID list plus dereferenceable scores and source teams answers both refinements. A count alone answers neither in general. Sorted Q1 scores answer Q2. A second sorted list for payments also answers Q3. The latter plan declines changes to repositories and time. The complete prefix without Q1's tightened floor also supports lower floors down to .5.
+
+1M directed facts from BASE, 5,000 runs of 200, seed 73. Mixed uses equiprobable kinds, independent teams among five and uniform [.5, 1] scores. Broad makes every record pass Q1. Each method returns an owned 5,000-count vector, 100 repeats per query in Q1/Q2/Q3 order with alternating conjunction order. Exact cache pays for three full scans at build and copies the matching vector on a hit. Builds shown once, with extra live allocations excluding input and returned vectors. No wavelet index is built for these fixed groups.
+
+| Mixed method | Build ms | Extra MB | Rows per query | Q1 / Q2 / Q3 p50 ms | Q2 p95 / p99 / max ms |
+|---|---:|---:|---:|---:|---:|
+| Independent | <.001 | 0 | 1,000,000 | 5.279 / 4.518 / 5.541 | 5.551 / 18.972 / 19.339 |
+| Exact cache | 16.62 | .060 | 0 | .00045 / .00046 / .00046 | .00049 / .00055 / .00224 |
+| Q1 IDs | 8.20 | 1.049 | 240,696 | .623 / 1.144 / 1.239 | 2.120 / 3.409 / 3.652 |
+| Prefix IDs | 9.68 | 2.097 | 399,838 | 2.031 / 1.222 / 2.080 | 1.979 / 2.783 / 3.207 |
+| Conditional sorted tails | 9.96 | 1.012 | 0 | .032 / .031 / .024 | .047 / .066 / .069 |
+
+Q1 membership avoids 759,304 record visits per mixed request. One ID build or conditional summary supports both refinements without building additional selection indexes. The eager cache computed three vectors once instead of 300 times, avoiding 297 evaluations for this deliberately repetitive sequence. A novel key misses. The broad control actually slowed median Q3 from 3.790 to 5.101 ms using Q1 IDs. The indirect scan saved no visits and allocated another 4.19 MB. A cheap sequential scan belongs in the candidate set. Sorted tails cost 17.10 ms to prepare on that control. An isolated request is unlikely to amortize this.
+
+Raw, ID and conditional plans cost O(records), O(selected IDs) and O(groups × log group size) respectively. Cached output still costs O(groups) to copy. Invalidate on snapshot, row order or population, grouping, cut, time anchor, policy, selected attributes or statistic changes. The prototype uses an immutable borrow, context equality, typed scope and statistic. Missing context matches fall back to replanning. Only the exact cache is keyed by full query. Fixed-group results cannot safely be reused across arbitrary structural changes without stable group identities and evidence.
