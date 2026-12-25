@@ -91,7 +91,18 @@ export function useSelection({ cy, setGraph, setAppState }: UseSelectionOptions)
       cy.userPanningEnabled(true);
       const ids = new Set(cy.$(":selected").map((el) => el.id()));
       if (ids.size > 0) {
-        setAppState((prev) => ({ ...prev, selected: ids }));
+        // Cytoscape only holds what is visible. Selected elements that are
+        // not on the canvas (hidden under a collapsed ancestor, say after a
+        // search) cannot be read back from it, so they are carried over
+        // from appState — box-select adds to a selection, it never drops
+        // the part of it the user cannot see.
+        setAppState((prev) => {
+          const selected = new Set(ids);
+          for (const id of prev.selected) {
+            if (cy.getElementById(id).length === 0) selected.add(id);
+          }
+          return { ...prev, selected };
+        });
       }
     };
 

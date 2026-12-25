@@ -80,6 +80,7 @@ Layer 3 never writes to Layer 2 directly.
                            ▼
 ┌─────────────────────────────────────────────────────┐
 │  Layer 3 — Cytoscape (pure render output)           │
+│  Holds the VISIBLE graph and nothing else (§5).     │
 │  Computed, never mutated by callers other than      │
 │  renderer.ts / applyRuleHighlight().                │
 └─────────────────────────────────────────────────────┘
@@ -93,7 +94,11 @@ Layer 3 never writes to Layer 2 directly.
    collapse.
 2. **Canonical graph is the source of truth.** No information lives
    exclusively in Cytoscape. Anything that must survive a re-render lives
-   in `graph` or `appState` (or the Zustand store; see §13).
+   in `graph` or `appState` (or the Zustand store; see §13). Since
+   visible-only rendering (§5) this is enforced by construction: a hidden
+   node or edge is not in Cytoscape at all, so nothing about it — its
+   position, its selection, the canonical edges a lifted edge stands
+   for — can be read from there.
 3. **Raw data immutability.** Once imported, raw data is never modified by
    UI operations. Projection / table / cell edits all rebuild the graph
    from the (possibly newly mutated) raw data; raw data never holds
@@ -119,11 +124,12 @@ Layer 2 mutations through explicit handlers in
 The auto-layout handler (`handleApplyLayout` in App.tsx) is the third
 event-driven Cy → Layer 2 path: when the user picks a layout from
 the status-bar menu, App.tsx asks Cytoscape to run the algorithm,
-listens for `layoutstop` once, then reads each non-parent node's
-final position out of Cy and writes it back to the canonical graph
-via `setGraph`. Same pattern as `useDragDrop` after `dragfree` — a
-controlled, user-initiated, one-shot read-back, not a continuous
-listener.
+listens for `layoutstop` once, then reads the final position of every
+box drawn without children out of Cy and writes it back to the
+canonical graph via `setGraph` (`moveDisplayedNodes`, §5 ▸ "Auto-layout
+sees the visible graph"). Same pattern as `useDragDrop` after
+`dragfree` — a controlled, user-initiated, one-shot read-back, not a
+continuous listener.
 
 ---
 
@@ -132,7 +138,10 @@ listener.
 `appState.selected` is the single source of truth for selection. The canvas,
 tree, rules list, and inspector all derive from it. The renderer calls
 `.select()` / `.unselect()` on Cytoscape elements as a side effect, exactly
-the way it sets `display: none` for hidden nodes.
+the way it adds and removes elements as they become visible or hidden.
+`appState.selected` may hold ids that are not on the canvas (hidden under
+a collapsed container, or rule-hidden): they stay selected in app state
+and are selected in Cytoscape again when they return.
 
 **There are no `cy.on("select"/"unselect")` listeners that write back to
 React state.** When the renderer calls `.select()` programmatically,
@@ -147,7 +156,9 @@ Instead:
   unidirectional design those events are ignored. When Shift is released,
   `useSelection` reads `cy.$(':selected')` once and writes the full set to
   `appState.selected` in a single `setAppState` call. This avoids
-  `O(N)` re-renders for `N` selected nodes.
+  `O(N)` re-renders for `N` selected nodes. Cytoscape only knows the
+  visible elements, so previously selected ids that are not on the canvas
+  are carried over from `appState` rather than read from Cytoscape.
 
 The same one-way contract holds for the rule-hover highlight (see §6 ▸
 "Hover highlighting"): React owns `hoveredRuleId`; renderer paints. No
@@ -238,15 +249,28 @@ src/
   visibility.ts            computeHiddenIds, computeVisualLeaves,
                            computeLiftedEdges, computeVisibility (steps 5/6/7
                            of the render pipeline; see §5 + §7).
+  initialCollapse.ts       initialCollapsed, OVERVIEW_ELEMENT_BUDGET — the
+                           collapse state a freshly built graph opens in
+                           (§5 ▸ "Initial state for large imports").
   pipeline.ts              runStylePipeline — orchestrates aggregation, rule
                            evaluation, and runtimeRenderState writes. Returns
                            ruleHidden* sets and ruleStats (§6).
   styling.ts               PALETTE (16 colours), token sets, StyleRule,
                            ViewRuleSets, RuntimeRenderState singleton, palette
                            hex tables.
+  visibleGraph.ts          buildVisibleGraph — the explicit, Cytoscape-free
+                           value between visibility and the renderer: exactly
+                           the nodes and edges that are on the canvas, with
+                           parents, positions and visual attributes.
+                           diffVisibleGraphs / VisibleGraphDelta — what
+                           changed between two of them. displayPosition,
+                           moveDisplayedNodes (§5).
   renderer.ts              The ONLY file that calls Cytoscape APIs (except for
                            the hooks reading state via cyRef in event handlers).
                            Exports renderGraph, applyRuleHighlight, STYLESHEET.
+                           Keeps Cytoscape equal to the VisibleGraph by
+                           applying only the difference from the last render
+                           (applyVisibleDelta).
   ruleEval.ts              Pure rule evaluator. evaluateRuleSet (node) and
                            evaluateEdgeRuleSet (edge, symmetric). Last-match-
                            wins; predicate errors batched per rule.
@@ -318,6 +342,15 @@ src/
                            selected state, pan/zoom.
     cmDriver.ts            Helpers for driving the CodeMirror editor in tests
                            (viewFor, setDoc).
+    cyInspect.ts           describeCanvas / describeVisible (element-by-element
+                           comparison of a headless Cytoscape with a
+                           VisibleGraph) and countMutations (which Cytoscape
+                           mutator calls a render made — the basis of the
+                           work-counter tests in renderer.work.test.ts).
+
+bench/                     Playwright + Chromium benchmark of the production
+                           build. Not part of the app, of `npm test` or of CI.
+                           See bench/README.md.
 ```
 
 A file growing past ~300 lines is usually doing too much. Split before
@@ -342,9 +375,9 @@ Step 5  Cull canonical edges       (Visual Leaves Only — §7)
 Step 6  Lift edges                 (collapse-hidden endpoints proxy to visible
                                     ancestors; drop lifted edges that would
                                     land on an expanded parent)
-Step 7  Render                     (renderGraph reconciles cy with graph +
-                                    runtimeRenderState; canonical-wins-as-
-                                    dashed merge happens here too)
+Step 7  Render                     (buildVisibleGraph turns the answers of
+                                    steps 4-6 into a VisibleGraph; renderGraph
+                                    makes Cytoscape equal to it)
 ```
 
 Step order matters. Visibility is computed AFTER style because rule-driven
@@ -354,11 +387,201 @@ endpoints make an edge ineligible for lifting (hidden overrides collapsed —
 spec §4.2). The canonical-as-dashed merge must run AFTER lift so it can
 absorb canonical ids into existing lifted entries via `pairKey` (§7).
 
-`renderGraph` is the single Cytoscape mutator. It does an
-add/update/remove diff against the canonical graph; lifted edges are
-synthesised inside its body. Selection sync, tree-hover highlight, and
-display:none for hidden / culled nodes/edges all happen inside renderGraph
-in that order.
+`renderGraph` is the single Cytoscape mutator. It asks
+`buildVisibleGraph` what should be on the canvas, compares that with the
+visible graph it applied last time, and writes only the difference.
+
+### Visible-only rendering
+
+**Cytoscape holds the current visible graph and nothing else.** Before
+this, `renderGraph` added every canonical node and edge and set
+`display: none` on the hidden ones, so the cost of one toggle grew with
+the whole graph (33,731 elements resident with one shown, on a 10k-node
+import). Now a hidden element is simply not in Cytoscape.
+
+What is resident:
+
+- every node that is not hidden and has no hidden ancestor — which
+  includes the expanded ancestors of anything visible, as compounds;
+- every canonical edge that `computeVisibility` does not cull, when both
+  endpoints are resident;
+- every lifted edge whose two proxies are resident (plus its stripe
+  sibling when it is heterogeneous).
+
+`computeVisibility` is still the semantic reference for hiding, culling
+and lifting; none of its rules changed.
+
+**The VisibleGraph value** ([src/visibleGraph.ts](src/visibleGraph.ts))
+sits between visibility and Cytoscape. It is plain data — ids, parents,
+endpoints, positions, colours, sizes, labels, selection, and for each
+edge the canonical edges it stands for (`members`) — with no Cytoscape
+types, so it can be built, compared and tested in Node.
+`buildVisibleGraph` lists parents before children; the renderer relies
+on that order to create a parent before its children.
+
+**Positions.** A leaf is drawn at its canonical position. A container
+with visible children is a Cytoscape compound, placed and sized from
+those children. A container drawn *without* children (collapsed, or all
+children hidden) is drawn at `displayPosition`: the centre of the
+bounding box of its descendant leaves' positions. So a box collapses in
+place, and the answer depends on canonical state only — a container's
+own `position` field is never used for display. (Before, Cytoscape
+remembered where the compound had last been, which was state that lived
+only in Cytoscape and was lost on reload.)
+
+**A collapsed container still looks like a container.** While hidden
+children were resident, a collapsed container remained a Cytoscape
+compound and was drawn with the compound padding: 120 × 48 plus 20 px on
+every side. Now it has no children in Cytoscape, so the renderer gives it
+the `collapsed` class, whose only rule is that same padding. The box is
+the same size as before and is still told apart from a leaf.
+One thing does differ: stacking. Cytoscape draws childless nodes above
+everything else, so an unrelated edge that happens to pass over a
+collapsed box is now drawn behind it instead of across it.
+
+**Coming and going.** Because positions, selection, collapse state and
+lifted membership are all canonical, an element can leave Cytoscape and
+come back identical. Removing a compound from Cytoscape removes its
+children with it; the renderer moves any child that survives to its new
+parent first, and writes positions only after the removals (a container
+is still a compound, and ignores its position, until its last child is
+gone).
+
+**Auto-layout sees the visible graph.** `handleApplyLayout` runs the
+layout over what is in Cytoscape: visible nodes, with collapsed
+containers as single boxes and lifted edges as their connections. On
+`layoutstop` it reads back every box drawn without children and calls
+`moveDisplayedNodes`: a leaf takes its new position; a collapsed
+container moves **rigidly**, its whole hidden subtree shifted by the
+distance the box travelled. Hidden nodes are never rearranged by a
+layout they took no part in, and re-expanding a container shows its
+contents where the box was put. Expanded compounds are skipped, as
+before — their children are read instead.
+
+**Dragging.** `useDragDrop` records, on `grab`, where each dragged box
+was on the canvas and in the canonical graph, and applies the drop as
+"canonical start + distance travelled". An absolute canvas position
+would be wrong for a collapsed container (drawn at `displayPosition`,
+not at its own position) and for an expanded compound (placed by
+Cytoscape). A selected node that is not on the canvas does not move.
+
+### Incremental reconciliation
+
+`renderGraph` is three steps:
+
+```
+next  = buildVisibleGraph(graph, appState, ruleHidden…, runtimeRenderState)
+delta = diffVisibleGraphs(rendered(cy), next)      // pure, one scan of each
+applyVisibleDelta(cy, delta)                       // the only Cytoscape writes
+```
+
+- **The record.** For each Cytoscape instance the renderer keeps the
+  visible elements it has put there, by id (a `WeakMap` keyed by the
+  instance). It is a record of the renderer's own output, kept so the
+  next render can be a difference; it is not a source of truth. If it is
+  missing (a canvas the renderer has not drawn on) or is found not to
+  match the canvas, the canvas is rebuilt from the visible graph.
+  `renderedGraph(cy)` exposes it, including what Cytoscape is never
+  given — the canonical edges each lifted edge stands for.
+- **The delta.** `VisibleGraphDelta` is `{ nodes: { upsert, remove },
+  edges: { upsert, remove } }`. An upsert is the complete new element; a
+  removal is an id. `diffVisibleGraphs` finds it by scanning the previous
+  and the next visible graph once each, so the comparison costs what is
+  *visible*, never what is hidden. A delta does not have to be minimal:
+  `applyVisibleDelta` compares every upsert with the record and writes
+  only the attributes that differ. That makes the delta the seam for a
+  future engine that produces changes directly instead of whole states.
+  No such engine exists.
+- **Guarantees, pinned by work-counter tests**
+  ([src/renderer.work.test.ts](src/renderer.work.test.ts)): rendering an
+  identical state makes **zero** Cytoscape mutations; changing one node's
+  colour writes one node; collapsing one subtree touches no unrelated
+  element; a toggle costs the same number of writes on a 3-group canvas
+  and on a 40-group one; growing a hidden subtree changes nothing on the
+  canvas.
+- **Same id, different element.** A node that changes parent is moved in
+  place (`ele.move`), keeping its children, edges and selection. A lifted
+  edge that keeps its id but lands on other proxies is moved, not
+  replaced. Label, colour, size, width and the heterogeneous badge are
+  each written only when they change. Membership of a lifted edge can
+  change without anything visible changing; then only the record is
+  updated.
+- **Cytoscape is a second writer of two things.** It selects on tap and
+  box-select, and it moves nodes during a drag or a layout animation,
+  before the app has reacted. So *selection* is the one attribute checked
+  against the canvas itself on every render (reads; a write only on a
+  mismatch — `syncSelection`), and *positions* are written only when the
+  canonical position changed, never "to be sure": a render in the middle
+  of a drag must not snap the dragged node back.
+- **Order inside `applyVisibleDelta`**: add new nodes (parents first) and
+  move re-parented ones; add and move edges; remove; then positions and
+  sizes; then selection. Removals come after moves because Cytoscape
+  removes a compound's children with it. Positions come after removals
+  because a container that has just lost its last visible child is still
+  a compound, and ignores its position, until that child is gone.
+
+Cytoscape-specific choices, each measured with
+[bench/micro.mjs](bench/micro.mjs) and the browser benchmark before being
+kept — see [bench/RESULTS.md](bench/RESULTS.md) ▸ "Optimisations that did
+and did not help":
+
+- New elements are added with one `cy.add([...])` per group.
+- Removed nodes go as one collection and take their edges with them.
+- Sizes, edge colours and widths stay **inline style overrides**. A
+  data-driven stylesheet (`width: data(w)`) was measured and is not
+  cheaper once Cytoscape's deferred style recalculation is counted, and
+  an inline style in the element definition makes Cytoscape log a
+  warning per element, so overrides are applied right after the add.
+  Node fill and labels were already data-driven and stay so.
+
+**What no longer goes through Cytoscape.** Code outside the renderer
+must not expect a canonical id to resolve to a Cytoscape element:
+
+| Was | Now |
+| --- | --- |
+| Layout read-back looped over canonical nodes and looked each up in Cytoscape | Loops over Cytoscape's nodes; hidden subtrees follow their container canonically |
+| Box-select read the whole selection from `cy.$(":selected")`, hidden elements included | Reads the visible part from Cytoscape and carries hidden selected ids over from `appState` |
+| Drop position was the element's absolute canvas position | Start position + travel, per grabbed box |
+| `applyRuleHighlight` could tag hidden elements | Matches that are not on the canvas are skipped |
+
+### Initial state for large imports
+
+A graph built by a fresh CSV import used to open with nothing collapsed.
+That state does not scale: every canonical element is on the canvas, and
+`computeVisibility`'s Step 5 shadow check tests each container-touching
+edge against every edge. Measured on a graph extracted from vscode (Node,
+headless): 12 ms at 917 nodes / 1,736 edges, 90 ms at 3,152 / 6,254,
+0.9 s at 10,203 / 23,528, and no result after ten minutes at 102,868 /
+375,947.
+
+So `initialCollapsed(graph)` in
+[src/initialCollapse.ts](src/initialCollapse.ts) decides the opening state:
+
+- **Budget.** `OVERVIEW_ELEMENT_BUDGET = 2000` canonical elements (nodes +
+  edges). At or below it the function returns the empty set and behaviour
+  is exactly what it was. It is one fixed number on purpose — no viewport
+  or density heuristics.
+- **Overview.** Above the budget every container is collapsed, except the
+  **top chain**: while exactly one node is showing and it is a container,
+  it is opened. `vscode › src › vs` opens all three; the overview is the
+  children of `vs`.
+- **No visibility pass.** The decision is made from node and edge counts
+  and the parent links alone. It must never call `computeVisibility` on
+  the expanded graph — that call is the failure it exists to avoid. A test
+  pins this.
+
+Call sites, both in App.tsx:
+
+- `handleCsvImport` — the collapse state of a new import.
+- `handleApplyProjection` — when the rebuilt graph is over the budget,
+  containers that survive the change (same stable key) keep their state
+  and every other container starts collapsed
+  (`initialCollapsed(graph, keepExpanded)`). Under the budget the old
+  rule applies: only what was collapsed stays collapsed.
+
+Loading a `.buda.zip` does **not** go through this: a saved session
+restores its saved `collapsed` set verbatim (§12), including a fully
+expanded one.
 
 `applyRuleHighlight(cy, ids)` is a SEPARATE renderer entry point that
 toggles the `.rule-hover-match` class on the elements matching the
@@ -1027,9 +1250,12 @@ Every feature or fix ships with tests in the same commit. The stack:
 | Pure functions (`graph.ts`, `projection.ts`, `visibility.ts`) | Vitest                              | No DOM, runs in Node, fast                                           |
 | Algorithms with edge cases                                    | fast-check                          | Property-based; finds what hand-written tests miss                   |
 | Renderer structure (which elements exist, which classes)      | Vitest + Cytoscape headless         | `headless: true`, no browser                                         |
+| Renderer equals a fresh visible state after any history       | fast-check + Cytoscape headless     | [src/renderer.diff.test.ts](src/renderer.diff.test.ts): random toggles, selections, style changes and edits; element-by-element comparison |
+| How much the renderer writes                                  | Vitest + Cytoscape headless + `countMutations` | [src/renderer.work.test.ts](src/renderer.work.test.ts): exact mutation counts. Assert work, not time — timings belong to `bench/` |
 | React / Cytoscape event wiring                                | Vitest + jsdom + `MockCy`           | Stateful Cy stub at [src/test-utils/mockCy.ts](src/test-utils/mockCy.ts) |
 | Expression editor + autocomplete                              | Vitest + jsdom + CodeMirror driver  | [src/test-utils/cmDriver.ts](src/test-utils/cmDriver.ts)             |
 | Interaction requiring real browser timing                     | Playwright (not yet set up)         | Only for cases the above can't cover                                 |
+| Performance in a real browser                                 | Playwright + Chromium, `bench/`     | Run by hand against a production build; never in CI. See [bench/README.md](bench/README.md) |
 
 Run before every commit:
 
@@ -1116,6 +1342,21 @@ runtimes (Claude Code, Codex). They point at this section.
 - **Per-row warning emission for predicate errors** — locks the React
   render cycle on realistic-sized graphs. Batch one warning per rule per
   pass. See `ruleEval.ts`.
+- **Looking a canonical id up in Cytoscape and assuming it is there** —
+  Cytoscape holds visible elements only. `cy.getElementById(id)` is empty
+  for anything hidden. If you need a position, a parent or a selection
+  flag for an arbitrary node, read the canonical graph / `appState`; if
+  you need what is on the canvas, iterate Cytoscape. See §5 ▸
+  "Visible-only rendering".
+- **Hiding with `display: none`** — do not keep an element resident and
+  hide it with a style. Leave it out of the VisibleGraph.
+- **Writing to Cytoscape "to be sure"** — re-applying an attribute that
+  did not change is how one toggle came to cost 130,000 writes. Every
+  write in `applyVisibleDelta` is guarded by a comparison with the
+  record. If you add an attribute to `VisibleNode` / `VisibleEdge`, add
+  it to `sameVisibleNode` / `sameVisibleEdge` and write it only on
+  change; a work-counter test will tell you if you did not.
+- **Asserting timings in CI** — assert mutation counts instead.
 - **Reaching for `edge.source` / `edge.target`** — `BudaEdge` has `a` /
   `b`. The translation to Cytoscape's `source` / `target` happens
   *only* in `renderer.ts`. Reading `.source` / `.target` outside that file
@@ -1193,6 +1434,50 @@ Hidden rather than disabled when empty (no numeric columns → no Aggregates
 tab; no rules → no Trace tab). Hiding keeps the strip honest — every
 visible tab promises content. Active tab falls back to "Data" when the
 previously-selected tab becomes hidden.
+
+### Visible-only rendering
+
+Cytoscape used to hold the whole canonical graph with most of it hidden.
+One toggle then cost time proportional to the graph, not to the screen:
+in Chromium, the same 140 visible nodes and 460 edges took 0.13 s per
+toggle over a 340-node graph and 3.9 s over a 10,140-node one
+([bench/BASELINE.md](bench/BASELINE.md)). Alternatives considered:
+
+- *Keep everything resident, write less* (skip unchanged style writes).
+  Cheaper to build, but Cytoscape's own per-element work — style
+  application, bounds, hit testing, the element count itself — still
+  scales with the hidden graph, and the first render still inserts
+  everything (it did not finish in ten minutes at 100k nodes).
+- *A different renderer.* Out of scope, and the measurements say
+  Cytoscape copes with the visible sizes ALAN needs.
+- *Visible elements only (chosen).* The canonical layer already held
+  everything that must survive; the work was to stop the few places that
+  read hidden state back out of Cytoscape (§5).
+
+The collapsed-box position rule (`displayPosition`) and the rigid move of
+hidden subtrees (`moveDisplayedNodes`) follow from it: with hidden nodes
+absent from Cytoscape, both had to be defined on canonical state.
+
+### Incremental reconciliation against a retained visible graph
+
+Visible-only rendering made the cost follow the canvas. It still
+re-applied every attribute of every visible element on every render,
+hover and selection included. The renderer now keeps the last visible
+graph and applies the difference (§5 ▸ "Incremental reconciliation").
+
+- *Diff against Cytoscape itself* (read each attribute back and compare)
+  was rejected: reads are cheaper than writes but still one per attribute
+  per element, bypass styles cannot be read back cleanly, and it keeps
+  Cytoscape in the role of a store.
+- *Diff two plain values (chosen).* `VisibleGraph` is data, so the
+  comparison is a pure function that is tested without Cytoscape, and the
+  delta it yields is a value another producer could supply.
+- The cost of retaining state is the risk of the record and the canvas
+  drifting apart. Three things contain it: nothing but the renderer
+  mutates elements (§2); the two things Cytoscape changes on its own are
+  handled explicitly; and every render counts the canvas and rebuilds it
+  if the count or an id does not match. The differential test replays
+  thousands of random histories and never reaches that rebuild.
 
 ### Hover highlight kept separate from `renderGraph` (commit `1333535`)
 

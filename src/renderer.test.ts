@@ -15,6 +15,15 @@ function headless(): Core {
   return cytoscape({ headless: true, styleEnabled: true, elements: [], style: [] });
 }
 
+/** Cytoscape holds the visible graph and nothing else, so "hidden" means
+ *  "not in Cytoscape" and "visible" means "in Cytoscape and displayed".
+ *  These tests used to assert `display: none` on elements that stayed
+ *  resident; the user-visible behaviour they pin is unchanged. */
+function onCanvas(cy: Core, id: string): boolean {
+  const el = cy.getElementById(id);
+  return el.length === 1 && el.visible();
+}
+
 // ---------------------------------------------------------------------------
 // Basic node rendering
 // ---------------------------------------------------------------------------
@@ -153,13 +162,27 @@ describe("renderGraph — collapse", () => {
   it("hides children of a collapsed node", () => {
     const appState: AppState = { ...defaultAppState(), collapsed: new Set([parentId]) };
     renderGraph(cy, graph, appState);
-    expect(cy.getElementById(childId).style("display")).toBe("none");
+    expect(onCanvas(cy, childId)).toBe(false);
   });
 
   it("keeps the collapsed node itself visible", () => {
     const appState: AppState = { ...defaultAppState(), collapsed: new Set([parentId]) };
     renderGraph(cy, graph, appState);
-    expect(cy.getElementById(parentId).style("display")).toBe("element");
+    expect(onCanvas(cy, parentId)).toBe(true);
+  });
+
+  it("draws the collapsed node as a padded container box, not as a leaf", () => {
+    // Visible-only rendering makes a collapsed container childless in
+    // Cytoscape. It must still look like a container: same padding as a
+    // compound, which is what the box had while its hidden children were
+    // resident.
+    renderGraph(cy, graph, { ...defaultAppState(), collapsed: new Set([parentId]) });
+    expect(cy.getElementById(parentId).hasClass("collapsed")).toBe(true);
+    expect(cy.getElementById(otherId).hasClass("collapsed")).toBe(false);
+    renderGraph(cy, graph, defaultAppState()); // expanded: a real compound again
+    expect(cy.getElementById(parentId).hasClass("collapsed")).toBe(false);
+    const rule = (selector: string) => STYLESHEET.find((r) => r.selector === selector)!.css as Record<string, unknown>;
+    expect(rule("node.collapsed").padding).toBe(rule("node:parent").padding);
   });
 
   it("creates a lifted edge with the 'lifted' class", () => {
@@ -219,30 +242,30 @@ describe("renderGraph — rule-hidden nodes (ruleHiddenIds)", () => {
     graph = r2.graph;
   });
 
-  it("rule-hidden node gets display:none", () => {
+  it("rule-hidden node is not on the canvas", () => {
     renderGraph(cy, graph, defaultAppState(), new Set([aId]));
-    expect(cy.getElementById(aId).style("display")).toBe("none");
+    expect(onCanvas(cy, aId)).toBe(false);
   });
 
   it("non-hidden node remains visible", () => {
     renderGraph(cy, graph, defaultAppState(), new Set([aId]));
-    expect(cy.getElementById(bId).style("display")).toBe("element");
+    expect(onCanvas(cy, bId)).toBe(true);
   });
 
   it("edge between rule-hidden node and visible node is suppressed (not lifted)", () => {
     const { graph: g2 } = addEdge(graph, aId, bId);
     renderGraph(cy, g2, defaultAppState(), new Set([aId]));
     // Canonical edge hidden
-    expect(cy.getElementById(g2.edges[0].id).style("display")).toBe("none");
+    expect(onCanvas(cy, g2.edges[0].id)).toBe(false);
     // No lifted edge created — rule-hidden endpoints are removed, not lifted
     const liftedId = `lifted:${g2.edges[0].id}`;
     expect(cy.getElementById(liftedId).length).toBe(0);
   });
 
-  it("toggling rule-hidden off restores display:element", () => {
+  it("toggling rule-hidden off brings the node back", () => {
     renderGraph(cy, graph, defaultAppState(), new Set([aId]));
     renderGraph(cy, graph, defaultAppState(), new Set()); // no longer hidden
-    expect(cy.getElementById(aId).style("display")).toBe("element");
+    expect(onCanvas(cy, aId)).toBe(true);
   });
 });
 
@@ -340,7 +363,7 @@ describe("renderGraph — hidden-before-lifting (spec §4.2-4.4)", () => {
     renderGraph(cy, r2.graph, defaultAppState(), new Set([r2.nodeId])); // hide B
     const posAfter = cy.getElementById(r1.nodeId).position();
 
-    // A's position must not shift when B is hidden (display:none semantics)
+    // A's position must not shift when B leaves the canvas
     expect(posAfter.x).toBeCloseTo(posBefore.x, 5);
     expect(posAfter.y).toBeCloseTo(posBefore.y, 5);
   });
@@ -571,14 +594,14 @@ describe("renderGraph — rule-hidden edges are culled before lifting", () => {
   let cy: Core;
   beforeEach(() => { cy = headless(); runtimeRenderState.clear(); });
 
-  it("rule-hidden edge gets display:none when both endpoints visible", () => {
+  it("rule-hidden edge is not on the canvas when both endpoints are visible", () => {
     const r1 = addNode(emptyGraph(),   { x: 0,   y: 0 }, null, "A");
     const r2 = addNode(r1.graph,       { x: 100, y: 0 }, null, "B");
     const { graph } = addEdge(r2.graph, r1.nodeId, r2.nodeId);
     const edgeId = graph.edges[0].id;
 
     renderGraph(cy, graph, defaultAppState(), new Set(), new Set([edgeId]));
-    expect(cy.getElementById(edgeId).style("display")).toBe("none");
+    expect(onCanvas(cy, edgeId)).toBe(false);
   });
 
   it("rule-hidden edge does NOT lift through a collapsed ancestor", () => {
@@ -697,10 +720,10 @@ describe("renderGraph — Visual Leaves Only (stage 4b)", () => {
     renderGraph(cy, r8.graph, defaultAppState());
 
     // e1 (a1-b1) is the only canonical that should display.
-    expect(cy.getElementById(e1).style("display")).toBe("element");
-    expect(cy.getElementById(e2).style("display")).toBe("none");
-    expect(cy.getElementById(e3).style("display")).toBe("none");
-    expect(cy.getElementById(e4).style("display")).toBe("none");
+    expect(onCanvas(cy, e1)).toBe(true);
+    expect(onCanvas(cy, e2)).toBe(false);
+    expect(onCanvas(cy, e3)).toBe(false);
+    expect(onCanvas(cy, e4)).toBe(false);
     // No lifted edges because nothing is collapsed / hidden.
     expect(cy.edges(".lifted").length).toBe(0);
   });
@@ -724,7 +747,7 @@ describe("renderGraph — Visual Leaves Only (stage 4b)", () => {
 
     // Every canonical edge should be hidden.
     for (const id of canonicalIds) {
-      expect(cy.getElementById(id).style("display")).toBe("none");
+      expect(onCanvas(cy, id)).toBe(false);
     }
     // Exactly one lifted edge should exist, with both endpoints at the
     // collapsed parents.

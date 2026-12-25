@@ -950,4 +950,152 @@ describe("App — auto-layout", () => {
     const newPos = view1.graph.nodes.find(n => n.id === nodeId)!.position;
     expect(newPos).toEqual({ x: oldPos.x + 100, y: oldPos.y + 50 });
   });
+
+  it("a collapsed container placed by the layout carries its hidden subtree with it", async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add top-level node" }));
+    });
+    const boxId = useBudaStore.getState().views[0].graph.nodes[0].id;
+    // Cmd-click the box twice: two children, at (40, 60) relative to the
+    // tapped element's position.
+    const tapAt = (x: number, y: number) => {
+      const el = new MockElement(boxId);
+      el.position({ x, y });
+      return { target: el, originalEvent: { metaKey: true } };
+    };
+    await act(async () => { mockCy.trigger("tap", tapAt(0, 0)); });
+    await act(async () => { mockCy.trigger("tap", tapAt(200, 100)); });
+    const before = useBudaStore.getState().views[0].graph.nodes;
+    const [childA, childB] = before.filter((n) => n.parent === boxId);
+    expect(childA.position).toEqual({ x: 40, y: 60 });
+    expect(childB.position).toEqual({ x: 240, y: 160 });
+
+    // Collapsed, the canvas holds only the box, drawn at the centre of its
+    // children (140, 110). The layout moves it to (500, 400).
+    const cyBox = mockCy.registerElement(new MockElement(boxId));
+    cyBox.position({ x: 500, y: 400 });
+
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Layout/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Grid" })); });
+    await act(async () => { mockCy.trigger("layoutstop", { target: mockCy, originalEvent: {} }); });
+
+    const after = useBudaStore.getState().views[0].graph.nodes;
+    const at = (id: string) => after.find((n) => n.id === id)!.position;
+    // Both children moved by the box's travel, (+360, +290); their
+    // arrangement inside the box is untouched.
+    expect(at(childA.id)).toEqual({ x: 400, y: 350 });
+    expect(at(childB.id)).toEqual({ x: 600, y: 450 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Initial state for large imports (initialCollapse.ts)
+//
+// renderGraph is mocked, so the collapse state the app settled on is read
+// from the AppState argument of its last call.
+// ---------------------------------------------------------------------------
+
+describe("App — initial collapse state", () => {
+  /** repo › g<i> › s<i> › leaf, with enough edges to exceed the element
+   *  budget without a large table: 10 groups × 30 leaves, 8 links each. */
+  function largeCsv(): string {
+    const lines = ["__rowId,repo,grp,sub,leaf,links"];
+    for (let g = 0; g < 10; g++) {
+      for (let l = 0; l < 30; l++) {
+        const targets = Array.from({ length: 8 }, (_, k) => `rows:r${(g + 1 + k) % 10}_${(l + k) % 30}`);
+        lines.push(`r${g}_${l},repo,g${g},s${g},leaf${g}_${l},${targets.join(";")}`);
+      }
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  async function importCsv(csv: string, hierarchy: string[], edgeCol: string | null) {
+    const utils = render(<App />);
+    await act(async () => {
+      fireEvent.drop(utils.getByTestId("graph-canvas"), { dataTransfer: { files: [new File([csv], "data.csv", { type: "text/csv" })] } });
+    });
+    await act(async () => {});
+    for (const col of hierarchy) {
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Add ${col} to hierarchy` })); });
+    }
+    if (edgeCol) {
+      const dialog = screen.getByRole("dialog", { name: "Import CSV" });
+      await act(async () => { fireEvent.change(dialog.querySelector("select")!, { target: { value: edgeCol } }); });
+    }
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Import" })); });
+    return utils;
+  }
+
+  async function lastRender() {
+    const { renderGraph } = await import("./renderer");
+    const call = vi.mocked(renderGraph).mock.calls.at(-1)!;
+    return { graph: call[1], appState: call[2] };
+  }
+
+  const idOf = (graph: { nodes: { id: string; label: string }[] }, label: string) => graph.nodes.find((n) => n.label === label)!.id;
+
+  it("a small import opens fully expanded, as before", async () => {
+    await importCsv("dept,name\nEng,Alice\nEng,Bob\nOps,Carol\n", ["dept", "name"], null);
+    const { appState } = await lastRender();
+    expect(appState.collapsed.size).toBe(0);
+  });
+
+  it("an import above the element budget opens as a collapsed overview with the top chain opened", async () => {
+    await importCsv(largeCsv(), ["repo", "grp", "sub", "leaf"], "links");
+    const { graph, appState } = await lastRender();
+    expect(graph.nodes.length + graph.edges.length).toBeGreaterThan(2000);
+    // The single root is opened; its ten children are the overview.
+    expect(appState.collapsed.has(idOf(graph, "repo"))).toBe(false);
+    for (let g = 0; g < 10; g++) {
+      expect(appState.collapsed.has(idOf(graph, `g${g}`))).toBe(true);
+      expect(appState.collapsed.has(idOf(graph, `s${g}`))).toBe(true);
+    }
+    // The tree shows the root and the overview, not the 300 leaves.
+    expect(document.querySelectorAll(".side-panel-node").length).toBe(11);
+  });
+
+  it("a projection change on a large graph keeps what was expanded and collapses the rest", async () => {
+    await importCsv(largeCsv(), ["repo", "grp", "sub", "leaf"], "links");
+    // Open g3 from the tree.
+    const row = [...document.querySelectorAll(".side-panel-node")].find((el) => el.textContent?.includes("g3"))!;
+    await act(async () => { fireEvent.click(row.querySelector(".side-panel-node__chevron")!); });
+    expect((await lastRender()).appState.collapsed.has(idOf((await lastRender()).graph, "g3"))).toBe(false);
+
+    // Drop the "sub" level: every container is rebuilt, groups keep their identity.
+    await act(async () => { fireEvent.click(screen.getByRole("checkbox", { name: "sub" })); });
+    const { graph, appState } = await lastRender();
+    expect(graph.nodes.some((n) => n.label === "s3")).toBe(false);
+    expect(appState.collapsed.has(idOf(graph, "repo"))).toBe(false);
+    expect(appState.collapsed.has(idOf(graph, "g3"))).toBe(false);
+    for (const g of [0, 1, 2, 4, 5, 6, 7, 8, 9]) expect(appState.collapsed.has(idOf(graph, `g${g}`))).toBe(true);
+  });
+
+  it("a saved session keeps its saved collapse state, however large", async () => {
+    const zip = new JSZip();
+    zip.file("data.csv", largeCsv());
+    zip.file("buda.json", JSON.stringify({
+      version: 3,
+      activeViewId: "v1",
+      schema: {},
+      derivedColumns: [],
+      views: [{
+        id: "v1", name: "Default",
+        projection: { hierarchy: ["repo", "grp", "sub", "leaf"], edge_rule: { type: "column", col: "links", separator: ";" } },
+        layout: {}, collapsed: [], viewport: { x: 0, y: 0, zoom: 1 },
+        ruleSets: { nodeColour: [], nodeSize: [], nodeVisibility: [], edgeColour: [], edgeWidth: [], edgeVisibility: [] },
+        manualOverrides: {},
+      }],
+    }));
+    const blob = await zip.generateAsync({ type: "blob" });
+    const { getByTestId } = render(<App />);
+    await act(async () => {
+      fireEvent.drop(getByTestId("graph-canvas"), { dataTransfer: { files: [new File([blob], "big.buda.zip", { type: "application/zip" })] } });
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, 200)); });
+    const { graph, appState } = await lastRender();
+    expect(graph.nodes.length + graph.edges.length).toBeGreaterThan(2000);
+    // Saved with nothing collapsed → opens with nothing collapsed.
+    expect(appState.collapsed.size).toBe(0);
+  });
 });

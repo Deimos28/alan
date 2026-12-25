@@ -20,11 +20,11 @@ function makeGraph(): Graph {
   };
 }
 
-function useDragDropHarness(cy: MockCy) {
-  const [graph, setGraph] = useState<Graph>(makeGraph);
+function useDragDropHarness(cy: MockCy, initialGraph: () => Graph = makeGraph, selected: string[] = ["n1", "n3"]) {
+  const [graph, setGraph] = useState<Graph>(initialGraph);
   const [appState, setAppState] = useState<AppState>(() => ({
     ...defaultAppState(),
-    selected: new Set(["n1", "n3"]),
+    selected: new Set(selected),
   }));
   const [isDragging, setIsDragging] = useState(false);
   const graphRef = useRef(graph);
@@ -307,5 +307,78 @@ describe("useDragDrop", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Visible-only rendering: Cytoscape holds what is on the canvas and nothing
+// else, and a box drawn without children is not drawn at its own canonical
+// position. Moving things must not depend on either.
+// ---------------------------------------------------------------------------
+
+describe("useDragDrop — moving boxes that stand for hidden nodes", () => {
+  /** box { a, b } and a free node. The box's own canonical position is
+   *  stale on purpose: it is not maintained while the box is expanded. */
+  function boxGraph(): Graph {
+    return {
+      nodes: [
+        { id: "box", label: "Box", parent: null, sourceRowId: null, position: { x: -999, y: -999 }, annotation: true },
+        { id: "a", label: "A", parent: "box", sourceRowId: null, position: { x: 100, y: 100 }, annotation: true },
+        { id: "b", label: "B", parent: "box", sourceRowId: null, position: { x: 300, y: 200 }, annotation: true },
+        { id: "free", label: "Free", parent: null, sourceRowId: null, position: { x: 800, y: 800 }, annotation: true },
+      ],
+      edges: [],
+      nextId: 5,
+    };
+  }
+  const pos = (graph: Graph, id: string) => graph.nodes.find((node) => node.id === id)?.position;
+
+  it("a dragged collapsed container moves its hidden subtree by the distance the box travelled", async () => {
+    const cy = new MockCy();
+    // Collapsed: only the box is on the canvas, drawn at the centre of its children.
+    const box = cy.registerElement(new MockElement("box"));
+    box.position({ x: 200, y: 150 });
+    box.setBoundingBox({ x1: 140, y1: 126, x2: 260, y2: 174 });
+    const { result } = renderHook(() => useDragDropHarness(cy, boxGraph, []));
+
+    await act(async () => { cy.trigger("grab", { target: box, originalEvent: {} }); });
+    box.position({ x: 230, y: 110 }); // dragged by (+30, -40)
+    await act(async () => { cy.trigger("drag", { target: box, originalEvent: {} }); });
+    await act(async () => { cy.trigger("dragfree", { target: box, originalEvent: {} }); });
+
+    expect(pos(result.current.graph, "a")).toEqual({ x: 130, y: 60 });
+    expect(pos(result.current.graph, "b")).toEqual({ x: 330, y: 160 });
+    // Unrelated nodes do not move.
+    expect(pos(result.current.graph, "free")).toEqual({ x: 800, y: 800 });
+  });
+
+  it("applying the same drop twice is idempotent (Cytoscape fires dragfree per dragged node)", async () => {
+    const cy = new MockCy();
+    const box = cy.registerElement(new MockElement("box"));
+    box.position({ x: 200, y: 150 });
+    const { result } = renderHook(() => useDragDropHarness(cy, boxGraph, []));
+
+    await act(async () => { cy.trigger("grab", { target: box, originalEvent: {} }); });
+    box.position({ x: 210, y: 150 });
+    await act(async () => { cy.trigger("dragfree", { target: box, originalEvent: {} }); });
+    await act(async () => { cy.trigger("dragfree", { target: box, originalEvent: {} }); });
+
+    expect(pos(result.current.graph, "a")).toEqual({ x: 110, y: 100 });
+  });
+
+  it("a selected node that is not on the canvas stays where it is", async () => {
+    const cy = new MockCy();
+    // "a" is selected (say, by a search) but hidden: it has no Cytoscape element.
+    const free = cy.registerElement(new MockElement("free"));
+    free.position({ x: 800, y: 800 });
+    const { result } = renderHook(() => useDragDropHarness(cy, boxGraph, ["free", "a"]));
+
+    await act(async () => { cy.trigger("grab", { target: free, originalEvent: {} }); });
+    free.position({ x: 850, y: 820 });
+    await act(async () => { cy.trigger("drag", { target: free, originalEvent: {} }); });
+    await act(async () => { cy.trigger("dragfree", { target: free, originalEvent: {} }); });
+
+    expect(pos(result.current.graph, "free")).toEqual({ x: 850, y: 820 });
+    expect(pos(result.current.graph, "a")).toEqual({ x: 100, y: 100 });
   });
 });

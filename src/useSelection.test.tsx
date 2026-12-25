@@ -79,4 +79,26 @@ describe("useSelection", () => {
     expect(cy.userPanningEnabled()).toBe(true);
     expect(result.current.appState.selected).toEqual(new Set(["n1", "n2"]));
   });
+
+  it("box selection keeps selected elements that are not on the canvas", async () => {
+    // Cytoscape holds visible elements only. "hidden" is selected (by the
+    // tree or a search) but sits under a collapsed container, so it cannot
+    // be read back from Cytoscape when the box is released.
+    const cy = new MockCy();
+    const n1 = cy.registerElement(new MockElement("n1"));
+    cy.registerElement(new MockElement("n2"));
+    const { result } = renderHook(() => useSelectionHarness(cy));
+
+    await act(async () => {
+      cy.trigger("tap", { target: n1, originalEvent: {} });
+      cy.trigger("tap", { target: new MockElement("hidden"), originalEvent: { shiftKey: true } });
+    });
+    expect(result.current.appState.selected).toEqual(new Set(["n1", "hidden"]));
+
+    act(() => { fireEvent.keyDown(window, { key: "Shift" }); });
+    cy.setSelectedIds(["n1", "n2"]);
+    act(() => { fireEvent.keyUp(window, { key: "Shift" }); });
+
+    expect(result.current.appState.selected).toEqual(new Set(["n1", "n2", "hidden"]));
+  });
 });

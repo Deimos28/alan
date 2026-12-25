@@ -36,6 +36,8 @@ import { evaluate, makeClock } from "./expr/eval";
 import SearchBox, { type SearchMode } from "./ui/SearchBox";
 import LayoutMenu, { type LayoutName } from "./ui/LayoutMenu";
 import { useBudaStore, selectActiveView, loadResultToStoreState } from "./store";
+import { initialCollapsed, exceedsOverviewBudget } from "./initialCollapse";
+import { moveDisplayedNodes } from "./visibleGraph";
 import ViewSwitcher from "./ViewSwitcher";
 import SectionHeader from "./ui/SectionHeader";
 import { runStylePipeline, type RuleStats } from "./pipeline";
@@ -422,11 +424,28 @@ export default function App() {
     const newGraph = buildGraphFromProjection(effectiveRawData, newProjection, currentGraph);
 
     const newStableKeyMap = buildStableNodeKeyMap(newGraph.nodes);
-    const newCollapsed = new Set(
-      newGraph.nodes
-        .filter((n) => collapsedKeys.has(newStableKeyMap.get(n.id)!))
-        .map((n) => n.id),
-    );
+    let newCollapsed: Set<string>;
+    if (exceedsOverviewBudget(newGraph)) {
+      // Large graph: containers the user has not seen yet start collapsed
+      // (see initialCollapse.ts). Containers that survive the projection
+      // change keep the state they had — expanded stays expanded.
+      const oldKeys = new Set(oldStableKeyMap.values());
+      const stillExpanded = new Set(
+        newGraph.nodes
+          .filter((n) => {
+            const key = newStableKeyMap.get(n.id)!;
+            return oldKeys.has(key) && !collapsedKeys.has(key);
+          })
+          .map((n) => n.id),
+      );
+      newCollapsed = initialCollapsed(newGraph, stillExpanded);
+    } else {
+      newCollapsed = new Set(
+        newGraph.nodes
+          .filter((n) => collapsedKeys.has(newStableKeyMap.get(n.id)!))
+          .map((n) => n.id),
+      );
+    }
 
     mutate((draft) => {
       const view = draft.views.find((v) => v.id === draft.activeViewId);
@@ -629,7 +648,9 @@ export default function App() {
       activeViewId: newView.id,
       rawData: rawDataNew,
     });
-    setAppState({ selected: new Set(), collapsed: new Set(), hoveredId: null });
+    // Small imports open fully expanded, as always. Above the element
+    // budget the import opens as a collapsed overview (initialCollapse.ts).
+    setAppState({ selected: new Set(), collapsed: initialCollapsed(newGraph), hoveredId: null });
     setPendingCsv(null);
   }, [replaceAll]);
 
@@ -676,23 +697,20 @@ export default function App() {
       : cy.elements();
 
     cy.one("layoutstop", () => {
-      setGraph((prev) => {
-        let mutated = false;
-        const nodes = prev.nodes.map((n) => {
-          const cyNode = cy.getElementById(n.id);
-          // Compound parents are auto-positioned by Cy from their
-          // children — the canonical graph's parent positions are
-          // never read back into Cy (renderer.ts skips them). Skip on
-          // write-back too so we don't persist Cy-derived parent
-          // coordinates that would later be ignored.
-          if (cyNode.length === 0 || cyNode.isParent()) return n;
-          const pos = cyNode.position();
-          if (pos.x === n.position.x && pos.y === n.position.y) return n;
-          mutated = true;
-          return { ...n, position: { x: pos.x, y: pos.y } };
-        });
-        return mutated ? { ...prev, nodes } : prev;
+      // Cytoscape holds the visible graph only, so the layout arranged
+      // exactly what the user can see. Read back every box that is drawn
+      // without children: a leaf takes its new position; a collapsed
+      // container carries its hidden subtree with it, rigidly
+      // (moveDisplayedNodes). Expanded compounds are placed by Cytoscape
+      // from their children and are skipped — their children are read.
+      // Nodes that are not on the canvas are not touched.
+      const moved = new Map<string, { x: number; y: number }>();
+      cy.nodes().forEach((cyNode) => {
+        if (cyNode.isParent()) return;
+        const pos = cyNode.position();
+        moved.set(cyNode.id(), { x: pos.x, y: pos.y });
       });
+      setGraph((prev) => moveDisplayedNodes(prev, moved));
     });
 
     // Layout-specific options.

@@ -1,0 +1,35 @@
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -246,9 +246,13 @@
+     [derivedColumns],
+   );
+ 
++  // PROTOTYPE (not part of the pull request): the style pipeline only
++  // re-runs when one of ITS inputs changed. A toggle, a selection or a
++  // hover changes appState only, and re-renders with the styles already
++  // computed.
++  const pipelineRef = useRef<{ ruleHiddenNodeIds: Set<string>; ruleHiddenEdgeIds: Set<string> } | null>(null);
+   useEffect(() => {
+     if (!cyRef.current) return;
+-    // Step 4 — Style: evaluate rule sets and populate runtimeRenderState.
+     const { ruleHiddenNodeIds, ruleHiddenEdgeIds, ruleStats: nextStats } = runStylePipeline(
+       graph,
+       activeView.ruleSets,
+@@ -258,11 +262,14 @@
+       augmentedData.separator,
+       effectiveProjection,
+     );
+-    // Steps 5-7 — Cull / Lift / Render.
+-    renderGraph(cyRef.current, graph, appState, ruleHiddenNodeIds, ruleHiddenEdgeIds);
++    pipelineRef.current = { ruleHiddenNodeIds, ruleHiddenEdgeIds };
+     setRuleStats(nextStats);
+-    // Bump version so computedColours useMemo re-snapshots runtimeRenderState.
+     setPipelineVersion(v => v + 1);
++  }, [graph, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema, effectiveProjection]);
++
++  useEffect(() => {
++    if (!cyRef.current || !pipelineRef.current) return;
++    renderGraph(cyRef.current, graph, appState, pipelineRef.current.ruleHiddenNodeIds, pipelineRef.current.ruleHiddenEdgeIds);
+   }, [graph, appState, activeView.ruleSets, activeView.manualOverrides, augmentedData, effectiveSchema, effectiveProjection]);
+ 
+   // Rule-hover highlight — separate effect so the cursor moving between

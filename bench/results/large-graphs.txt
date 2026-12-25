@@ -1,0 +1,8 @@
+# First render of the two largest fixtures, incremental build (instrumented), from the runner's --verbose log.
+# hidden-1500 completed two steps and is also in C-inst.json; hidden-5000 was stopped after its first render.
+C-inst hidden-1500 (30140 nodes, 60300 edges) ... 
+  loaded in 25029 ms: {"runStylePipeline":{"calls":1,"ms":13660.300000000745},"computeVisibility":{"calls":1,"ms":29.899999998509884},"buildVisibleGraph":{"calls":1,"ms":48.59999999962747},"renderGraph":{"calls":1,"ms":63.29999999888241},"applyRuleHighlight":{"calls":1,"ms":0.5}}
+C-inst hidden-5000 (100140 nodes, 200300 edges) ... 
+  loaded in 251507 ms: {"runStylePipeline":{"calls":1,"ms":198989.90000000037},"computeVisibility":{"calls":1,"ms":122.39999999850988},"buildVisibleGraph":{"calls":1,"ms":191.7999999988824},"renderGraph":{"calls":1,"ms":203.09999999962747},"applyRuleHighlight":{"calls":1,"ms":0.7999999988824129}}
+  step 0: correct 14544.4 ms, 134/452 visible, 586 resident, cy writes 81, pipeline 13816.5 ms, renderGraph 49.8 ms, react 285.9 ms (table 274.5, tree 6.4), frame 52.6 ms (draw 25.9); browser: script 14462.28, style 0.33, layout 0.24, task 14667.95 ms
+  step 1: correct 14203.1 ms, 140/460 visible, 600 resident, cy writes 80, pipeline 13526.3 ms, renderGraph 48.9 ms, react 316.8 ms (table 304.5, tree 6.1), frame 37.5 ms (draw 17.2); browser: script 14148.57, style 0.67, layout 0.42, task 14289.23 ms

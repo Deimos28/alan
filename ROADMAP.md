@@ -28,7 +28,7 @@ the detailed *why* behind each shipped item.
 ## 1. Status overview
 
 ALAN is a single-page React app at ~1.25 MB minified / 391 KB gzipped.
-1092 tests pass; coverage is ~95% statements / ~97% lines.
+1176 tests pass; coverage is ~95% statements / ~97% lines.
 
 The core product is **shipped and stable**: import CSV, edit data
 inline, build hierarchies and edges via projection, write per-view
@@ -280,10 +280,15 @@ Only triggered if real usage reveals a bottleneck. The trigger is
 **any single subtree exceeding 10 000 leaves** in `MEDIAN`, which fires
 a `console.warn` today. Until that fires repeatedly:
 
-- **Viewport culling** — load only nodes within the visible viewport
-  plus a margin; evict the rest from Cytoscape memory. Same pattern as
-  map tile engines. The canonical graph stays complete in JS; only
-  Layer 3 is culled.
+- **Visible-only rendering — shipped.** Cytoscape holds the visible
+  graph and nothing else; hidden nodes and edges are not resident
+  ([DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸ "Visible-only
+  rendering"). This is culling by *visibility* (collapse and rule
+  state). Measurements: [bench/RESULTS.md](bench/RESULTS.md).
+- **Viewport culling** — additionally load only nodes within the visible
+  viewport plus a margin. Same pattern as map tile engines. Not needed
+  at the visible sizes measured so far; the canonical graph stays
+  complete in JS and only Layer 3 is culled.
 - **Server-side graph** — move Layer 2 to a backend; browser holds
   only the current viewport's worth of nodes. Streaming graph
   operations.
@@ -328,7 +333,10 @@ possible.
 | ----------------------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
 | Bundle size ~1.25 MB minified / 391 KB gzipped              | build output                       | Code-split DuckDB (Phase 4) is the next big win |
 | No undo/redo across CSV imports (intentional)               | `store.ts`                         | By design; revert via Load                      |
-| Interaction tests requiring real browser timing             | App / Phase4 tests                 | MockCy covers most cases; Playwright deferred   |
+| Interaction tests requiring real browser timing             | App / Phase4 tests                 | MockCy covers most cases. `bench/features.mjs` drives the main features with real input in Chromium, by hand, not in CI |
+| The style pipeline re-runs on every toggle, selection and hover, and grows faster than linearly with the graph (2.7 s per toggle on a 10k-node import, 13.5 s at 30k) | `App.tsx` render effect, `pipeline.ts` | Not mitigated. It is 83% of a toggle on the 10k sample now that the renderer is incremental; skipping it when its own inputs did not change was measured at 3.1 s → 0.29 s. See [bench/RESULTS.md §8](bench/RESULTS.md#8-what-dominates-now) |
+| The data table renders every row and cell, twice per interaction (173 ms on 9,065 rows) | `TableView.tsx`                    | Not mitigated; virtualise or memoise. Next after the pipeline |
+| Drawing cost grows with what is visible (164 ms for 1,005 nodes / 5,000 edges on a software canvas) | Cytoscape canvas renderer          | Large imports open collapsed; semantic zoom / expansion budgets are not built |
 | Canvas does not differentiate rule-driven from manual-override fills | renderer.ts                | Inspector ◆ + tree row ◆ are the single source today; canvas-level differentiator possible later |
 | `MEDIAN` exact-sort on > 10 000 leaves                      | `aggregate.ts`                     | `console.warn`; t-digest is the Phase 6 plan    |
 | No real `:hover` state on canvas nodes                      | `renderer.ts`                      | Cytoscape doesn't support `:hover` as a state pseudo-class. If needed: wire `cy.on("mouseover" / "mouseout")` to add / remove a `cy-hover` class, then style `node.cy-hover` (mirrors the existing `node.tree-hovered` pattern). |
@@ -406,6 +414,26 @@ fixed yet. Keep one-liners; the goal is to remember, not to plan.
   visually; alternatives (single neutral colour + tooltip) lost too
   much information. If the badge cluttering becomes an issue at zoom,
   hiding it below a zoom threshold is reasonable.
+- **Large imports open as an overview, on one fixed number.** Above
+  2,000 canonical elements a fresh import (or a rebuilt projection)
+  starts with every container collapsed and the single-child chain at
+  the top opened ([DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸
+  "Initial state for large imports"). No viewport or density heuristic
+  on purpose — the rule has to be explainable in one sentence. If users
+  want the overview to open one level further when it is small, that is
+  a second number and needs the visible edge count, which is not free.
+- **A collapsed container is drawn at the centre of its hidden
+  contents**, not at its own stored position, so it shrinks in place and
+  reopens in place. Matches what Cytoscape showed within a session
+  before; differs after a reload, where the old renderer fell back to
+  the container's stored position. Dragging the box or laying it out
+  moves the hidden contents with it as one block.
+- **Auto-layout arranges what is visible.** Hidden subtrees are not
+  rearranged; they travel with their collapsed box. The alternative —
+  laying out hidden nodes too, as the old renderer did because they
+  were all in Cytoscape — moves things the user cannot see and cannot
+  work once hidden nodes are not resident. To arrange the inside of a
+  container, expand it first.
 - **No "edit rule order across properties".** Rules are reordered
   inside their property cascade; cross-property reordering isn't a
   thing the cascade respects, so the UI doesn't expose it. Don't add

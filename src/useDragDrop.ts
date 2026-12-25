@@ -53,6 +53,22 @@ export function useDragDrop({
       setIsDragging(true);
     };
 
+    // Where each grabbed node was on the canvas and in the canonical graph
+    // when the drag began. Cytoscape fires `grab` for every node that will
+    // move with the drag. A box drawn without children — a collapsed
+    // container — is not drawn at its own canonical position (see
+    // displayPosition in visibleGraph.ts), and an expanded compound is
+    // placed by Cytoscape from its children, so the drop is applied as
+    // "canonical start + how far the box travelled", never as an absolute
+    // canvas position.
+    const dragStart = new Map<string, { canvas: { x: number; y: number }; canonical: { x: number; y: number } }>();
+    const handleGrab = (e: { target: { id(): string; position(): { x: number; y: number } } }) => {
+      const id = e.target.id();
+      const canonical = graphRef.current.nodes.find((node) => node.id === id)?.position;
+      const canvas = e.target.position();
+      if (canonical && canvas) dragStart.set(id, { canvas: { ...canvas }, canonical: { ...canonical } });
+    };
+
     const handleDrag = (e: {
       target: { id(): string; boundingBox(): { x1: number; x2: number; y1: number; y2: number } };
     }) => {
@@ -149,9 +165,16 @@ export function useDragDrop({
         let nextGraph = prev;
         for (const nodeId of nodesToProcess) {
           const fallbackPos = prev.nodes.find((node) => node.id === nodeId)?.position;
-          const pos = cy.getElementById(nodeId).position() ?? fallbackPos;
+          // A selected node that is not on the canvas (hidden under a
+          // collapsed ancestor) has no canvas position and does not move.
+          const el = cy.getElementById(nodeId);
+          const pos = (el.length > 0 ? el.position() : undefined) ?? fallbackPos;
           if (!pos) continue;
-          nextGraph = moveNode(nextGraph, nodeId, pos);
+          const start = dragStart.get(nodeId);
+          const target = start
+            ? { x: start.canonical.x + pos.x - start.canvas.x, y: start.canonical.y + pos.y - start.canvas.y }
+            : pos;
+          nextGraph = moveNode(nextGraph, nodeId, target);
           if (targetId && targetId !== nodeId) {
             nextGraph = reparentNode(nextGraph, nodeId, targetId);
           }
@@ -163,6 +186,7 @@ export function useDragDrop({
     };
 
     cy.on("grabify", "node", handleGrabify);
+    cy.on("grab", "node", handleGrab);
     cy.on("drag", "node", handleDrag);
     cy.on("dragfree", "node", handleDragFree);
 
@@ -170,6 +194,7 @@ export function useDragDrop({
       cancelClearTimer();
       clearDropTarget();
       cy.off("grabify", "node", handleGrabify);
+      cy.off("grab", "node", handleGrab);
       cy.off("drag", "node", handleDrag);
       cy.off("dragfree", "node", handleDragFree);
     };
