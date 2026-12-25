@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 import sys
 
-out = Path('data5')
+out = Path('data5a')
 oracle = {}
 for r in csv.DictReader(open('data4/deltas.csv')):
     if r['mode'] != 'active' or r['percent'] != '0':

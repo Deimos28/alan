@@ -1,0 +1,23 @@
+nodes	917
+leaves	809
+containers	108
+edges	1736
+edges_per_leaf	2.15
+nodes_by_depth	0:1 1:1 2:1 3:1 4:1 5:1 6:1 7:1 8:1 9:7 10:107 11:441 12:353
+leaf_depth	0:0 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0 9:0 10:56 11:400 12:353
+leaf_depth_summary	n=809 mean=11.37 p50=11 p90=12 p99=12 max=12
+fanout	n=108 mean=8.48 p50=3 p90=28 p99=76 max=102
+leaf_degree	n=809 mean=4.11 p50=3 p90=8 p99=22 max=48
+leaf_degree_zero_share	0.0544
+container_degree	n=49 mean=3.02 p50=2 p90=7 p99=13 max=13
+degree_all	n=917 mean=3.79 p50=3 p90=8 p99=21 max=48
+leaf_leaf_share	0.9147
+leaf_container_share	0.0853
+container_container_share	0.0000
+same_parent_share	0.6567
+cross_root_share	0.0000
+lca_depth	0:0 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:57 9:460 10:733 11:486
+cut_depth_0	containers=1 pairs=0 density=0.0000
+cut_depth_1	containers=1 pairs=0 density=0.0000
+cut_depth_2	containers=1 pairs=0 density=0.0000
+cut_depth_3	containers=1 pairs=0 density=0.0000

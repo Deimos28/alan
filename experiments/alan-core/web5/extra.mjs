@@ -6,7 +6,7 @@ import fs from "node:fs";
 import console from "node:console";
 import process from "node:process";
 const data = [];
-const output = process.env.ALAN_OUTPUT || "data5";
+const output = process.env.ALAN_OUTPUT || "data5a";
 async function races(b) {
   const { ctx, p, c } = await open(b, "mode=history");
   const step = (x) => interact(p, '[data-id="' + x + '"]');

@@ -1,0 +1,7 @@
+engine,nodes,edges,load_ms,build_ms,index_ms,init_us,steps,p50_us,p95_us,max_us,max_groups,final_groups,rss,peak_rss
+range,162701,1060732,29,110,0,5,100,64.0,143.1,603.7,1657,1657,29708288,38715392
+csr,failed,124,limit_s,600
+full,failed,124,limit_s,600
+# rerun with a 3000 s limit, csr and full side by side
+csr,162701,1060732,42,774394,15,6644,100,3.8,30990.4,71158.3,1657,1657,15384576,25640960
+full,162701,1060732,34,783223,0,9975,100,26632.5,28406.9,29992.0,1657,1657,6164480,25575424

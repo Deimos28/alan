@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run from experiments/alan-core. No upstream source generation.
 set -eu
-mkdir -p data5
+mkdir -p data5a
 sh build5.sh
 case "${1:-demo}" in
   demo) exec target/release/lab5 "${2:-small}" ;;

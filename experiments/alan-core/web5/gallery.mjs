@@ -7,7 +7,7 @@ import { gzipSync } from "node:zlib";
 import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 import console from "node:console";
-const path = "data5/gallery";
+const path = "data5a/gallery";
 fs.mkdirSync(path, { recursive: true });
 const shot = (p, name) => p.screenshot({ path: path + "/" + name + ".png" });
 async function record(c, name) {
@@ -110,7 +110,7 @@ async function trace(b) {
   await c.send("Tracing.end");
   await done;
   fs.writeFileSync(
-    "data5/trace.json.gz",
+    "data5a/trace.json.gz",
     gzipSync(JSON.stringify({ traceEvents: chunks })),
   );
   await ctx.close();

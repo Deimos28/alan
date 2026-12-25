@@ -1,6 +1,6 @@
 # ALAN · Experiment 5 in pictures
 
-[Read the research report](../../REPORT-5.md) · [Benchmark tables](../summary.csv)
+[Read the research report](../../REPORT-5A.md) · [Benchmark tables](../summary.csv)
 
 **Start here.** Open [20 ms](remote20.mp4?raw=1) and [100 ms](remote100.mp4?raw=1) in landscape. The orange pointer follows the same sequence in both clips. Watch the link counts when Checkout opens and the orange traffic rule turns on. If GitHub shows a file page, choose **View raw** or **Download**.
 

@@ -1,0 +1,4 @@
+engine,nodes,edges,load_ms,build_ms,index_ms,init_us,steps,p50_us,p95_us,max_us,max_groups,final_groups,rss,peak_rss
+range,282,477,0,0,0,3,100,49.7,404.5,461.8,465,465,2547712,2547712
+csr,282,477,0,0,0,5,100,17.6,35.9,52.1,465,465,2486272,2486272
+full,282,477,0,0,0,4,100,5.9,21.5,43.1,465,465,2461696,2461696

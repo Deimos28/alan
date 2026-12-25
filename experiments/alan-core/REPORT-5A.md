@@ -1,6 +1,8 @@
-# Experiment 5 · Can remote ALAN feel local?
+# Experiment 5A · Can remote ALAN feel local?
 
-[Phone gallery](data5/gallery/README.md) · [Quantiles](data5/summary.csv) · [Full-scale log](data5/target.jsonl) · [Network log](data5/network.jsonl)
+[Phone gallery](data5a/gallery/README.md) · [Quantiles](data5a/summary.csv) · [Full-scale log](data5a/target.jsonl) · [Network log](data5a/network.jsonl)
+
+Experiments 5A and 5B ran independently from the same starting revision. [Experiment 5B](REPORT-5B.md) runs the current application and the Rust engines on a graph extracted from microsoft/vscode. Its data is in `data5b/`, this report's in `data5a/`.
 
 ## Executive summary
 
@@ -20,7 +22,7 @@ rustup target add wasm32-unknown-unknown  # needed for the local kernel check
 sh run5.sh demo small    # http://127.0.0.1:4317/
 sh run5.sh test          # Rust, browser differential and adversarial checks
 sh run5.sh short         # results in target/short.jsonl
-sh run5.sh all           # overwrites data5, including the gallery
+sh run5.sh all           # overwrites data5a, including the gallery
 sh run5.sh gallery       # only regenerate screenshots, trace and movies
 python3 summary5.py      # recheck recorded samples and aggregate
 ```
@@ -57,7 +59,7 @@ A callback can be delayed by a second redraw. Keep complete and correct separate
 
 ## End-to-end results
 
-All times in ms. Nearest rank. In the short rows p95 and p99 are maxima, not reliable tail estimates. See [summary](data5/summary.csv) for p50, p90, p95, p99, max, sample counts, open/close splits, repetitions and phase statistics. Serial phases have different maxima and their quantiles do not add.
+All times in ms. Nearest rank. In the short rows p95 and p99 are maxima, not reliable tail estimates. See [summary](data5a/summary.csv) for p50, p90, p95, p99, max, sample counts, open/close splits, repetitions and phase statistics. Serial phases have different maxima and their quantiles do not add.
 
 | Rendered workload, 100 Mbps | RTT setting | n | Native p95 | Wait p50 | Update p50 | Draw p50 | Correct p50 | Correct p95 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -100,7 +102,7 @@ One POST per normal remote toggle. At 100 Mbps p95 bodies were 153,410 versus 2,
 
 ## Reversibility and state consistency
 
-[History implementation](web5/history.mjs) · [Measurements](data5/history.jsonl) · [Adversarial checks](data5/checks.json)
+[History implementation](web5/history.mjs) · [Measurements](data5a/history.jsonl) · [Adversarial checks](data5a/checks.json)
 
 A recorded transition retains both changed sets, prior node and link values, open flags and the two state tokens. Immutable snapshot, selection and session are implicit in the lifetime of the journal. Lookup requires an exact adjacent token and matching command. Returning by a different path is a safe miss. Limits are one or twelve transitions and two million ASCII JSON bytes measured over the entries. These are logical bytes, not a JS heap cap. No global branch cache is keyed solely by node ID.
 
@@ -128,7 +130,7 @@ One observation each. The 974,294-byte logical history entry restored both the o
 
 ## Filtering and coverage
 
-[Remote selections](data5/filters.jsonl) · [Hybrid selections](data5/hybrid.jsonl) · [Refinement code](web5/refine.mjs)
+[Remote selections](data5a/filters.jsonl) · [Hybrid selections](data5a/hybrid.jsonl) · [Refinement code](web5/refine.mjs)
 
 The commerce fixture contains 30 entities and 71 records, calls plus co-change ≥.5 within 30 days. It opens at co-change ≥.9 over seven days. The Experiment 4 catalog checks each declared scope before building seven weighted slices with full shadow witnesses. A remote filter replays the open cut on a prebuilt selection and returns its difference. It invalidates equal-valued survivors too, since membership can change. Coverage is evaluated against the materialisation. Lowering a threshold from .9 to .7 can be local even though it expands the current selection.
 
@@ -150,7 +152,7 @@ Cold slice timings in the first small server log were 4–85 µs per masked endp
 
 ## Rendering and spatial continuity
 
-[Isolated controls](data5/controls.jsonl) used fresh contexts on the bounded eight-step path, 20 ms, 100 Mbps. Separate runs capture host variation. In particular the repeated baseline median rose from 1,051 to 1,318 ms.
+[Isolated controls](data5a/controls.jsonl) used fresh contexts on the bounded eight-step path, 20 ms, 100 Mbps. Separate runs capture host variation. In particular the repeated baseline median rose from 1,051 to 1,318 ms.
 
 | Diagnostic | n | Anchor p50 | Update p50 | Draw p50 | Correct p50 / p95 |
 |---|---:|---:|---:|---:|---:|
@@ -172,7 +174,7 @@ Fresh software browser contexts reached initial graph readiness in 1.59–1.92 s
 
 ## Correctness and recovery
 
-[Browser oracle](web5/runner.mjs) · [Failure injection](web5/extra.mjs) · [Validation data](data5/checks.json)
+[Browser oracle](web5/runner.mjs) · [Failure injection](web5/extra.mjs) · [Validation data](data5a/checks.json)
 
 Five modes ran the same 19 toggles, 12 filter choices and initial comparison, 160 small states including denied selections. The oracle computes eligibility from source attributes separately from the server masks, then calls production computeVisibility. Checks cover original node IDs, expansion flags, direct versus dashed pairs, counts, sums and correspondence with Cytoscape elements. A sampled inspection verifies canonical IDs 0, 1 and 7. Exact membership of every large edge was not enumerated. The retained Rust and TypeScript tests cover shadow witnesses, arbitrary exploration, conservation, duplicates and inverse changes. Browser tests do not exhaustively assert every selection or style pixel.
 
@@ -184,7 +186,7 @@ Four discrete rapid clicks, two queued opens followed by filtering, neighbor cha
 
 **Matched prefixes.** Comparing only the first eight software clicks at 20 ms, full replacement took 1,131.6 ms median versus 348.0 ms with deltas. Median bodies were 182,407 versus 718 bytes. The browser-side saving extends beyond transfer time. Both paths use the same positions and semantic groups but replacement rebuilds all Cytoscape elements. This experiment does not isolate a protocol-only effect from that update strategy.
 
-**Connections.** The CDP close-connections command was unavailable. Values named cold in the navigation logs represent first probes, with closed=false. Even fresh browser contexts reported preconnected or reused sockets for ping. The [separate transport control](data5/transport.json) therefore used 20 unshaped Node HTTP requests with pooling disabled and 20 with confirmed socket reuse. Median complete ping took .63 versus .33 ms. This is a local TCP control only. No cold WAN handshake or TLS estimate is warranted. Offline gzip of a separate eight-step bounded capture reduced median full responses from 150,333 to 46,287 bytes and deltas from 1,899 to 602 bytes. Session identifiers, operation numbers and map ordering affect exact byte counts. The first target and network runs preceded the session epoch addition, which adds about 15 ASCII bytes.
+**Connections.** The CDP close-connections command was unavailable. Values named cold in the navigation logs represent first probes, with closed=false. Even fresh browser contexts reported preconnected or reused sockets for ping. The [separate transport control](data5a/transport.json) therefore used 20 unshaped Node HTTP requests with pooling disabled and 20 with confirmed socket reuse. Median complete ping took .63 versus .33 ms. This is a local TCP control only. No cold WAN handshake or TLS estimate is warranted. Offline gzip of a separate eight-step bounded capture reduced median full responses from 150,333 to 46,287 bytes and deltas from 1,899 to 602 bytes. Session identifiers, operation numbers and map ordering affect exact byte counts. The first target and network runs preceded the session epoch addition, which adds about 15 ASCII bytes.
 
 **When history pays.** In a separate same-branch 32-click control at 100 ms, 31 hits had p50 29.3 and p95 34.1 ms. One original request and one outstanding toggle replay were needed, avoiding 30 toggle requests. We then explicitly synchronized. That synchronization including replay took 247.3 ms. Post-GC JS heap over a further 200 toggles rose from 5.44 MB after 50 to 5.89 MB after 200. This short run still fills the capped event log. It cannot establish a memory plateau.
 
@@ -192,7 +194,7 @@ Four discrete rapid clicks, two queued opens followed by filtering, neighbor cha
 
 ## TypeScript versus WebAssembly
 
-[TypeScript driver](web5/kernel.mts) · [Rust kernel](web5/local.rs) · [Raw batches](data5/kernel.json) · [Quantiles](data5/kernel-summary.csv)
+[TypeScript driver](web5/kernel.mts) · [Rust kernel](web5/local.rs) · [Raw batches](data5a/kernel.json) · [Quantiles](data5a/kernel-summary.csv)
 
 Classify each visible link by minimum count and traffic ≥200, producing exactly the same u32 class vector. Synthetic input columns use deterministic modular sequences. Node counts describe nominal graph sizes only. No nodes are traversed. Five warmup batches precede 60 measured batches per size, alternating execution order. Table units are **µs per classification pass** from batch averages, p50 / p95. These are computation-only browser measurements.
 

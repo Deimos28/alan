@@ -1,0 +1,11 @@
+node --cpu-prof real/bench.mjs vscode-10k cytoscape 4
+Main thread, time inside renderGraph (first render plus four toggles), by the first callee outside renderer.ts
+total 31606 ms
+ 65.4%  style (cytoscape.esm.mjs)
+ 18.5%  dataImpl (cytoscape.esm.mjs)
+  9.9%  add (cytoscape.esm.mjs)
+  3.6%  removeClass (cytoscape.esm.mjs)
+  0.7%  renderGraph itself
+  0.5%  getElementById (cytoscape.esm.mjs)
+  0.4%  computeVisibility (visibility.ts)
+  0.3%  forEach (cytoscape.esm.mjs)

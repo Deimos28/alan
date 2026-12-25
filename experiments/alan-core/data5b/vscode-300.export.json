@@ -1,0 +1,52 @@
+{
+  "repo": "vscode",
+  "target": 300,
+  "subset": [
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/chatTerminalToolProgressPart.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/chatToolConfirmationCarouselPart.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/chatMcpAppModel.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/abstractToolConfirmationSubPart.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/chatToolPartUtilities.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/chatModifiedFilesConfirmationSubPart.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/chatToolInvocationPart.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/chatAgentFeedbackReviewConfirmationSubPart.ts",
+    "src/vs/workbench/contrib/chat/browser/widget/chatContentParts/toolInvocationParts/chatMcpAppEditor.ts"
+  ],
+  "nodes": 282,
+  "rows": 250,
+  "perKind": {
+    "repo": 1,
+    "dir": 9,
+    "file": 9,
+    "class": 26,
+    "function": 237
+  },
+  "hierarchyColumns": [
+    "repo",
+    "dir1",
+    "dir2",
+    "dir3",
+    "dir4",
+    "dir5",
+    "dir6",
+    "dir7",
+    "dir8",
+    "dir9",
+    "file",
+    "class",
+    "function"
+  ],
+  "edges": {
+    "extractedPairs": 1102024,
+    "outsideSubset": 1101539,
+    "containerToContainer": 8,
+    "exported": 477
+  },
+  "extractedKindPairsInSubset": {
+    "function–function": 396,
+    "class–function": 70,
+    "class–class": 19
+  },
+  "siblingLabelsRenamed": 434,
+  "csvBytes": 53682
+}

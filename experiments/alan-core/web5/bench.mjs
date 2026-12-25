@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import console from "node:console";
 import { setTimeout as sleep } from "node:timers/promises";
 const suite = process.argv[2] || "short";
-const file = process.argv[3] || "data5/" + suite + ".jsonl";
+const file = process.argv[3] || "data5a/" + suite + ".jsonl";
 fs.writeFileSync(file, "");
 const write = (r) =>
   fs.appendFileSync(

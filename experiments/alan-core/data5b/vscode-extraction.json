@@ -1,0 +1,26 @@
+{
+  "index": [
+    "vscode-chunk-0.scip",
+    "vscode-chunk-1.scip",
+    "vscode-chunk-2.scip"
+  ],
+  "documents": 11955,
+  "occurrences": 10869456,
+  "nodes": {
+    "file": 11955,
+    "class": 36721,
+    "function": 111248
+  },
+  "references": 8913176,
+  "dropped": {
+    "definitions": 1956280,
+    "local": 2119233,
+    "external": 1684899,
+    "importStatement": 525113,
+    "self": 556540,
+    "ancestor": 383112
+  },
+  "keptReferences": 3644279,
+  "distinctPairs": 1102024,
+  "filesNotReadForImportFilter": 0
+}
