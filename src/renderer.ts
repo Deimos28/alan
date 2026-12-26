@@ -8,7 +8,7 @@
 // ---------------------------------------------------------------------------
 
 import cytoscape from "cytoscape";
-import type { Core, ElementDefinition, StylesheetCSS } from "cytoscape";
+import type { CollectionReturnValue, Core, ElementDefinition, StylesheetCSS } from "cytoscape";
 import type { Graph, AppState } from "./graph";
 import { DEFAULT_NODE_BORDER, runtimeRenderState } from "./styling";
 import { buildVisibleGraph, diffVisibleGraphs, isEmptyDelta } from "./visibleGraph";
@@ -209,7 +209,120 @@ export function renderGraph(
   const visible = buildVisibleGraph(
     graph, appState, ruleHiddenNodeIds, ruleHiddenEdgeIds, runtimeRenderState,
   );
+
+  const view = viewStateFor(cy);
+  const packed = visible.layout === "packed";
+
+  // Packed positions are derived on every render, so a node dragged by
+  // hand would jump back on the next one, and writing its position to the
+  // graph would cost a full style pass for nothing. Nodes are not
+  // grabbable while the layout is packed.
+  if (view.packed !== packed) {
+    cy.autoungrabify(packed);
+    view.packed = packed;
+  }
+
+  // A packed layout reflows when a container is opened or closed: the box
+  // grows or shrinks, its row may wrap, and so may every row above it in
+  // the hierarchy. To keep the user's place, the box they toggled stays
+  // where it is on screen: its top-left corner is read before and after
+  // and the canvas is panned by the difference.
+  const anchorId = packed ? toggledContainer(view.collapsed, appState.collapsed) : null;
+  const before = anchorId ? cornerOf(cy, anchorId) : null;
+
   applyVisibleGraph(cy, visible);
+
+  if (anchorId && before) {
+    const after = cornerOf(cy, anchorId);
+    if (after && (after.x !== before.x || after.y !== before.y)) {
+      const zoom = cy.zoom();
+      cy.panBy({ x: (before.x - after.x) * zoom, y: (before.y - after.y) * zoom });
+    }
+  }
+  view.collapsed = appState.collapsed;
+}
+
+/** What the renderer remembers about a canvas between renders, besides the
+ *  elements on it. */
+interface ViewState {
+  packed: boolean;
+  collapsed: ReadonlySet<string> | null;
+}
+
+const viewStateByCy = new WeakMap<Core, ViewState>();
+
+function viewStateFor(cy: Core): ViewState {
+  let state = viewStateByCy.get(cy);
+  if (!state) {
+    state = { packed: false, collapsed: null };
+    viewStateByCy.set(cy, state);
+  }
+  return state;
+}
+
+/** The container whose collapse state is the only difference between two
+ *  renders, or null. Anything else — the first render, several containers
+ *  at once — has no single box to hold in place. */
+function toggledContainer(previous: ReadonlySet<string> | null, next: ReadonlySet<string>): string | null {
+  if (previous === null || previous === next) return null;
+  if (Math.abs(previous.size - next.size) !== 1) return null;
+  const [smaller, larger] = previous.size < next.size ? [previous, next] : [next, previous];
+  let found: string | null = null;
+  for (const id of larger) {
+    if (smaller.has(id)) continue;
+    if (found !== null) return null;
+    found = id;
+  }
+  return found;
+}
+
+/** Top-left corner of a node's box in model coordinates, without its
+ *  label, or null when the node is not on the canvas. */
+function cornerOf(cy: Core, id: string): { x: number; y: number } | null {
+  const el = cy.getElementById(id);
+  if (el.length === 0) return null;
+  const box = el.boundingBox({ includeLabels: false, includeOverlays: false });
+  return { x: box.x1, y: box.y1 };
+}
+
+/**
+ * Frame elements: pan and zoom so that they are all in view, with
+ * `padding` screen pixels around them.
+ *
+ *   eles     what to frame; default everything on the canvas.
+ *   maxZoom  never zoom in past this. The default, 1, shows a handful of
+ *            boxes at their natural size instead of blowing them up to
+ *            fill the canvas.
+ *
+ * Called after an import, where nothing else has pointed the viewport at
+ * the new graph, and when an automatic layout stops. The box is measured
+ * from the elements as they are now, so call it once positions are final.
+ */
+export function fitToContent(
+  cy: Core,
+  { eles = cy.elements(), padding = 40, maxZoom = 1, animate = false }: {
+    eles?: CollectionReturnValue;
+    padding?: number;
+    maxZoom?: number;
+    animate?: boolean;
+  } = {},
+): void {
+  if (eles.length === 0) return;
+  const box = eles.boundingBox();
+  const width = cy.width(), height = cy.height();
+  if (!(box.w > 0) || !(box.h > 0) || !(width > 0) || !(height > 0)) return;
+  // A canvas smaller than twice the padding still gets a positive zoom.
+  const room = (side: number) => Math.max(side - 2 * padding, side / 4);
+  const zoom = Math.max(
+    cy.minZoom(),
+    Math.min(maxZoom, cy.maxZoom(), room(width) / box.w, room(height) / box.h),
+  );
+  const pan = {
+    x: (width - zoom * (box.x1 + box.x2)) / 2,
+    y: (height - zoom * (box.y1 + box.y2)) / 2,
+  };
+  if (animate) cy.animate({ zoom, pan }, { duration: 250 });
+  else cy.viewport({ zoom, pan });
 }
 
 const LIFTED_CLASS = "lifted";

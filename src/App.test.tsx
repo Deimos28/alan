@@ -24,6 +24,7 @@ vi.mock("./renderer", () => ({
   initCytoscape: () => mockCy,
   renderGraph: vi.fn(),
   applyRuleHighlight: vi.fn(),
+  fitToContent: vi.fn(),
 }));
 
 beforeEach(() => { mockCy = new MockCy(); MockLayout.recorded = []; resetStoreForTesting(); });
@@ -892,13 +893,34 @@ describe("App — auto-layout", () => {
     });
 
     // Layout was created with the right name and run() was called.
-    // fit:true so Cytoscape centres on the laid-out collection after
-    // the algorithm finishes — either the selection or the whole graph,
-    // whichever was the layout's target.
+    // fit:false: Cytoscape's own animated fit is computed before the nodes
+    // move, from compound boxes that still have their old size. The app
+    // frames the result itself when the layout stops (next test).
     const last = MockLayout.recorded.at(-1);
     expect(last).toBeDefined();
-    expect(last!.opts).toMatchObject({ name: "grid", animate: true, fit: true, padding: 200 });
+    expect(last!.opts).toMatchObject({ name: "grid", animate: true, fit: false });
     expect(last!.ran).toBe(true);
+  });
+
+  it("frames what was laid out once the layout has stopped, not before", async () => {
+    const { fitToContent } = await import("./renderer");
+    vi.mocked(fitToContent).mockClear();
+    render(<App />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Add top-level node" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Layout/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole("menuitem", { name: "Grid" })); });
+    // Running: nodes are still on their way. Framing now would measure
+    // the old arrangement.
+    expect(fitToContent).not.toHaveBeenCalled();
+
+    await act(async () => { mockCy.trigger("layoutstop", { target: mockCy, originalEvent: {} }); });
+    expect(fitToContent).toHaveBeenCalledTimes(1);
+    const [cy, options] = vi.mocked(fitToContent).mock.calls[0];
+    expect(cy).toBe(mockCy);
+    // The same framing the layout used to ask Cytoscape for: the laid-out
+    // collection, 200 px of margin, free to zoom in on a small result.
+    expect(options).toMatchObject({ padding: 200, maxZoom: Infinity, animate: true });
+    expect(options!.eles).toBeDefined();
   });
 
   it("uses Cytoscape's cose layout with randomize:false so re-runs gently improve the existing arrangement", async () => {
@@ -1055,6 +1077,70 @@ describe("App — initial collapse state", () => {
     }
     // The tree shows the root and the overview, not the 300 leaves.
     expect(document.querySelectorAll(".side-panel-node").length).toBe(11);
+  });
+
+  it("an import starts from a nested grid, not from the projection's staircase", async () => {
+    await importCsv("dept,name\nEng,Bob\nEng,Alice\nOps,Carol\n", ["dept", "name"], null);
+    const { graph } = await lastRender();
+    const at = (label: string) => graph.nodes.find((n) => n.label === label)!.position;
+    // Siblings side by side in label order, although Bob comes first in
+    // the file; the staircase put every node 80 px below the previous one.
+    expect(at("Alice").y).toBe(at("Bob").y);
+    expect(at("Alice").x).toBeLessThan(at("Bob").x);
+    // Containers in label order too (to the right, or on the next row),
+    // each around its own children.
+    const eng = at("Eng"), ops = at("Ops");
+    expect(ops.y > eng.y || (ops.y === eng.y && ops.x > eng.x)).toBe(true);
+    expect(Math.abs(at("Carol").x - ops.x)).toBeLessThan(1);
+    expect(eng.x).toBeCloseTo((at("Alice").x + at("Bob").x) / 2);
+    // These are ordinary stored positions: what was imported is what is
+    // in the store, for the user to rearrange.
+    expect(useBudaStore.getState().views[0].graph.nodes).toEqual(graph.nodes);
+  });
+
+  it("frames the canvas once after an import, after the graph is rendered", async () => {
+    const { fitToContent, renderGraph } = await import("./renderer");
+    vi.mocked(fitToContent).mockClear();
+    await importCsv("dept,name\nEng,Alice\nEng,Bob\nOps,Carol\n", ["dept", "name"], null);
+    expect(fitToContent).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fitToContent).mock.calls[0][0]).toBe(mockCy);
+    // After the render that put the imported graph on the canvas: framing
+    // an empty or stale canvas would show nothing.
+    const rendersOfImport = vi.mocked(renderGraph).mock.calls
+      .map((call, i) => ({ nodes: call[1].nodes.length, order: vi.mocked(renderGraph).mock.invocationCallOrder[i] }))
+      .filter((r) => r.nodes === 5);
+    expect(rendersOfImport.length).toBeGreaterThan(0);
+    expect(vi.mocked(fitToContent).mock.invocationCallOrder[0]).toBeGreaterThan(rendersOfImport[0].order);
+
+    // And only then: later renders leave the viewport to the user.
+    await act(async () => { mockCy.trigger("tap", { target: new MockElement("x"), originalEvent: {} }); });
+    expect(fitToContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("a large import is framed too", async () => {
+    const { fitToContent } = await import("./renderer");
+    vi.mocked(fitToContent).mockClear();
+    await importCsv(largeCsv(), ["repo", "grp", "sub", "leaf"], "links");
+    expect(fitToContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("the Layout menu is disabled on a large graph, and says why", async () => {
+    await importCsv(largeCsv(), ["repo", "grp", "sub", "leaf"], "links");
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: /Layout/ });
+    expect(button.disabled).toBe(true);
+    expect(button.title).toBe("Large graphs are laid out automatically");
+    const layoutsBefore = MockLayout.recorded.length;
+    await act(async () => { fireEvent.click(button); });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(MockLayout.recorded.length).toBe(layoutsBefore);
+  });
+
+  it("the Layout menu stays available on a small graph", async () => {
+    await importCsv("dept,name\nEng,Alice\nEng,Bob\nOps,Carol\n", ["dept", "name"], null);
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: /Layout/ });
+    expect(button.disabled).toBe(false);
+    await act(async () => { fireEvent.click(button); });
+    expect(screen.getByRole("menuitem", { name: "Grid" })).toBeTruthy();
   });
 
   it("a projection change on a large graph keeps what was expanded and collapses the rest", async () => {

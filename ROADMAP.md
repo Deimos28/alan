@@ -344,7 +344,7 @@ possible.
 | No undo/redo across CSV imports (intentional)               | `store.ts`                         | By design; revert via Load                      |
 | Interaction tests requiring real browser timing             | App / Phase4 tests                 | MockCy covers most cases. `bench/features.mjs` drives the main features with real input in Chromium, by hand, not in CI |
 | The style pipeline is super-linear in the graph (2.7 s per pass on a 10k-node import, 13.5 s at 30k, 199 s at 100k) and runs in full on first render and on every edit of the graph, the data or a rule — including a node drag, since positions live in the graph | `pipeline.ts`, `aggregate.ts`       | Partly. Expand, collapse, selection and hover no longer run it (3.7 s → 0.36 s per toggle on the 10k sample; [DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸ "When the style pass runs", [bench/RESULTS.md §11](bench/RESULTS.md)). The pass itself is untouched and its growth was not investigated |
-| The data table renders every row and cell, twice per interaction (173 ms on 9,065 rows) | `TableView.tsx`                    | Not mitigated; virtualise or memoise. Next after the pipeline |
+| The data table keeps every row and cell in the DOM (more than 100,000 cells on 9,065 rows): mounting it is paid once per import, and it sits in the left panel's single scroll above Projection and Rules | `TableView.tsx`                    | Partly. The table and its rows are memoised, so expand, collapse and hover no longer render it and a selection renders only the rows concerned ([DEVELOPPER.md §3](DEVELOPPER.md) ▸ "What the data table renders"). Windowing is not done: it changes column widths, find-in-page and scrolling, which are design decisions |
 | Drawing cost grows with what is visible (164 ms for 1,005 nodes / 5,000 edges on a software canvas) | Cytoscape canvas renderer          | Large imports open collapsed; semantic zoom / expansion budgets are not built |
 | Canvas does not differentiate rule-driven from manual-override fills | renderer.ts                | Inspector ◆ + tree row ◆ are the single source today; canvas-level differentiator possible later |
 | `MEDIAN` exact-sort on > 10 000 leaves                      | `aggregate.ts`                     | `console.warn`; t-digest is the Phase 6 plan    |
@@ -403,6 +403,18 @@ in a commit body).
 Threads spotted during the staged UX refactor that are deliberately not
 fixed yet. Keep one-liners; the goal is to remember, not to plan.
 
+- **Large graphs are laid out automatically and cannot be rearranged.**
+  Over the overview budget the canvas is a nested grid of what is
+  visible, sorted by label; dragging and the Layout menu are off there
+  ([DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸ "Where nodes are
+  placed"). Chosen as the quiet option for an explorer. Left open: after
+  a toggle the viewport holds the toggled box in place and does not
+  re-frame, so a big container opens partly off screen; children are
+  sorted by label only (not by size, kind or connectivity); a collapsed
+  box and a leaf differ only by 40 px; the room left for a label is
+  estimated from its length (7.5 px per character), not measured, so a
+  label in a wide script or with many wide letters can still touch its
+  neighbour.
 - **Inspector Reset buttons bypass the Button component for density.**
   They sit at `text-[11px]` (tertiary in spirit) but the smallest
   Button size (`sm`) is `text-xs` (12 px), which loosens the dense

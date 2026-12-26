@@ -464,3 +464,135 @@ timed); hardware-accelerated rendering; C-ref on the synthetic families.
 
 Raw data: `results/E-plain.json`, `results/C-ref.json`,
 `results/features-E.json`.
+
+## 12. The data table memoised (F)
+
+**F** is E plus one change: `TableView` and each of its rows are `memo`
+components, and `App` passes the table the same props across renders
+that do not concern it. A toggle or a hover no longer renders the table
+at all; a selection renders the rows whose highlight changed. Rows are
+not windowed: every row is still in the DOM. Design and contract:
+DEVELOPPER.md §3 ▸ "What the data table renders".
+
+Same machine and settings as E (section 11), so E and F compare
+directly.
+
+### The 10k sample (9,065 table rows)
+
+Whole trace, open and close, twice:
+
+| | n | Correct frame | Writes p50 | Frame work |
+| --- | ---: | ---: | ---: | ---: |
+| E | 64 | 359 / 555 / 636 | 29 | 128 / 202 / 227 |
+| F | 64 | 238 / 372 / 530 | 29 | 142 / 244 / 301 |
+
+Where the time goes, per toggle (instrumented builds, n = 32 each; the
+instrumented build is slower than the plain one, most visibly for E):
+
+| Phase | E | F |
+| --- | ---: | ---: |
+| React render | 105 / 216 / 287 | 3.6 / 7.2 / 8.0 |
+| … data table | 97 / 204 / 282 | 0.0 / 0.0 / 0.0 |
+| … tree | 3.3 / 41 / 42 | 2.7 / 4.6 / 6.9 |
+| `renderGraph`, everything included | 13.6 / 54 / 59 | 12.5 / 33 / 70 |
+| … of which `computeVisibility` | 9.0 / 15 / 17 | 8.4 / 13 / 15 |
+| Frame work (Cytoscape's frame and the browser's) | 144 / 257 / 269 | 115 / 229 / 246 |
+| **Input to correct frame** | 502 / 830 / 839 | 219 / 340 / 367 |
+
+The table's Profiler sits outside its memo
+([vite.bench.config.mjs](vite.bench.config.mjs) was extended for a
+component exported by name), so the zeros are measured: App rendered,
+the table was asked, and it did nothing.
+
+The canvas is identical to E's after every step of every fixture
+(232 steps), and the feature checklist passes 17 / 17
+(`results/features-F.json`).
+
+**The 100 ms target is still missed on the 10k sample: 372 ms p95.**
+What is left is no longer React: frame work is 115 of the 219 ms, on a
+software canvas, and about 90 ms is not attributed (browser, waiting for
+the frame). Nothing in `src/` above the renderer is on the list any
+more.
+
+### Against hidden size and visible size
+
+n = 20 each.
+
+| Canonical nodes / edges | Visible nodes / edges | E correct frame | F correct frame |
+| ---: | ---: | ---: | ---: |
+| 340 / 700 | 140 / 460 | 58 / 84 / 86 | 62 / 97 / 110 |
+| 1,140 / 2,300 | 140 / 460 | 63 / 83 / 98 | 74 / 87 / 91 |
+| 3,140 / 6,300 | 140 / 460 | 76 / 102 / 106 | 73 / 102 / 117 |
+| 10,140 / 20,300 | 140 / 460 | 138 / 170 / 171 | 105 / 145 / 153 |
+| 30,140 / 60,300 | 140 / 460 | 341 / 405 / 555 | 203 / 283 / 292 |
+| 11,005 / 5,000 | 35 / 100 | 117 / 141 / 147 | 55 / 76 / 103 |
+| 11,005 / 5,000 | 105 / 500 | 141 / 180 / 185 | 107 / 124 / 128 |
+| 11,005 / 5,000 | 305 / 1,000 | 154 / 182 / 186 | 148 / 165 / 189 |
+| 11,005 / 5,000 | 655 / 3,500 | 274 / 304 / 314 | 288 / 346 / 366 |
+| 11,005 / 5,000 | 1,005 / 5,000 | 410 / 483 / 494 | 379 / 462 / 470 |
+
+- The gain grows with the number of table rows: nothing at 340 nodes
+  (the differences in the first three rows are run-to-run variation),
+  341 → 203 ms at 30,140.
+- With little on the canvas the 100 ms target is met for the first time
+  on an 11,005-node graph: 76 ms p95 at 35 / 100 visible.
+- With much on the canvas nothing changes: 1,005 / 5,000 visible is
+  still about 380 ms, and that is canvas drawing.
+- A toggle is still not flat in the hidden graph (62 → 203 ms).
+  `computeVisibility` and deriving the visible graph are what is known
+  to grow (section 2: 46 ms at 30,140 nodes); the rest was not split.
+
+Not measured for F: selection and cell editing on large tables (covered
+by work counters in `src/TableView.test.tsx`, not timed); mounting the
+table on import; memory; hardware-accelerated rendering.
+
+Raw data: `results/F-plain.json`, `results/F-inst.json`,
+`results/E-inst.json`, `results/features-F.json`.
+## 13. Packed layout of large graphs (G)
+
+Not a performance change. It is recorded here because it changes what
+the harness draws and because of what the harness had missed.
+
+**What was missed.** Every large fixture is loaded as a saved session
+whose positions were packed by `lib/fixtures.mjs`. A 10,000-row CSV
+imported through the dialog, which is what a user does, had never been
+looked at in a browser. It showed an empty canvas: the projection puts
+leaves on a staircase, so the three boxes of the overview were between
+y = 141,704 and y = 639,933, and nothing framed them. Layout ▸ Grid
+moved them into 1,038 × 549 px and left the zoom at 0.0003.
+
+**G** is F plus this change: a graph over the overview
+budget is laid out by the app on every render, as a nested grid of what
+is visible; an import is framed; Layout frames its result itself.
+DEVELOPPER.md §5 ▸ "Where nodes are placed".
+
+Checklist (`features.mjs`), 23 checks, six of them new:
+
+| | main (E) | G |
+| --- | --- | --- |
+| The 17 existing checks | 17 pass | 17 pass |
+| Example import is on screen without being framed by hand | fail: elements down to y = 1,828 on an 804 px canvas | pass: zoom 0.70 |
+| Layout ▸ Grid frames its result | fail: 178 × 180 px in a 430 × 404 px frame | pass |
+| 10k import: overview on screen, legible | fail: elements at y = 141,704 to 639,933 | pass: zoom 1.00, boxes 163 px wide |
+| 10k import: no drag, Layout disabled | fail | pass |
+| 10k import: opening a box shows a grid and holds the box | fail | pass: 28 children in 1,355 × 635 px, label order |
+| 10k import: closing restores the overview | pass | pass |
+
+Timing, 10k sample, whole trace twice, both builds one after the other
+on the 2-CPU container:
+
+| | n | Correct frame | Cytoscape writes p50 |
+| --- | ---: | ---: | ---: |
+| F | 64 | 182 / 290 / 340 | 29 |
+| G | 64 | 150 / 262 / 306 | 178 |
+
+A toggle now moves the boxes after the toggled one, hence the extra
+position writes. They cost nothing measurable. Do not read the 30 ms as
+a gain: the container was faster during this run than during section
+12's (F: 182 ms here, 238 ms there), and two runs of one build differ by
+that much.
+
+Not measured: the synthetic families on G; a toggle with hundreds of
+boxes visible, where the reflow moves most of them.
+
+Raw data: `results/G-plain.json`, `results/features-G.json`.

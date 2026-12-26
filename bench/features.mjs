@@ -124,11 +124,36 @@ async function importExample(page) {
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await page.waitForFunction(() => globalThis.__bench.cy.nodes().length > 0);
   await settle(page);
+  // What the user sees right after the import, before this script frames
+  // anything itself.
+  const asImported = await framing(page);
   await page.evaluate(() => {
     const cy = globalThis.__bench.cy;
     cy.fit(cy.elements(":visible"), 80);
   });
   await settle(page);
+  return asImported;
+}
+
+/** Where the visible elements are on screen, and how large a plain box is. */
+const framing = (page) => page.evaluate(() => {
+  const cy = globalThis.__bench.cy;
+  const box = cy.elements(":visible").renderedBoundingBox();
+  const plain = cy.nodes(":visible").filter((n) => n.children(":visible").length === 0);
+  const widths = plain.map((n) => n.renderedBoundingBox({ includeLabels: false }).w);
+  return {
+    canvas: { w: cy.width(), h: cy.height() },
+    box: { x1: box.x1, y1: box.y1, x2: box.x2, y2: box.y2 },
+    zoom: cy.zoom(),
+    smallestBox: widths.length ? Math.min(...widths) : 0,
+    grabbable: cy.nodes(":visible").filter((n) => n.grabbable()).length,
+    nodes: cy.nodes(":visible").length,
+  };
+});
+/** Throws unless everything visible is inside the canvas. */
+function assertOnScreen(f, what) {
+  const inside = f.box.x1 >= -1 && f.box.y1 >= -1 && f.box.x2 <= f.canvas.w + 1 && f.box.y2 <= f.canvas.h + 1;
+  assert(inside, `${what}: elements span ${Math.round(f.box.x1)},${Math.round(f.box.y1)} to ${Math.round(f.box.x2)},${Math.round(f.box.y2)} on a ${f.canvas.w}×${f.canvas.h} canvas (zoom ${f.zoom.toFixed(4)})`);
 }
 
 const treeRow = (page, text) => page.locator(".side-panel-node").filter({ hasText: text }).first();
@@ -158,13 +183,63 @@ async function drag(page, label, from, dx, dy) {
 // ===========================================================================
 // 1. The CSV import path, on its own page.
 const importPage = await open();
-await importExample(importPage);
+const exampleAsImported = await importExample(importPage);
 await check("import: the example CSV opens fully expanded", async () => {
   const c = await importPage.evaluate(() => globalThis.__bench.counts());
   assert(c.visibleNodes === 21 && c.elements === 26, `visible nodes: ${c.visibleNodes}, elements: ${c.elements}`);
   const e = await edges(importPage);
   assert(e.length === 5 && e.every((x) => !x.dashed), `edges: ${JSON.stringify(e.map((x) => x.dashed))}`);
   return "21 nodes, 5 solid edges";
+});
+await check("import: the new graph is on screen, at a legible size, without the user framing it", async () => {
+  // Before this, an import left the viewport where it was and put the
+  // nodes on a diagonal staircase 80 px apart.
+  assertOnScreen(exampleAsImported, "right after the import");
+  assert(exampleAsImported.smallestBox >= 60, `boxes are ${exampleAsImported.smallestBox.toFixed(1)} px wide on screen`);
+  return `21 nodes framed at zoom ${exampleAsImported.zoom.toFixed(2)}; boxes ${Math.round(exampleAsImported.smallestBox)} px wide`;
+});
+await check("layout: the result is framed, also when the old arrangement was far away", async () => {
+  // Cytoscape's own animated fit is computed before the nodes move, and
+  // measures a compound that contains another compound around the inner
+  // one's old box. Put one node 300,000 px away to make the old
+  // arrangement huge, lay out, and look at where the viewport ends up.
+  const c = await canvasCorner(importPage);
+  await importPage.mouse.click(c.x, c.y);
+  await settle(importPage);
+  await importPage.evaluate(() => {
+    const cy = globalThis.__bench.cy;
+    cy.fit(cy.elements(":visible"), 80);
+  });
+  const p = await pointOf(importPage, "Galley Heater");
+  await importPage.mouse.move(p.x, p.y);
+  await importPage.mouse.down();
+  await importPage.mouse.move(p.x + 40, p.y + 40, { steps: 4 });
+  await importPage.evaluate(() => {
+    const cy = globalThis.__bench.cy;
+    cy.zoom({ level: 0.001, renderedPosition: { x: 0, y: 0 } }); // the drop lands far away in model space
+  });
+  await importPage.mouse.move(p.x + 300, p.y + 300, { steps: 4 });
+  await importPage.mouse.up();
+  await settle(importPage);
+  const spread = await importPage.evaluate(() => globalThis.__bench.cy.elements(":visible").boundingBox());
+  assert(spread.w > 50000 || spread.h > 50000, `set-up: the graph is only ${Math.round(spread.w)}×${Math.round(spread.h)} px`);
+  // Nothing is selected (a drag does not select), so the layout takes the
+  // whole canvas. No click here: at this zoom the whole graph is under
+  // the cursor wherever it is.
+  const selected = await importPage.evaluate(() => globalThis.__bench.cy.$(":selected").length);
+  assert(selected === 0, `set-up: ${selected} element(s) selected`);
+  await importPage.getByRole("button", { name: /Layout/ }).click();
+  await importPage.getByRole("menuitem", { name: "Grid" }).click();
+  await importPage.waitForTimeout(2000); // layout animation, then the framing animation
+  await settle(importPage);
+  const f = await framing(importPage);
+  assertOnScreen(f, "after Layout ▸ Grid");
+  // Framed means filling the canvas up to the 200 px margin on one axis,
+  // not merely somewhere inside it. The old fit left it at under half
+  // that size here, and at 0.03% on a 10,000-row import.
+  const slack = Math.min(f.canvas.w - 400 - (f.box.x2 - f.box.x1), f.canvas.h - 400 - (f.box.y2 - f.box.y1));
+  assert(Math.abs(slack) < 5, `the result is ${Math.round(f.box.x2 - f.box.x1)}×${Math.round(f.box.y2 - f.box.y1)} px on a ${f.canvas.w}×${f.canvas.h} canvas with 200 px margins (zoom ${f.zoom.toFixed(3)})`);
+  return `framed at zoom ${f.zoom.toFixed(2)}; boxes ${Math.round(f.smallestBox)} px wide`;
 });
 await importPage.close();
 
@@ -491,6 +566,111 @@ await check("editing smoke: add node, connect, rename, delete, undo", async () =
   assert(c3.nodes === c2.nodes - 1, `delete: ${c2.nodes} → ${c3.nodes} nodes`);
   return "all five behaved";
 });
+
+// ===========================================================================
+// 3. A large import, through the CSV dialog — the path a user takes, which
+//    the timing harness does not (it loads a saved session).
+const big = await open();
+const bigCsv = path.join(here, "fixtures", "vscode-10k.csv");
+const bigNodes = (page) => page.evaluate(() => {
+  const cy = globalThis.__bench.cy;
+  const out = {};
+  cy.nodes(":visible").forEach((n) => {
+    const b = n.renderedBoundingBox({ includeLabels: false });
+    out[n.data("label")] = { x1: b.x1, y1: b.y1, w: b.w, h: b.h, compound: n.children(":visible").length > 0 };
+  });
+  return out;
+});
+let overview = null;
+await check("large import: the overview is on screen at a legible size", async () => {
+  await big.setInputFiles('input[type="file"]', bigCsv);
+  const dialog = big.getByRole("dialog");
+  await dialog.waitFor();
+  const header = fs.readFileSync(bigCsv, "utf8").split("\n")[0].trim().split(",");
+  for (const col of header.filter((c) => c !== "__rowId" && c !== "connected_to")) {
+    await dialog.getByRole("button", { name: `Add ${col} to hierarchy`, exact: true }).click();
+  }
+  await dialog.locator("select").first().selectOption("connected_to");
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await big.waitForFunction(() => globalThis.__bench.cy.nodes().length > 0, null, { timeout: 180000 });
+  await settle(big);
+  const f = await framing(big);
+  overview = await bigNodes(big);
+  assert(f.nodes === 10, `visible nodes: ${f.nodes}`);
+  assertOnScreen(f, "right after the import");
+  // Was: three boxes hundreds of thousands of pixels apart, none in view.
+  assert(f.smallestBox >= 90, `overview boxes are ${f.smallestBox.toFixed(2)} px wide on screen (zoom ${f.zoom})`);
+  return `10 nodes framed at zoom ${f.zoom.toFixed(2)}; boxes ${Math.round(f.smallestBox)} px wide`;
+});
+
+await check("large import: nodes cannot be dragged and the Layout menu is disabled", async () => {
+  const f = await framing(big);
+  assert(f.grabbable === 0, `${f.grabbable} nodes are grabbable`);
+  const p = await pointOf(big, "widget");
+  await big.mouse.move(p.x, p.y);
+  await big.mouse.down();
+  await big.mouse.move(p.x + 80, p.y + 60, { steps: 6 });
+  await big.mouse.up();
+  await settle(big);
+  const after = await bigNodes(big);
+  assert(near(after.widget.x1, overview.widget.x1, 0.5) && near(after.widget.y1, overview.widget.y1, 0.5), "a drag moved the box");
+  const layout = big.getByRole("button", { name: /Layout/ });
+  assert(await layout.isDisabled(), "the Layout button is enabled");
+  return "drag ignored; Layout disabled";
+});
+
+await check("large import: opening a box shows its children in a grid and keeps the box in place", async () => {
+  const box = "agentSessions";
+  const before = (await bigNodes(big))[box];
+  const p = await pointOf(big, box);
+  await big.mouse.dblclick(p.x, p.y);
+  await settle(big);
+  const after = await bigNodes(big);
+  assert(after[box].compound, "the box did not open");
+  assert(near(after[box].x1, before.x1, 1.5) && near(after[box].y1, before.y1, 1.5),
+    `the box moved on screen: ${before.x1.toFixed(1)},${before.y1.toFixed(1)} → ${after[box].x1.toFixed(1)},${after[box].y1.toFixed(1)}`);
+  const children = await big.evaluate((box) => {
+    const cy = globalThis.__bench.cy;
+    const parent = cy.nodes(":visible").filter((n) => n.data("label") === box)[0];
+    return parent.children(":visible").map((n) => {
+      const b = n.boundingBox({ includeLabels: false });
+      return { label: n.data("label"), x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2 };
+    });
+  }, box);
+  assert(children.length === 28, `children: ${children.length}`);
+  // No two children overlap, and the block is a few rows, not a strip.
+  for (let i = 0; i < children.length; i++) for (let j = i + 1; j < children.length; j++) {
+    const a = children[i], b = children[j];
+    assert(!(a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2), `${a.label} and ${b.label} overlap`);
+  }
+  const w = Math.max(...children.map((c) => c.x2)) - Math.min(...children.map((c) => c.x1));
+  const h = Math.max(...children.map((c) => c.y2)) - Math.min(...children.map((c) => c.y1));
+  assert(w < 3000 && h < 3000 && w > h, `children span ${Math.round(w)}×${Math.round(h)} px`);
+  // Alphabetical along the rows.
+  const reading = [...children].sort((a, b) => a.y1 - b.y1 || a.x1 - b.x1).map((c) => c.label);
+  const sorted = [...reading].sort(new Intl.Collator("en", { numeric: true, sensitivity: "base" }).compare);
+  assert(JSON.stringify(reading) === JSON.stringify(sorted), `reading order: ${reading.slice(0, 6).join(", ")}…`);
+  return `28 children in ${Math.round(w)}×${Math.round(h)} px, in label order; box corner unchanged`;
+});
+
+await check("large import: closing it restores the overview exactly", async () => {
+  const p = await pointOf(big, "agentSessions");
+  await big.mouse.dblclick(p.x, p.y);
+  await settle(big);
+  // The double-click selected the box, and a selected box has a thicker
+  // border that its parents grow around. Clear it before comparing.
+  const corner = await canvasCorner(big);
+  await big.mouse.click(corner.x, corner.y);
+  await settle(big);
+  const after = await bigNodes(big);
+  for (const label of Object.keys(overview)) {
+    assert(label in after, `${label} is gone`);
+    assert(near(after[label].w, overview[label].w, 0.5) && near(after[label].h, overview[label].h, 0.5), `${label} changed size`);
+    assert(near(after[label].x1, overview[label].x1, 1.5) && near(after[label].y1, overview[label].y1, 1.5), `${label} moved`);
+  }
+  return "same boxes, same places";
+});
+await big.close();
 
 await browser.close();
 server.close();

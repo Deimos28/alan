@@ -44,10 +44,14 @@ interface Props {
    *  button's title attribute so the user knows whether the layout will
    *  affect the selection or the whole graph. */
   hasSelection: boolean;
+  /** True when the app lays the graph out itself (a large graph: a nested
+   *  grid of what is visible, recomputed on every render). A layout engine
+   *  has nothing to arrange then, so the button is disabled and says why. */
+  automatic?: boolean;
   onApply: (name: LayoutName) => void;
 }
 
-export default function LayoutMenu({ hasSelection, onApply }: Props) {
+export default function LayoutMenu({ hasSelection, automatic = false, onApply }: Props) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -67,12 +71,15 @@ export default function LayoutMenu({ hasSelection, onApply }: Props) {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
+        disabled={automatic}
         aria-haspopup="menu"
         aria-expanded={open}
         title={
-          hasSelection
-            ? "Auto-layout the selected nodes"
-            : "Auto-layout the whole graph"
+          automatic
+            ? "Large graphs are laid out automatically"
+            : hasSelection
+              ? "Auto-layout the selected nodes"
+              : "Auto-layout the whole graph"
         }
         // Match the standard sm Button used by Save / Load — same
         // height, same padding, same border weight. Trailing ▾ is a
@@ -83,12 +90,14 @@ export default function LayoutMenu({ hasSelection, onApply }: Props) {
           "bg-transparent text-(--color-fg-strong)",
           "hover:border-(--color-border-strong) hover:bg-(--color-panel-hover)",
           "cursor-pointer transition-colors leading-none",
+          // Same disabled treatment as ui/Button.
+          "disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent",
         ].join(" ")}
       >
         <span>Layout</span>
         <span aria-hidden="true" className="text-(--color-fg-muted) text-[9px]">▾</span>
       </button>
-      {open && (
+      {open && !automatic && (
         <div
           role="menu"
           aria-label="Apply auto-layout"
