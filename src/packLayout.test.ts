@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
-import { packTree, packLayout, PACK, CLOSED_CONTAINER_SIZE, type PackItem } from "./packLayout";
+import { packTree, packLayout, labelWidth, PACK, CLOSED_CONTAINER_SIZE, type PackItem } from "./packLayout";
 import type { Graph, BudaNode } from "./graph";
 
 // ---------------------------------------------------------------------------
@@ -299,5 +299,74 @@ describe("packLayout", () => {
 
   it("handles an empty graph", () => {
     expect(packLayout({ nodes: [], edges: [], nextId: 1 }).nodes).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Labels wider than their box
+//
+// A label is drawn below its box, centred, at 13 px. Module and file names
+// are routinely wider than a 120 px box ("boost_program_options_descriptions").
+// Cytoscape sizes a container around its children's labels as well, so a
+// packing that ignores them makes neighbouring containers overlap.
+// ---------------------------------------------------------------------------
+
+describe("packTree — labels", () => {
+  const LONG = "boost_program_options_descriptions"; // 34 characters
+
+  it("estimates a label's width from its length", () => {
+    expect(labelWidth("")).toBe(0);
+    expect(labelWidth("abcd")).toBe(Math.ceil(4 * PACK.labelCharWidth));
+    expect(labelWidth(LONG)).toBeGreaterThan(PACK.leafWidth);
+  });
+
+  it("gives a long label the room it needs: the next box starts after it", () => {
+    // Four boxes, so that the first two share a row.
+    const at = packTree([leaf("a", null, LONG), leaf("b", null, "w"), leaf("c", null, "x"), leaf("d", null, "y")]);
+    expect(at.get("b")!.y).toBe(at.get("a")!.y);
+    const labelRight = at.get("a")!.x + labelWidth(LONG) / 2;
+    const nextLeft = at.get("b")!.x - PACK.leafWidth / 2;
+    expect(nextLeft - labelRight).toBeCloseTo(PACK.gapX);
+  });
+
+  it("centres the box over its label, with the label starting at the cell's left edge", () => {
+    const at = packTree([leaf("a", null, LONG)]);
+    expect(at.get("a")!.x).toBe(labelWidth(LONG) / 2);
+    expect(at.get("a")!.x - labelWidth(LONG) / 2).toBe(0);
+  });
+
+  it("does not move a box whose label fits under it", () => {
+    expect(packTree([leaf("a", null, "short")]).get("a")).toEqual({ x: PACK.leafWidth / 2, y: PACK.leafHeight / 2 });
+  });
+
+  it("keeps two containers apart when a child's label is wider than the child", () => {
+    // The case from xdyn: "layer 0" holds a module with a long name and
+    // grew over "layer 1".
+    const items = [
+      open("L0"), leaf("x", "L0", "exceptions"), leaf("y", "L0", LONG),
+      open("L1"), leaf("z", "L1", "mesh"),
+    ];
+    const at = packTree(items);
+    // Right edge of everything drawn in L0: the long label, plus padding.
+    const l0Right = at.get("y")!.x + labelWidth(LONG) / 2 + PACK.padding;
+    const l1Left = at.get("z")!.x - PACK.leafWidth / 2 - PACK.padding;
+    const sameRow = at.get("z")!.y === at.get("x")!.y;
+    expect(!sameRow || l1Left >= l0Right).toBe(true);
+  });
+
+  it("no two labels on a row overlap, whatever their lengths", () => {
+    fc.assert(fc.property(fc.array(fc.string({ minLength: 0, maxLength: 60 }), { minLength: 2, maxLength: 30 }), (labels) => {
+      const items = labels.map((l, i) => leaf(`n${i}`, null, l));
+      const at = packTree(items);
+      const spans = items.map((it) => {
+        const p = at.get(it.id)!;
+        const half = Math.max(PACK.leafWidth, labelWidth(it.label)) / 2;
+        return { y: p.y, x1: p.x - half, x2: p.x + half };
+      });
+      for (let i = 0; i < spans.length; i++) for (let j = i + 1; j < spans.length; j++) {
+        if (spans[i].y !== spans[j].y) continue;
+        expect(spans[i].x1 >= spans[j].x2 || spans[j].x1 >= spans[i].x2).toBe(true);
+      }
+    }));
   });
 });

@@ -52,6 +52,13 @@ export const PACK = {
   gapY: 24,
   /** Cytoscape's padding between a compound's border and its children. */
   padding: 20,
+  /** Estimated width of one character of a label (13 px text). Labels are
+   *  drawn below their box, centred, and are often wider than it; without
+   *  room for them they run into the next box, and a container — which
+   *  Cytoscape sizes around its children's labels too — grows over its
+   *  neighbour. An estimate, on purpose: measuring text needs a canvas,
+   *  and the packing has to give the same result everywhere. */
+  labelCharWidth: 7.5,
   /** Target width : height of a container's block of children. Wider than
    *  tall, like the canvas it is shown on, and wide enough that two boxes
    *  sit side by side instead of one above the other. */
@@ -84,6 +91,11 @@ export const CLOSED_CONTAINER_SIZE = {
   width: PACK.leafWidth + 2 * PACK.padding,
   height: PACK.leafHeight + 2 * PACK.padding,
 } as const;
+
+/** Estimated width of a label as drawn. */
+export function labelWidth(label: string): number {
+  return Math.ceil(label.length * PACK.labelCharWidth);
+}
 
 /**
  * Centre of every item's box, top-left of the whole picture at (0, 0).
@@ -130,31 +142,34 @@ export function packTree(items: readonly PackItem[]): Map<string, Point> {
     }
     const boxes = children.map((c) => measure(c.id, c));
 
-    // Each child takes its box plus its label and the gap to the next one.
-    const cellW = (b: Box) => b.w + PACK.gapX;
+    // Each child takes its box, or its label if that is wider, plus the
+    // label's height and the gap to the next one.
+    const footprints = children.map((c, i) => Math.max(boxes[i].w, labelWidth(c.label)));
     const cellH = (b: Box) => b.h + PACK.labelBand + PACK.gapY;
     let area = 0;
     let widest = 0;
-    for (const b of boxes) {
-      area += cellW(b) * cellH(b);
-      widest = Math.max(widest, cellW(b));
-    }
+    boxes.forEach((b, i) => {
+      area += (footprints[i] + PACK.gapX) * cellH(b);
+      widest = Math.max(widest, footprints[i] + PACK.gapX);
+    });
     const rowWidth = Math.max(Math.sqrt(area * PACK.aspect), widest);
 
     let x = 0, y = 0, rowHeight = 0, contentW = 0;
     children.forEach((child, i) => {
       const b = boxes[i];
+      const cell = footprints[i] + PACK.gapX;
       // A box stays on the row while most of it is within the target
       // width. Breaking as soon as one would cross it rounds every row
       // down, which turns three boxes into a column of three instead of
       // two and one.
-      if (x > 0 && x + cellW(b) / 2 > rowWidth) {
+      if (x > 0 && x + cell / 2 > rowWidth) {
         x = 0;
         y += rowHeight;
         rowHeight = 0;
       }
-      offset.set(child.id, { x, y });
-      x += cellW(b);
+      // The box is centred over its label.
+      offset.set(child.id, { x: x + (footprints[i] - b.w) / 2, y });
+      x += cell;
       rowHeight = Math.max(rowHeight, cellH(b));
       contentW = Math.max(contentW, x);
     });

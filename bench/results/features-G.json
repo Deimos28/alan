@@ -1,7 +1,7 @@
 {
  "label": "G",
  "dist": "/home/claude/work/dist-G",
- "date": "2026-12-26T10:45:14.434Z",
+ "date": "2026-12-26T11:17:16.122Z",
  "results": [
   {
    "name": "import: the example CSV opens fully expanded",
@@ -11,12 +11,12 @@
   {
    "name": "import: the new graph is on screen, at a legible size, without the user framing it",
    "ok": true,
-   "detail": "21 nodes framed at zoom 0.70; boxes 87 px wide"
+   "detail": "21 nodes framed at zoom 0.68; boxes 84 px wide"
   },
   {
    "name": "layout: the result is framed, also when the old arrangement was far away",
    "ok": true,
-   "detail": "framed at zoom 0.51; boxes 62 px wide"
+   "detail": "framed at zoom 0.54; boxes 66 px wide"
   },
   {
    "name": "select: click a node on the canvas",
@@ -111,7 +111,7 @@
   {
    "name": "large import: opening a box shows its children in a grid and keeps the box in place",
    "ok": true,
-   "detail": "28 children in 1163×635 px, in label order; box corner unchanged"
+   "detail": "28 children in 1355×635 px, in label order; box corner unchanged"
   },
   {
    "name": "large import: closing it restores the overview exactly",

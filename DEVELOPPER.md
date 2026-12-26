@@ -1637,6 +1637,14 @@ Open: the viewport after a toggle is held on the toggled box, not
 re-framed, so a large container opens partly off screen. Sorting is by
 label only. Both are easy to change and were left as the quiet default.
 
+Labels are drawn below their box and are often wider than it (module
+and file names). The packing leaves each box the width of its label,
+estimated from its length, and centres the box over it. Without that,
+Cytoscape — which sizes a container around its children's labels too —
+grows a container over its neighbour; found on the first real graph
+tried after the vscode sample (xdyn, a module called
+`boost_program_options_descriptions`).
+
 ### Style pass memoised on its own inputs
 
 The pass used to share one React effect, and one dependency list, with

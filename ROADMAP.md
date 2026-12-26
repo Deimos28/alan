@@ -411,8 +411,10 @@ fixed yet. Keep one-liners; the goal is to remember, not to plan.
   a toggle the viewport holds the toggled box in place and does not
   re-frame, so a big container opens partly off screen; children are
   sorted by label only (not by size, kind or connectivity); a collapsed
-  box and a leaf differ only by 40 px; long labels are not truncated and
-  can run into the next box.
+  box and a leaf differ only by 40 px; the room left for a label is
+  estimated from its length (7.5 px per character), not measured, so a
+  label in a wide script or with many wide letters can still touch its
+  neighbour.
 - **Inspector Reset buttons bypass the Button component for density.**
   They sit at `text-[11px]` (tertiary in spirit) but the smallest
   Button size (`sm`) is `text-xs` (12 px), which loosens the dense

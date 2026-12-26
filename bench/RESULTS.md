@@ -575,7 +575,7 @@ Checklist (`features.mjs`), 23 checks, six of them new:
 | Layout ▸ Grid frames its result | fail: 178 × 180 px in a 430 × 404 px frame | pass |
 | 10k import: overview on screen, legible | fail: elements at y = 141,704 to 639,933 | pass: zoom 1.00, boxes 163 px wide |
 | 10k import: no drag, Layout disabled | fail | pass |
-| 10k import: opening a box shows a grid and holds the box | fail | pass: 28 children in 1,163 × 635 px, label order |
+| 10k import: opening a box shows a grid and holds the box | fail | pass: 28 children in 1,355 × 635 px, label order |
 | 10k import: closing restores the overview | pass | pass |
 
 Timing, 10k sample, whole trace twice, both builds one after the other
