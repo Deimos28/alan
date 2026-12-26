@@ -18,7 +18,8 @@ DEVELOPPER.md §14).
   pipeline, since removed; `E` is the version of that change that
   shipped, and `C-ref` is C measured again on E's machine
   (RESULTS.md §11); `F` is E plus the memoised data table
-  (RESULTS.md §12).
+  (RESULTS.md §12); `G` is that plus the packed layout of large graphs
+  (RESULTS.md §13).
 
 ## Running it
 
@@ -77,7 +78,11 @@ Other scripts:
 
 - `node bench/features.mjs --dist <dir> --label <name>` — a checklist of
   the app's features driven with real mouse and keyboard input (not a
-  benchmark). See BASELINE.md §3.
+  benchmark). See BASELINE.md §3. Its last section imports
+  `fixtures/vscode-10k.csv` through the CSV dialog, the way a user does.
+  The timing harness does not: it loads saved sessions that carry
+  positions of their own, so it cannot see what a fresh import looks
+  like.
 - `node bench/micro.mjs` — headless micro-benchmark of alternative ways
   to do the same Cytoscape mutation (see RESULTS.md).
 

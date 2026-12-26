@@ -288,6 +288,9 @@ src/
                            ruleHidden* sets and ruleStats (§6).
                            createStylePipelineMemo — the same, skipped when
                            none of its inputs changed (§5).
+  packLayout.ts            Nested-grid placement, pure. packLayout: a whole
+                           imported graph. packTree: the visible boxes of a
+                           large graph, on every render (§5).
   styling.ts               PALETTE (16 colours), token sets, StyleRule,
                            ViewRuleSets, RuntimeRenderState singleton, palette
                            hex tables.
@@ -668,6 +671,71 @@ Call sites, both in App.tsx:
 Loading a `.buda.zip` does **not** go through this: a saved session
 restores its saved `collapsed` set verbatim (§12), including a fully
 expanded one.
+
+### Where nodes are placed
+
+A graph built from a CSV has no positions. `buildGraphFromProjection`
+hands out a staircase (one node every 80 px down), which nobody wants
+and which puts a 10,000-node import on a strip 800,000 px tall. Two
+things replace it, both built on [src/packLayout.ts](src/packLayout.ts)
+— a nested grid: siblings sorted by label, laid out in rows, each
+container roughly a landscape rectangle, no layout engine.
+
+| | Small graph | Large graph (`usesPackedLayout`) |
+| --- | --- | --- |
+| Line | at or under `OVERVIEW_ELEMENT_BUDGET` | over it — the same line as the overview |
+| At import | `packLayout(graph)` once, every container open: starting positions | same call; the result is not used for display |
+| On each render | stored positions (`VisibleGraph.layout: "free"`) | `packTree` over the **visible** nodes, collapsed containers as single boxes (`"packed"`) |
+| Positions | stored in the graph, dragged, laid out, saved | derived; never written to the graph |
+| Dragging, Layout ▾ | as before | off: `cy.autoungrabify(true)`, menu disabled |
+
+Why two modes and not one:
+
+- **Packing everything once does not scale.** Each container needs room
+  for its whole contents, so the 10k vscode sample comes out 24,000 ×
+  37,000 px with its three overview boxes up to 18,000 px apart — 3 px
+  wide when framed. Packing only what is visible keeps the overview at
+  three boxes side by side at 100% zoom.
+- **Deriving positions on a small graph would take editing away.** Under
+  the line, positions belong to the user.
+
+What follows from "derived":
+
+- **`buildVisibleGraph` is where it happens** (`visibleGraph.ts`), so it
+  is pure and needs no flag in the store or in a saved session: the mode
+  is a function of the canonical graph. It costs one sort per open
+  container, over visible nodes only.
+- **Nothing is written to the graph on a toggle.** That matters: a new
+  `graph` object re-runs the style pass (§5 ▸ "When the style pass
+  runs"), 2.7 s at 10k nodes. It is also why dragging is off rather than
+  ignored — a drop writes a position.
+- **A toggle reflows.** Opening a container makes it grow, and rows wrap
+  differently all the way up. `renderGraph` keeps the toggled box where
+  it is on screen: it reads the box's top-left corner before and after
+  applying the delta and pans by the difference. Only for a single
+  toggle; a first render or several containers changing at once has no
+  one box to hold.
+- **More position writes per toggle** (178 against 29 at the median on
+  the 10k sample), with no measurable cost
+  ([bench/RESULTS.md §13](bench/RESULTS.md)).
+
+### Framing
+
+`fitToContent(cy, …)` in `renderer.ts` pans and zooms so that the given
+elements are in view. Two callers, both in `App.tsx`:
+
+- **After an import.** Nothing else points the viewport at a new graph.
+  `handleCsvImport` sets a ref; the render effect frames once, after
+  `renderGraph`, and clears it. Zoom is capped at 100% so a handful of
+  boxes are not blown up. A loaded session keeps its saved viewport.
+- **When an automatic layout stops.** `handleApplyLayout` runs the
+  layout with `fit: false` and frames the laid-out collection itself on
+  `layoutstop`. Cytoscape's own animated fit is computed before the
+  nodes move, and measures a compound that contains another compound
+  around the inner one's *old* box (`boundingBoxAt` updates outer
+  compounds first). The result was a viewport fitted to a mix of the old
+  and new arrangement: slightly too far out on a small graph, zoom
+  0.0003 on a 10,000-row import.
 
 `applyRuleHighlight(cy, ids)` is a SEPARATE renderer entry point that
 toggles the `.rule-hover-match` class on the elements matching the
@@ -1345,6 +1413,7 @@ Every feature or fix ships with tests in the same commit. The stack:
 | How much the renderer writes                                  | Vitest + Cytoscape headless + `countMutations` | [src/renderer.work.test.ts](src/renderer.work.test.ts): exact mutation counts. Assert work, not time — timings belong to `bench/` |
 | Which interactions run the style pass                         | Vitest + jsdom + `MockCy`; fast-check for the memo | [src/App.test.tsx](src/App.test.tsx) ▸ "the style pass runs only when one of its inputs changed" (a pass creates new rule-hidden sets, so their identity across `renderGraph` calls says whether one ran; React commits are counted with a `Profiler`), [src/pipeline.test.ts](src/pipeline.test.ts) ▸ `createStylePipelineMemo` |
 | How much of the data table renders                           | Vitest + jsdom; counted rows                   | [src/TableView.test.tsx](src/TableView.test.tsx) ▸ "how much renders": row objects count their own reads, the row list counts its walks. [src/App.table.test.tsx](src/App.table.test.tsx): which interactions change which of the table's props |
+| Where nodes are placed, and what the canvas does about it     | Vitest (+ fast-check); Cytoscape headless      | [src/packLayout.test.ts](src/packLayout.test.ts): the packing — no overlap, label order, independence from input order. [src/packedLayout.test.ts](src/packedLayout.test.ts): which graphs are packed, grab lock, the toggled box held in place, `fitToContent` |
 | React / Cytoscape event wiring                                | Vitest + jsdom + `MockCy`           | Stateful Cy stub at [src/test-utils/mockCy.ts](src/test-utils/mockCy.ts) |
 | Expression editor + autocomplete                              | Vitest + jsdom + CodeMirror driver  | [src/test-utils/cmDriver.ts](src/test-utils/cmDriver.ts)             |
 | Interaction requiring real browser timing                     | Playwright (not yet set up)         | Only for cases the above can't cover                                 |
@@ -1450,6 +1519,15 @@ runtimes (Claude Code, Codex). They point at this section.
   it to `sameVisibleNode` / `sameVisibleEdge` and write it only on
   change; a work-counter test will tell you if you did not.
 - **Asserting timings in CI** — assert mutation counts instead.
+- **Writing positions to the graph on a large graph** — its layout is
+  derived on every render (§5 ▸ "Where nodes are placed"). A stored
+  position is never read there, and writing one re-runs the style pass.
+- **`fit: true` on an animated Cytoscape layout** — it mis-measures
+  nested compounds. Frame with `fitToContent` on `layoutstop`.
+- **Checking a large-graph feature only on a saved session** — the
+  timing harness loads sessions with positions of its own, which is how
+  a 10,000-row CSV import that showed an empty canvas went unnoticed.
+  `bench/features.mjs` now imports the 10k sample through the dialog.
 - **Putting the style pass back on the `appState` path** — calling
   `runStylePipeline` from an effect that depends on `appState`, or
   setting `ruleStats` / the pipeline version after every render, brings
@@ -1534,6 +1612,30 @@ changes nothing the table shows.
   panel's scroll. Those are design decisions (DESIGN.md), not a
   performance patch. Worth revisiting together with where a
   9,000-row table should live in that panel.
+### Large graphs are laid out by the app, from what is visible
+
+Found by importing the 10k sample through the dialog instead of loading
+it as a session: the canvas was empty, and stayed empty after Layout ▾.
+
+- **Lay out the whole hierarchy once at import** — tried first. Tidy on
+  a small graph, unusable on a large one: 24,000 × 37,000 px for 10,000
+  nodes, because every container reserves room for everything in it.
+- **Draw a collapsed container at the size of its contents** (a zoomable
+  treemap) — would make the once-only packing readable, but labels are
+  in model units and vanish at the zoom needed to see the whole; it also
+  changes how a collapsed box looks on every graph.
+- **Run the layout engine on every expand** — slower, not deterministic
+  for `cose`, and it writes positions to the graph.
+- **Derive a nested grid from the visible graph on every render** —
+  chosen, for graphs over the overview budget. Compact at every state,
+  deterministic, no engine, nothing written to the graph. The price is
+  that positions cannot be edited there: no drag, no Layout menu. ALAN
+  is an explorer first; under the budget, where arranging by hand is
+  practical, nothing changed.
+
+Open: the viewport after a toggle is held on the toggled box, not
+re-framed, so a large container opens partly off screen. Sorting is by
+label only. Both are easy to change and were left as the quiet default.
 
 ### Style pass memoised on its own inputs
 

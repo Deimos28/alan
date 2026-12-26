@@ -548,3 +548,51 @@ table on import; memory; hardware-accelerated rendering.
 
 Raw data: `results/F-plain.json`, `results/F-inst.json`,
 `results/E-inst.json`, `results/features-F.json`.
+## 13. Packed layout of large graphs (G)
+
+Not a performance change. It is recorded here because it changes what
+the harness draws and because of what the harness had missed.
+
+**What was missed.** Every large fixture is loaded as a saved session
+whose positions were packed by `lib/fixtures.mjs`. A 10,000-row CSV
+imported through the dialog, which is what a user does, had never been
+looked at in a browser. It showed an empty canvas: the projection puts
+leaves on a staircase, so the three boxes of the overview were between
+y = 141,704 and y = 639,933, and nothing framed them. Layout ▸ Grid
+moved them into 1,038 × 549 px and left the zoom at 0.0003.
+
+**G** is F plus this change: a graph over the overview
+budget is laid out by the app on every render, as a nested grid of what
+is visible; an import is framed; Layout frames its result itself.
+DEVELOPPER.md §5 ▸ "Where nodes are placed".
+
+Checklist (`features.mjs`), 23 checks, six of them new:
+
+| | main (E) | G |
+| --- | --- | --- |
+| The 17 existing checks | 17 pass | 17 pass |
+| Example import is on screen without being framed by hand | fail: elements down to y = 1,828 on an 804 px canvas | pass: zoom 0.70 |
+| Layout ▸ Grid frames its result | fail: 178 × 180 px in a 430 × 404 px frame | pass |
+| 10k import: overview on screen, legible | fail: elements at y = 141,704 to 639,933 | pass: zoom 1.00, boxes 163 px wide |
+| 10k import: no drag, Layout disabled | fail | pass |
+| 10k import: opening a box shows a grid and holds the box | fail | pass: 28 children in 1,163 × 635 px, label order |
+| 10k import: closing restores the overview | pass | pass |
+
+Timing, 10k sample, whole trace twice, both builds one after the other
+on the 2-CPU container:
+
+| | n | Correct frame | Cytoscape writes p50 |
+| --- | ---: | ---: | ---: |
+| F | 64 | 182 / 290 / 340 | 29 |
+| G | 64 | 150 / 262 / 306 | 178 |
+
+A toggle now moves the boxes after the toggled one, hence the extra
+position writes. They cost nothing measurable. Do not read the 30 ms as
+a gain: the container was faster during this run than during section
+12's (F: 182 ms here, 238 ms there), and two runs of one build differ by
+that much.
+
+Not measured: the synthetic families on G; a toggle with hundreds of
+boxes visible, where the reflow moves most of them.
+
+Raw data: `results/G-plain.json`, `results/features-G.json`.

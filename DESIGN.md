@@ -363,6 +363,15 @@ Cytoscape is its own world; the canvas has its own visual rules.
 - **Drop target during drag** (`.cy-drop-target`): 3 px amber border.
   Brief and obvious; the user is mid-action and needs immediate feedback.
 
+- **Placement of large graphs:** over the overview budget the canvas
+  arranges itself — a nested grid of what is visible, siblings in label
+  order, each container wider than tall. Predictability over cleverness:
+  the same data always gives the same picture, and a box is where its
+  name says it is. Opening or closing a container reflows the grid and
+  keeps that box where it is on screen. Nodes are not draggable there
+  and the Layout menu is disabled with a tooltip, not hidden — the user
+  should see that layout exists and why it is not on offer.
+
 Hover and drag affordances on the canvas should be subtle. The canvas is
 working space; it should not feel like a video game.
 

@@ -1,0 +1,172 @@
+{
+ "label": "G",
+ "dist": "/home/claude/work/dist-G",
+ "date": "2026-12-26T10:45:14.434Z",
+ "results": [
+  {
+   "name": "import: the example CSV opens fully expanded",
+   "ok": true,
+   "detail": "21 nodes, 5 solid edges"
+  },
+  {
+   "name": "import: the new graph is on screen, at a legible size, without the user framing it",
+   "ok": true,
+   "detail": "21 nodes framed at zoom 0.70; boxes 87 px wide"
+  },
+  {
+   "name": "layout: the result is framed, also when the old arrangement was far away",
+   "ok": true,
+   "detail": "framed at zoom 0.51; boxes 62 px wide"
+  },
+  {
+   "name": "select: click a node on the canvas",
+   "ok": true,
+   "detail": "Door Seal selected on canvas and in the tree; inspector shown"
+  },
+  {
+   "name": "select: shift-click adds, click on empty canvas clears",
+   "ok": true,
+   "detail": "2 selected, Connect nodes offered, then cleared"
+  },
+  {
+   "name": "hover: a tree row highlights its node on the canvas",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "collapse: double-click a container on the canvas",
+   "ok": true,
+   "detail": "2 children gone, 1 dashed edge(s) to Aft Door Frame; box 165×93, leaf 123×51"
+  },
+  {
+   "name": "expand: double-click it again; everything is back exactly where it was",
+   "ok": true,
+   "detail": "identical snapshot: ids, parents, endpoints, styles, positions"
+  },
+  {
+   "name": "collapse: tree chevron",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "search: name search selects matches, including a node inside a collapsed container",
+   "ok": true,
+   "detail": "hidden match kept in the selection and shown on expand"
+  },
+  {
+   "name": "rules: promote the search to a colour rule; matches are recoloured and highlighted on hover",
+   "ok": true,
+   "detail": "one node recoloured; rule hover halo applied"
+  },
+  {
+   "name": "drag: a leaf moves by the drag distance and stays there; nothing else moves",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "drag: an expanded container moves with its children, by the drag distance",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "drag: a collapsed container carries its hidden children; expanding shows them moved by the same distance",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "layout: Grid arranges what is visible; a collapsed container's children follow it as a block",
+   "ok": true,
+   "detail": "box moved by -141,-751; children followed"
+  },
+  {
+   "name": "box select: shift-drag on empty canvas selects what is inside",
+   "ok": true,
+   "detail": "26 elements selected"
+  },
+  {
+   "name": "save: the session downloads as a .zip",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "load: the saved session reopens with the same canvas (collapse state, positions, colours)",
+   "ok": true,
+   "detail": "23 visible elements identical"
+  },
+  {
+   "name": "editing smoke: add node, connect, rename, delete, undo",
+   "ok": true,
+   "detail": "all five behaved"
+  },
+  {
+   "name": "large import: the overview is on screen at a legible size",
+   "ok": true,
+   "detail": "10 nodes framed at zoom 1.00; boxes 163 px wide"
+  },
+  {
+   "name": "large import: nodes cannot be dragged and the Layout menu is disabled",
+   "ok": true,
+   "detail": "drag ignored; Layout disabled"
+  },
+  {
+   "name": "large import: opening a box shows its children in a grid and keeps the box in place",
+   "ok": true,
+   "detail": "28 children in 1163×635 px, in label order; box corner unchanged"
+  },
+  {
+   "name": "large import: closing it restores the overview exactly",
+   "ok": true,
+   "detail": "same boxes, same places"
+  }
+ ],
+ "gestures": [
+  {
+   "name": "canvas click on a node",
+   "renderGraphCalls": null,
+   "pipelineCalls": null,
+   "reactCommits": null,
+   "cyCalls": 3,
+   "cyWrites": 2
+  },
+  {
+   "name": "tree row hover",
+   "renderGraphCalls": null,
+   "pipelineCalls": null,
+   "reactCommits": null,
+   "cyCalls": 1,
+   "cyWrites": 1
+  },
+  {
+   "name": "canvas double-click on a container",
+   "renderGraphCalls": null,
+   "pipelineCalls": null,
+   "reactCommits": null,
+   "cyCalls": 10,
+   "cyWrites": 10
+  },
+  {
+   "name": "tree chevron click",
+   "renderGraphCalls": null,
+   "pipelineCalls": null,
+   "reactCommits": null,
+   "cyCalls": 6,
+   "cyWrites": 8
+  },
+  {
+   "name": "search keystroke",
+   "renderGraphCalls": null,
+   "pipelineCalls": null,
+   "reactCommits": null,
+   "cyCalls": 4,
+   "cyWrites": 4
+  },
+  {
+   "name": "drag a leaf",
+   "renderGraphCalls": null,
+   "pipelineCalls": null,
+   "reactCommits": null,
+   "cyCalls": 3,
+   "cyWrites": 2
+  }
+ ]
+}

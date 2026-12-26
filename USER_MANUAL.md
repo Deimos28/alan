@@ -175,10 +175,25 @@ The overview is only a starting state. Nothing is removed from the data,
 and a saved session reopens exactly as you saved it, however much was
 expanded.
 
-**Tip.** A fresh import is laid out as one long column, so the boxes of
-the overview can be far apart. Run **Layout ▾** once on the overview:
-the boxes are arranged next to each other, and whatever is inside each
-one moves with it (see [Auto-layout](#auto-layout)).
+#### Where the nodes are placed
+
+A CSV has no positions, so ALAN places an imported graph itself and
+frames it on the canvas. The arrangement is a **nested grid**: inside
+each container the children are sorted by label and laid out left to
+right in rows, like words in a paragraph, in a block that is wider than
+tall. It is deterministic — the same data always gives the same picture.
+
+- **A small import** gets this grid once, as its starting positions.
+  From there the positions are yours: drag nodes, run
+  [Auto-layout](#auto-layout), save.
+- **A large import** (over the same 2,000-element line) is laid out
+  **automatically, all the time**. Only what is on the canvas is placed,
+  with a collapsed container as one box, so the picture stays compact
+  and legible however much is hidden. When you open or close a
+  container the grid reflows around it, and the box you toggled stays
+  where it is on screen. Because positions are computed and not stored:
+  - nodes cannot be dragged;
+  - the **Layout ▾** menu is disabled (its tooltip says why).
 
 The original file is **not embedded** in the app state — it is parsed
 into an in-memory data source, which becomes the source of truth for
@@ -340,6 +355,9 @@ container later its contents are next to where the layout put the box,
 laid out among themselves as you left them. To arrange the inside of a
 container, expand it first (and select its children to limit the layout
 to them).
+
+On a large graph the menu is disabled: those are laid out automatically
+(see [Where the nodes are placed](#where-the-nodes-are-placed)).
 
 After the algorithm finishes, the camera animates to **frame the
 laid-out region** with a small padding margin. Selection-only layout

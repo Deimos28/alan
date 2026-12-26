@@ -403,6 +403,16 @@ in a commit body).
 Threads spotted during the staged UX refactor that are deliberately not
 fixed yet. Keep one-liners; the goal is to remember, not to plan.
 
+- **Large graphs are laid out automatically and cannot be rearranged.**
+  Over the overview budget the canvas is a nested grid of what is
+  visible, sorted by label; dragging and the Layout menu are off there
+  ([DEVELOPPER.md §5](DEVELOPPER.md#5-render-pipeline) ▸ "Where nodes are
+  placed"). Chosen as the quiet option for an explorer. Left open: after
+  a toggle the viewport holds the toggled box in place and does not
+  re-frame, so a big container opens partly off screen; children are
+  sorted by label only (not by size, kind or connectivity); a collapsed
+  box and a leaf differ only by 40 px; long labels are not truncated and
+  can run into the next box.
 - **Inspector Reset buttons bypass the Button component for density.**
   They sit at `text-[11px]` (tertiary in spirit) but the smallest
   Button size (`sm`) is `text-xs` (12 px), which loosens the dense

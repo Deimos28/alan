@@ -29,6 +29,8 @@ import { computeVisibility } from "./visibility";
 import { DEFAULT_NODE_FILL, PALETTE, PALETTE_BY_HEX } from "./styling";
 import type { CachedStyle, ColourToken } from "./styling";
 import { mostDistinctPair } from "./colourDistance";
+import { exceedsOverviewBudget } from "./initialCollapse";
+import { PACK, packTree } from "./packLayout";
 
 export interface Point {
   x: number;
@@ -83,9 +85,32 @@ export interface VisibleGraph {
   /** Parents before children. */
   nodes: VisibleNode[];
   edges: VisibleEdge[];
+  /** Where the positions come from.
+   *
+   *  "free": each node's stored position (Graph), which the user arranges.
+   *
+   *  "packed": a nested grid computed from what is visible (packLayout.ts).
+   *  Stored positions are not used, so moving a node has no meaning and
+   *  the renderer does not let nodes be grabbed. */
+  layout: "free" | "packed";
 }
 
-export const EMPTY_VISIBLE_GRAPH: VisibleGraph = { nodes: [], edges: [] };
+export const EMPTY_VISIBLE_GRAPH: VisibleGraph = { nodes: [], edges: [], layout: "free" };
+
+/**
+ * Whether a graph is laid out by the app instead of by the user.
+ *
+ * The same line as the overview (initialCollapse.ts): a graph too large to
+ * show expanded is also too large to arrange by hand, and its imported
+ * positions are meaningless. Below the line nothing changes — positions
+ * are stored, dragged and saved as before.
+ *
+ * A function of the canonical graph alone, so the mode cannot drift from
+ * the data: it needs no flag in the store or in a saved session.
+ */
+export function usesPackedLayout(graph: Graph): boolean {
+  return exceedsOverviewBudget(graph);
+}
 
 // ---------------------------------------------------------------------------
 // Deltas
@@ -364,6 +389,7 @@ export function buildVisibleGraph(
   // Parents before children. Array.sort is stable, so siblings keep graph order.
   visibleNodes.sort((p, q) => shown.get(p.id)! - shown.get(q.id)!);
 
+  const packed = usesPackedLayout(graph);
   const nodes: VisibleNode[] = visibleNodes.map((n) => {
     const compound = hasVisibleChild.has(n.id);
     const style = styles.get(n.id);
@@ -373,13 +399,31 @@ export function buildVisibleGraph(
       parent: n.parent,
       container: index.childrenByParent.has(n.id),
       compound,
-      position: compound ? null : displayPosition(graph, n.id),
+      // Packed positions are filled in below, once every box is known.
+      position: compound || packed ? null : displayPosition(graph, n.id),
       colour: style?.colour ?? DEFAULT_NODE_FILL,
       size: compound ? null : style?.size ?? null,
       selected: appState.selected.has(n.id),
       hovered: appState.hoveredId === n.id,
     };
   });
+
+  if (packed) {
+    // Lay out what is on the canvas, and only that: a collapsed container
+    // is one box whatever it hides, so the picture stays compact and
+    // legible however large the graph behind it is. Cost: one sort per
+    // open container, over visible nodes only.
+    const at = packTree(nodes.map((n) => ({
+      id: n.id,
+      label: n.label,
+      parent: n.parent,
+      open: n.compound,
+      size: n.compound ? null : boxSize(n),
+    })));
+    for (const n of nodes) {
+      if (!n.compound) n.position = at.get(n.id) ?? displayPosition(graph, n.id);
+    }
+  }
 
   const isShown = (id: string): boolean => (shown.get(id) ?? -1) >= 0;
   const edges: VisibleEdge[] = [];
@@ -464,5 +508,16 @@ export function buildVisibleGraph(
     }
   }
 
-  return { nodes, edges };
+  return { nodes, edges, layout: packed ? "packed" : "free" };
+}
+
+/** Outer size of a node drawn without children, as the stylesheet draws
+ *  it: a rule-driven size or the default, plus a compound's padding when
+ *  it is a container. */
+function boxSize(node: VisibleNode): { width: number; height: number } {
+  const width = node.size?.width ?? PACK.leafWidth;
+  const height = node.size?.height ?? PACK.leafHeight;
+  return node.container
+    ? { width: width + 2 * PACK.padding, height: height + 2 * PACK.padding }
+    : { width, height };
 }
