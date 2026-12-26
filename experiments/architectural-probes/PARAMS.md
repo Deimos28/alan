@@ -58,7 +58,7 @@ the known ones.
 |---|---|---|---|---|
 | _to be filled before each run_ | | | | |
 
-## Calibration outcome at freeze time (from `logs/calibration.log`)
+## Calibration outcome at freeze time (from `logs/calibration.txt`)
 
 | | Units | Commits used | Significant | Unexplained | Top pair |
 |---|---:|---:|---:|---:|---|

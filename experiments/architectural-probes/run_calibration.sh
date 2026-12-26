@@ -1,6 +1,6 @@
 #!/bin/sh
 # Steps 1-3 on the two calibration repositories. Usage: sh run_calibration.sh <dir holding the clones>
-# Every number quoted for calibration comes from logs/calibration.log.
+# Every number quoted for calibration comes from logs/calibration.txt.
 set -e
 CLONES="$1"
 cd "$(dirname "$0")"
@@ -14,4 +14,4 @@ mkdir -p logs
     python3 04_robustness.py "$1"
     python3 05_controls.py "$1"
   done
-} 2>&1 | tee logs/calibration.log
+} 2>&1 | tee logs/calibration.txt
