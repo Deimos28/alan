@@ -1,0 +1,747 @@
+[
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "accounting",
+    "callee": "kafka",
+    "kinds": [
+      "consume"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 8,
+    "n_b": null,
+    "shared": null,
+    "contributors": null,
+    "joint_changes": null,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": null,
+    "coordinated": null,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "agent",
+    "callee": "frontend",
+    "kinds": [
+      "http"
+    ],
+    "sites": 10,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 9,
+    "n_b": 22,
+    "shared": 2,
+    "contributors": 18,
+    "joint_changes": 0,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": true,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "agent",
+    "callee": "mcp",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 9,
+    "n_b": 2,
+    "shared": 2,
+    "contributors": 6,
+    "joint_changes": 2,
+    "commits": [
+      "78e00fdbcc818b87238782e371f225a064223c42",
+      "d8dfb6feaed85049c6191ed735a19fbc02b283f2"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": true,
+    "operational_evidence": false,
+    "little_overlap": false,
+    "coordinated": true,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "chatbot",
+    "callee": "agent",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 6,
+    "n_b": 9,
+    "shared": 3,
+    "contributors": 8,
+    "joint_changes": 2,
+    "commits": [
+      "78e00fdbcc818b87238782e371f225a064223c42",
+      "d8dfb6feaed85049c6191ed735a19fbc02b283f2"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": true,
+    "operational_evidence": false,
+    "little_overlap": false,
+    "coordinated": true,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "checkout",
+    "callee": "cart",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 2,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 16,
+    "shared": 6,
+    "contributors": 21,
+    "joint_changes": 1,
+    "commits": [
+      "392ed508e441334aef682aed5d0d659473cd2b54"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": false,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "checkout",
+    "callee": "currency",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 9,
+    "shared": 4,
+    "contributors": 17,
+    "joint_changes": 0,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "checkout",
+    "callee": "email",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 6,
+    "shared": 3,
+    "contributors": 17,
+    "joint_changes": 2,
+    "commits": [
+      "392ed508e441334aef682aed5d0d659473cd2b54",
+      "a8a3ea261ddb8111a430cdc3eadc64de76c3ae60"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": true,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "checkout",
+    "callee": "kafka",
+    "kinds": [
+      "publish"
+    ],
+    "sites": 2,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": null,
+    "shared": null,
+    "contributors": null,
+    "joint_changes": null,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": null,
+    "coordinated": null,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "checkout",
+    "callee": "payment",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 18,
+    "shared": 7,
+    "contributors": 22,
+    "joint_changes": 3,
+    "commits": [
+      "484dfd600a923897a9d8ded00c853c22022f53f4",
+      "4f228a353d78e6b924d9056be057f8f6f3974f19",
+      "7f6473f8426b4a8607e4d313e66f475121425adc"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": false,
+    "coordinated": true,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "checkout",
+    "callee": "product-catalog",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 16,
+    "shared": 6,
+    "contributors": 21,
+    "joint_changes": 3,
+    "commits": [
+      "4a81bcc9cac698254e6a4a4b0711e1315eee5f10",
+      "a54eceeb805388bd739c0bd9d735637a631d3875",
+      "dec79721a023868953f6de3908bfae1d94e349ad"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": false,
+    "coordinated": true,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "checkout",
+    "callee": "shipping",
+    "kinds": [
+      "http"
+    ],
+    "sites": 2,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 16,
+    "shared": 6,
+    "contributors": 18,
+    "joint_changes": 1,
+    "commits": [
+      "a780fbd110978eae2e0f032fdc9709d9703ffee7"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": false,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "fraud-detection",
+    "callee": "kafka",
+    "kinds": [
+      "consume"
+    ],
+    "sites": 2,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 6,
+    "n_b": null,
+    "shared": null,
+    "contributors": null,
+    "joint_changes": null,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": null,
+    "coordinated": null,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "frontend",
+    "callee": "ad",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 5,
+    "shared": 2,
+    "contributors": 15,
+    "joint_changes": 1,
+    "commits": [
+      "c144654ed5ba96515a24f692d7dc7919ebac17b0"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "frontend",
+    "callee": "cart",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 3,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 16,
+    "shared": 3,
+    "contributors": 22,
+    "joint_changes": 0,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "frontend",
+    "callee": "checkout",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 22,
+    "shared": 7,
+    "contributors": 23,
+    "joint_changes": 0,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": true,
+    "operational_evidence": false,
+    "little_overlap": false,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "frontend",
+    "callee": "currency",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 2,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 9,
+    "shared": 3,
+    "contributors": 16,
+    "joint_changes": 0,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "frontend",
+    "callee": "product-catalog",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 2,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 16,
+    "shared": 5,
+    "contributors": 20,
+    "joint_changes": 0,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "frontend",
+    "callee": "recommendation",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 12,
+    "shared": 3,
+    "contributors": 19,
+    "joint_changes": 1,
+    "commits": [
+      "449b6a4a4761e71848a6e70230a30022c48c7d09"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "frontend",
+    "callee": "shipping",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 22,
+    "n_b": 16,
+    "shared": 5,
+    "contributors": 17,
+    "joint_changes": 0,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": false,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "load-generator",
+    "callee": "agent",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 13,
+    "n_b": 9,
+    "shared": 2,
+    "contributors": 12,
+    "joint_changes": 1,
+    "commits": [
+      "3cb06d3142c727c1f565cdd5a0122ca8ed283ffd"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": true,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "mcp",
+    "callee": "frontend",
+    "kinds": [
+      "http"
+    ],
+    "sites": 10,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 2,
+    "n_b": 22,
+    "shared": 1,
+    "contributors": 15,
+    "joint_changes": 0,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": true,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "recommendation",
+    "callee": "product-catalog",
+    "kinds": [
+      "grpc"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 12,
+    "n_b": 16,
+    "shared": 2,
+    "contributors": 17,
+    "joint_changes": 2,
+    "commits": [
+      "530dc5b7218c93d203f833f898b0ebd26af745a4",
+      "ac2ce62957b432ff9886bcedb31c141cfd9f50d4"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": true,
+    "coordinated": true,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "A",
+    "mode": "A",
+    "head": "312df1f4dd3e8e32800bf1be195d85057e0daf20",
+    "caller": "shipping",
+    "callee": "quote",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "owners_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "n_a": 16,
+    "n_b": 1,
+    "shared": 1,
+    "contributors": 8,
+    "joint_changes": 1,
+    "commits": [
+      "a780fbd110978eae2e0f032fdc9709d9703ffee7"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": null,
+    "coordinated": false,
+    "incomplete": true,
+    "qualifies": false
+  }
+]

@@ -1,0 +1,7 @@
+Controls passed 7 7
+{'A': {'total': 23, 'known_ownership': 23, 'independent': {'True': 0, 'False': 23, 'None': 0}, 'little_overlap': {'True': 11, 'False': 8, 'None': 4}, 'coordinated': {'True': 6, 'False': 14, 'None': 3}, 'incomplete': {'True': 23, 'False': 0, 'None': 0}, 'qualifies': {'True': 0, 'False': 23, 'None': 0}}, 'B': {'total': 23, 'known_ownership': 23, 'independent': {'True': 15, 'False': 8, 'None': 0}, 'little_overlap': {'True': 11, 'False': 8, 'None': 4}, 'coordinated': {'True': 6, 'False': 14, 'None': 3}, 'incomplete': {'True': 21, 'False': 2, 'None': 0}, 'qualifies': {'True': 1, 'False': 19, 'None': 3}}, 'C': {'total': 7, 'known_ownership': 6, 'independent': {'True': 1, 'False': 5, 'None': 1}, 'little_overlap': {'True': 1, 'False': 0, 'None': 6}, 'coordinated': {'True': 1, 'False': 0, 'None': 6}, 'incomplete': {'True': 7, 'False': 0, 'None': 0}, 'qualifies': {'True': 1, 'False': 5, 'None': 1}}}
+3934 [('load-generator', 'agent')]
+3455 [('agent', 'frontend'), ('agent', 'mcp'), ('chatbot', 'agent'), ('mcp', 'frontend')]
+2663 [('frontend', 'product-reviews'), ('product-reviews', 'llm'), ('product-reviews', 'product-catalog')]
+457 [('accounting', 'kafka'), ('checkout', 'kafka'), ('fraud-detection', 'kafka')]
+370 [('shipping', 'quote')]

@@ -1,0 +1,1831 @@
+[
+  {
+    "id": "A2663",
+    "mode": "A",
+    "base": "6eaabc98e84a1330a7e7fc8544bb6a32c4fb8a29",
+    "head": "32c6298f4e13e870bf74e87b9cf401270f91734e",
+    "rev": "32c6298f4e13e870bf74e87b9cf401270f91734e",
+    "caller": "frontend",
+    "callee": "product-reviews",
+    "kinds": [
+      "grpc"
+    ],
+    "ops": [
+      "AskProductAIAssistant",
+      "GetAverageProductReviewScore",
+      "GetProductReviews"
+    ],
+    "signatures": [
+      [
+        "grpc",
+        "AskProductAIAssistant"
+      ],
+      [
+        "grpc",
+        "GetAverageProductReviewScore"
+      ],
+      [
+        "grpc",
+        "GetProductReviews"
+      ]
+    ],
+    "locations": [
+      [
+        "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+        15,
+        "grpc",
+        "GetProductReviews"
+      ],
+      [
+        "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+        20,
+        "grpc",
+        "GetAverageProductReviewScore"
+      ],
+      [
+        "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+        25,
+        "grpc",
+        "AskProductAIAssistant"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "fixture expects average 4.6 for another product"
+      ],
+      [
+        "behavioural",
+        "fixture expects five reviews for one product"
+      ],
+      [
+        "structural",
+        "rpc AskProductAIAssistant(AskProductAIAssistantRequest) returns (AskProductAIAssistantResponse){}"
+      ],
+      [
+        "structural",
+        "rpc GetAverageProductReviewScore(GetAverageProductReviewScoreRequest) returns (GetAverageProductReviewScoreResponse){}"
+      ],
+      [
+        "structural",
+        "rpc GetProductReviews(GetProductReviewsRequest) returns (GetProductReviewsResponse){}"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "error",
+        "reject gateway promise on error"
+      ],
+      [
+        "error",
+        "review load error message"
+      ],
+      [
+        "fallback",
+        "omit rating when average missing (presentation only)"
+      ]
+    ],
+    "fallback": true,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "prior_b": null,
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "present",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A2663",
+    "mode": "A",
+    "base": "6eaabc98e84a1330a7e7fc8544bb6a32c4fb8a29",
+    "head": "32c6298f4e13e870bf74e87b9cf401270f91734e",
+    "rev": "32c6298f4e13e870bf74e87b9cf401270f91734e",
+    "caller": "product-reviews",
+    "callee": "llm",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "POST /v1/chat/completions"
+    ],
+    "signatures": [
+      [
+        "http",
+        "POST /v1/chat/completions"
+      ]
+    ],
+    "locations": [
+      [
+        "src/product-reviews/product_reviews_server.py",
+        188,
+        "http",
+        "POST /v1/chat/completions"
+      ],
+      [
+        "src/product-reviews/product_reviews_server.py",
+        218,
+        "http",
+        "POST /v1/chat/completions"
+      ],
+      [
+        "src/product-reviews/product_reviews_server.py",
+        292,
+        "http",
+        "POST /v1/chat/completions"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "README documents intermittent 429 simulation"
+      ],
+      [
+        "behavioural",
+        "documented tool round trip before summary"
+      ],
+      [
+        "behavioural",
+        "implemented rate-limit scenario returns 429, not a general pledge"
+      ],
+      [
+        "structural",
+        "input messages and tools (partial)"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "error",
+        "catch and record exception during simulated rate limiting"
+      ],
+      [
+        "fallback",
+        "error message in rate limit scenario only"
+      ]
+    ],
+    "fallback": true,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": null,
+    "prior_b": null,
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "present",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A2663",
+    "mode": "A",
+    "base": "6eaabc98e84a1330a7e7fc8544bb6a32c4fb8a29",
+    "head": "32c6298f4e13e870bf74e87b9cf401270f91734e",
+    "rev": "32c6298f4e13e870bf74e87b9cf401270f91734e",
+    "caller": "product-reviews",
+    "callee": "product-catalog",
+    "kinds": [
+      "grpc"
+    ],
+    "ops": [
+      "GetProduct"
+    ],
+    "signatures": [
+      [
+        "grpc",
+        "GetProduct"
+      ]
+    ],
+    "locations": [
+      [
+        "src/product-reviews/product_reviews_server.py",
+        314,
+        "grpc",
+        "GetProduct"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "catalog returns gRPC NotFound on missing product"
+      ],
+      [
+        "behavioural",
+        "implemented failure flag path returns Internal"
+      ],
+      [
+        "structural",
+        "rpc GetProduct(GetProductRequest) returns (Product) {}"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "activation",
+        "conditional on model selecting product info"
+      ],
+      [
+        "activation",
+        "mock selects reviews in this branch, not product info"
+      ],
+      [
+        "error",
+        "return error as JSON"
+      ]
+    ],
+    "fallback": false,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": null,
+    "prior_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A2663",
+    "mode": "A",
+    "base": "6eaabc98e84a1330a7e7fc8544bb6a32c4fb8a29",
+    "head": "32c6298f4e13e870bf74e87b9cf401270f91734e",
+    "rev": "32c6298f4e13e870bf74e87b9cf401270f91734e",
+    "caller": "recommendation",
+    "callee": "product-catalog",
+    "kinds": [
+      "grpc"
+    ],
+    "ops": [
+      "ListProducts"
+    ],
+    "signatures": [
+      [
+        "grpc",
+        "ListProducts"
+      ]
+    ],
+    "locations": [
+      [
+        "src/recommendation/recommendation_server.py",
+        95,
+        "grpc",
+        "ListProducts"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "structural",
+        "rpc ListProducts(Empty) returns (ListProductsResponse) {}"
+      ]
+    ],
+    "operational": false,
+    "protections": null,
+    "fallback": null,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": true,
+    "prior_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "prior_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "overlap": 1,
+    "joint_changes": 1,
+    "prior_contracts": [
+      [
+        "structural",
+        "rpc ListProducts(Empty) returns (ListProductsResponse) {}"
+      ]
+    ],
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": false,
+    "contract_records_changed": false,
+    "guard_records_changed": false,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "location only"
+  },
+  {
+    "id": "A3455",
+    "mode": "A",
+    "base": "75c2f79fb388ef4b435a0ac74d4c86391da643fe",
+    "head": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "rev": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "caller": "agent",
+    "callee": "frontend",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "DELETE /api/cart",
+      "GET /api/cart",
+      "GET /api/currency",
+      "GET /api/data",
+      "GET /api/products",
+      "GET /api/products/{product_id}",
+      "GET /api/recommendations",
+      "GET /api/shipping",
+      "POST /api/cart",
+      "POST /api/checkout"
+    ],
+    "signatures": [
+      [
+        "http",
+        "DELETE /api/cart"
+      ],
+      [
+        "http",
+        "GET /api/cart"
+      ],
+      [
+        "http",
+        "GET /api/currency"
+      ],
+      [
+        "http",
+        "GET /api/data"
+      ],
+      [
+        "http",
+        "GET /api/products"
+      ],
+      [
+        "http",
+        "GET /api/products/{product_id}"
+      ],
+      [
+        "http",
+        "GET /api/recommendations"
+      ],
+      [
+        "http",
+        "GET /api/shipping"
+      ],
+      [
+        "http",
+        "POST /api/cart"
+      ],
+      [
+        "http",
+        "POST /api/checkout"
+      ]
+    ],
+    "locations": [
+      [
+        "src/shared/tools.py",
+        22,
+        "http",
+        "GET /api/data"
+      ],
+      [
+        "src/shared/tools.py",
+        41,
+        "http",
+        "POST /api/cart"
+      ],
+      [
+        "src/shared/tools.py",
+        53,
+        "http",
+        "GET /api/cart"
+      ],
+      [
+        "src/shared/tools.py",
+        66,
+        "http",
+        "DELETE /api/cart"
+      ],
+      [
+        "src/shared/tools.py",
+        80,
+        "http",
+        "GET /api/products"
+      ],
+      [
+        "src/shared/tools.py",
+        92,
+        "http",
+        "GET /api/products/{product_id}"
+      ],
+      [
+        "src/shared/tools.py",
+        108,
+        "http",
+        "POST /api/checkout"
+      ],
+      [
+        "src/shared/tools.py",
+        128,
+        "http",
+        "GET /api/currency"
+      ],
+      [
+        "src/shared/tools.py",
+        141,
+        "http",
+        "GET /api/recommendations"
+      ],
+      [
+        "src/shared/tools.py",
+        176,
+        "http",
+        "GET /api/shipping"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "cart GET reads sessionId, defaults to empty"
+      ],
+      [
+        "behavioural",
+        "get_cart passes user_id query key"
+      ],
+      [
+        "behavioural",
+        "tool error text states checkout precondition"
+      ],
+      [
+        "structural",
+        "typed cart response only (partial)"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "activation",
+        "local tools alternative to MCP"
+      ],
+      [
+        "activation",
+        "shared client copied into agent"
+      ],
+      [
+        "activation",
+        "shop endpoint in agent profile"
+      ],
+      [
+        "error",
+        "ads exception returned as error text"
+      ]
+    ],
+    "fallback": false,
+    "timers": [
+      [
+        10000,
+        "HTTPX phase timeout, not total"
+      ]
+    ],
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": null,
+    "prior_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A3455",
+    "mode": "A",
+    "base": "75c2f79fb388ef4b435a0ac74d4c86391da643fe",
+    "head": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "rev": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "caller": "agent",
+    "callee": "mcp",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "MCP /mcp"
+    ],
+    "signatures": [
+      [
+        "http",
+        "MCP /mcp"
+      ]
+    ],
+    "locations": [
+      [
+        "src/agent/src/agents/agents.py",
+        54,
+        "http",
+        "MCP /mcp"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "documented tool functions, including checkout"
+      ],
+      [
+        "structural",
+        "documented streamable HTTP endpoint"
+      ],
+      [
+        "structural",
+        "named MCP tool registrations (partial)"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "activation",
+        "connection conditional on MCP_ENABLED"
+      ],
+      [
+        "activation",
+        "default switch off"
+      ]
+    ],
+    "fallback": false,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": null,
+    "prior_b": null,
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A3455",
+    "mode": "A",
+    "base": "75c2f79fb388ef4b435a0ac74d4c86391da643fe",
+    "head": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "rev": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "caller": "chatbot",
+    "callee": "agent",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "POST /prompt"
+    ],
+    "signatures": [
+      [
+        "http",
+        "POST /prompt"
+      ]
+    ],
+    "locations": [
+      [
+        "src/chatbot/src/chat_interface/chat_interface.py",
+        37,
+        "http",
+        "POST /prompt"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "implementation raises HTTP 500 on caught agent exception"
+      ],
+      [
+        "structural",
+        "documented example prompt and response"
+      ],
+      [
+        "structural",
+        "prompt request model"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "error",
+        "return error text"
+      ]
+    ],
+    "fallback": false,
+    "timers": [
+      [
+        300000,
+        "Requests configurable default seconds converted to ms (connect/read)"
+      ]
+    ],
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": null,
+    "prior_b": null,
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A3455",
+    "mode": "A",
+    "base": "75c2f79fb388ef4b435a0ac74d4c86391da643fe",
+    "head": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "rev": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "caller": "mcp",
+    "callee": "frontend",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "DELETE /api/cart",
+      "GET /api/cart",
+      "GET /api/currency",
+      "GET /api/data",
+      "GET /api/products",
+      "GET /api/products/{product_id}",
+      "GET /api/recommendations",
+      "GET /api/shipping",
+      "POST /api/cart",
+      "POST /api/checkout"
+    ],
+    "signatures": [
+      [
+        "http",
+        "DELETE /api/cart"
+      ],
+      [
+        "http",
+        "GET /api/cart"
+      ],
+      [
+        "http",
+        "GET /api/currency"
+      ],
+      [
+        "http",
+        "GET /api/data"
+      ],
+      [
+        "http",
+        "GET /api/products"
+      ],
+      [
+        "http",
+        "GET /api/products/{product_id}"
+      ],
+      [
+        "http",
+        "GET /api/recommendations"
+      ],
+      [
+        "http",
+        "GET /api/shipping"
+      ],
+      [
+        "http",
+        "POST /api/cart"
+      ],
+      [
+        "http",
+        "POST /api/checkout"
+      ]
+    ],
+    "locations": [
+      [
+        "src/shared/tools.py",
+        22,
+        "http",
+        "GET /api/data"
+      ],
+      [
+        "src/shared/tools.py",
+        41,
+        "http",
+        "POST /api/cart"
+      ],
+      [
+        "src/shared/tools.py",
+        53,
+        "http",
+        "GET /api/cart"
+      ],
+      [
+        "src/shared/tools.py",
+        66,
+        "http",
+        "DELETE /api/cart"
+      ],
+      [
+        "src/shared/tools.py",
+        80,
+        "http",
+        "GET /api/products"
+      ],
+      [
+        "src/shared/tools.py",
+        92,
+        "http",
+        "GET /api/products/{product_id}"
+      ],
+      [
+        "src/shared/tools.py",
+        108,
+        "http",
+        "POST /api/checkout"
+      ],
+      [
+        "src/shared/tools.py",
+        128,
+        "http",
+        "GET /api/currency"
+      ],
+      [
+        "src/shared/tools.py",
+        141,
+        "http",
+        "GET /api/recommendations"
+      ],
+      [
+        "src/shared/tools.py",
+        176,
+        "http",
+        "GET /api/shipping"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "cart GET reads sessionId, defaults to empty"
+      ],
+      [
+        "behavioural",
+        "get_cart passes user_id query key"
+      ],
+      [
+        "behavioural",
+        "tool error text states checkout precondition"
+      ],
+      [
+        "structural",
+        "typed cart response only (partial)"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "activation",
+        "shared client copied into MCP"
+      ],
+      [
+        "activation",
+        "shop endpoint in agent profile"
+      ],
+      [
+        "error",
+        "ads exception returned as error text"
+      ]
+    ],
+    "fallback": false,
+    "timers": [
+      [
+        10000,
+        "HTTPX phase timeout, not total"
+      ]
+    ],
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": null,
+    "prior_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A3455",
+    "mode": "A",
+    "base": "75c2f79fb388ef4b435a0ac74d4c86391da643fe",
+    "head": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "rev": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+    "caller": "product-reviews",
+    "callee": "llm",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "POST /v1/chat/completions"
+    ],
+    "signatures": [
+      [
+        "http",
+        "POST /v1/chat/completions"
+      ]
+    ],
+    "locations": [
+      [
+        "src/product-reviews/product_reviews_server.py",
+        188,
+        "http",
+        "POST /v1/chat/completions"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "README documents intermittent 429 simulation"
+      ],
+      [
+        "behavioural",
+        "documented tool round trip before summary"
+      ],
+      [
+        "behavioural",
+        "implemented rate-limit scenario returns 429, not a general pledge"
+      ],
+      [
+        "structural",
+        "input messages and tools (partial)"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "error",
+        "catch and record exception during simulated rate limiting"
+      ],
+      [
+        "fallback",
+        "error message in rate limit scenario only"
+      ]
+    ],
+    "fallback": true,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": true,
+    "prior_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "prior_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "overlap": 0,
+    "joint_changes": 0,
+    "prior_contracts": [
+      [
+        "behavioural",
+        "README documents intermittent 429 simulation"
+      ],
+      [
+        "behavioural",
+        "documented tool round trip before summary"
+      ],
+      [
+        "behavioural",
+        "implemented rate-limit scenario returns 429, not a general pledge"
+      ],
+      [
+        "structural",
+        "input messages and tools (partial)"
+      ]
+    ],
+    "prior_timers": null,
+    "prior_protections": [
+      [
+        "error",
+        "catch and record exception during simulated rate limiting"
+      ],
+      [
+        "fallback",
+        "error message in rate limit scenario only"
+      ]
+    ],
+    "owner_records_changed": false,
+    "contract_records_changed": false,
+    "guard_records_changed": false,
+    "operational_record": "unknown",
+    "fallback_record": "present",
+    "change_type": "location only"
+  },
+  {
+    "id": "A370",
+    "mode": "A",
+    "base": "36ffc292c139abf45a8f56c94454bf61f3b97cac",
+    "head": "f323d911be59d4310cda4ac726ce01a34623d5d8",
+    "rev": "f323d911be59d4310cda4ac726ce01a34623d5d8",
+    "caller": "shipping",
+    "callee": "quote",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "POST /getquote"
+    ],
+    "signatures": [
+      [
+        "http",
+        "POST /getquote"
+      ]
+    ],
+    "locations": [
+      [
+        "src/shippingservice/src/shipping_service/quote.rs",
+        53,
+        "http",
+        "POST /getquote"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "caller test expects 8.99 per item"
+      ],
+      [
+        "behavioural",
+        "provider computes 8.90 per item"
+      ],
+      [
+        "behavioural",
+        "shipping quote test expects 17.98"
+      ],
+      [
+        "declared",
+        "Compose passes quote address"
+      ],
+      [
+        "declared",
+        "diagram already lists HTTP"
+      ],
+      [
+        "structural",
+        "numberOfItems input, numeric quote (partial)"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "error",
+        "map quote request error to unknown status"
+      ]
+    ],
+    "fallback": false,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "prior_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "overlap": 0,
+    "joint_changes": 0,
+    "prior_contracts": [
+      [
+        "behavioural",
+        "caller test expects 8.99 per item"
+      ],
+      [
+        "behavioural",
+        "provider computes 8.90 per item"
+      ],
+      [
+        "behavioural",
+        "shipping computes 8.99 locally"
+      ],
+      [
+        "behavioural",
+        "shipping quote test expects 17.98"
+      ],
+      [
+        "declared",
+        "Compose passes quote address"
+      ],
+      [
+        "declared",
+        "diagram already lists HTTP"
+      ],
+      [
+        "structural",
+        "numberOfItems input, numeric quote (partial)"
+      ]
+    ],
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": false,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A3934",
+    "mode": "A",
+    "base": "484dfd600a923897a9d8ded00c853c22022f53f4",
+    "head": "064c1c6fcf129cc65389d12b10935a0df0bce60c",
+    "rev": "064c1c6fcf129cc65389d12b10935a0df0bce60c",
+    "caller": "agent",
+    "callee": "mcp",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "MCP /mcp"
+    ],
+    "signatures": [
+      [
+        "http",
+        "MCP /mcp"
+      ]
+    ],
+    "locations": [
+      [
+        "src/agent/src/agents/agents.py",
+        55,
+        "http",
+        "MCP /mcp"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "documented tool functions, including checkout"
+      ],
+      [
+        "structural",
+        "documented streamable HTTP endpoint"
+      ],
+      [
+        "structural",
+        "named MCP tool registrations (partial)"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "activation",
+        "connection conditional on MCP_ENABLED"
+      ],
+      [
+        "activation",
+        "default switch off"
+      ]
+    ],
+    "fallback": false,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": true,
+    "prior_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "prior_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "overlap": 2,
+    "joint_changes": 2,
+    "prior_contracts": [
+      [
+        "behavioural",
+        "documented tool functions, including checkout"
+      ],
+      [
+        "structural",
+        "documented streamable HTTP endpoint"
+      ],
+      [
+        "structural",
+        "named MCP tool registrations (partial)"
+      ]
+    ],
+    "prior_timers": null,
+    "prior_protections": [
+      [
+        "activation",
+        "connection conditional on MCP_ENABLED"
+      ],
+      [
+        "activation",
+        "default switch off"
+      ]
+    ],
+    "owner_records_changed": false,
+    "contract_records_changed": false,
+    "guard_records_changed": false,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "location only"
+  },
+  {
+    "id": "A3934",
+    "mode": "A",
+    "base": "484dfd600a923897a9d8ded00c853c22022f53f4",
+    "head": "064c1c6fcf129cc65389d12b10935a0df0bce60c",
+    "rev": "064c1c6fcf129cc65389d12b10935a0df0bce60c",
+    "caller": "load-generator",
+    "callee": "agent",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "POST /prompt"
+    ],
+    "signatures": [
+      [
+        "http",
+        "POST /prompt"
+      ]
+    ],
+    "locations": [
+      [
+        "src/load-generator/locustfile.py",
+        240,
+        "http",
+        "POST /prompt"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "implementation raises HTTP 500 on caught agent exception"
+      ],
+      [
+        "declared",
+        "agent declares POST /prompt"
+      ],
+      [
+        "structural",
+        "documented example prompt and response"
+      ],
+      [
+        "structural",
+        "prompt request model"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "activation",
+        "optional injected delay, not itself a test"
+      ]
+    ],
+    "fallback": false,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "prior_b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "independent": false,
+    "overlap": 1,
+    "joint_changes": 0,
+    "prior_contracts": [
+      [
+        "behavioural",
+        "implementation raises HTTP 500 on caught agent exception"
+      ],
+      [
+        "declared",
+        "agent declares POST /prompt"
+      ],
+      [
+        "structural",
+        "documented example prompt and response"
+      ],
+      [
+        "structural",
+        "prompt request model"
+      ]
+    ],
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": false,
+    "contract_records_changed": false,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A457",
+    "mode": "A",
+    "base": "48892f5d95b1b77c1c6f59d4eb3bcbebff026d48",
+    "head": "85f0e7545ac0ba4ccb4f639848245a34fc3f7a51",
+    "rev": "85f0e7545ac0ba4ccb4f639848245a34fc3f7a51",
+    "caller": "accounting",
+    "callee": "kafka",
+    "kinds": [
+      "consume"
+    ],
+    "ops": [
+      "orders"
+    ],
+    "signatures": [
+      [
+        "consume",
+        "orders"
+      ]
+    ],
+    "locations": [
+      [
+        "src/accountingservice/kafka/consumer.go",
+        37,
+        "consume",
+        "orders"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "mark after successful decode and log"
+      ],
+      [
+        "structural",
+        "OrderResult decode"
+      ],
+      [
+        "structural",
+        "consumer topic"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "activation",
+        "broker startup probe only"
+      ],
+      [
+        "error",
+        "consumer group startup error leads to fatal log"
+      ],
+      [
+        "error",
+        "return consume errors"
+      ]
+    ],
+    "fallback": false,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": null,
+    "prior_b": null,
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A457",
+    "mode": "A",
+    "base": "48892f5d95b1b77c1c6f59d4eb3bcbebff026d48",
+    "head": "85f0e7545ac0ba4ccb4f639848245a34fc3f7a51",
+    "rev": "85f0e7545ac0ba4ccb4f639848245a34fc3f7a51",
+    "caller": "checkout",
+    "callee": "kafka",
+    "kinds": [
+      "publish"
+    ],
+    "ops": [
+      "orders"
+    ],
+    "signatures": [
+      [
+        "publish",
+        "orders"
+      ]
+    ],
+    "locations": [
+      [
+        "src/checkoutservice/main.go",
+        478,
+        "publish",
+        "orders"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "initiate publish before PlaceOrder returns"
+      ],
+      [
+        "structural",
+        "OrderResult publication payload"
+      ],
+      [
+        "structural",
+        "producer topic"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "activation",
+        "broker startup probe only"
+      ],
+      [
+        "error",
+        "log producer errors"
+      ],
+      [
+        "wait",
+        "PlaceOrder invokes publisher inline"
+      ],
+      [
+        "wait",
+        "wait on producer success channel"
+      ]
+    ],
+    "fallback": false,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "prior_b": null,
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "A457",
+    "mode": "A",
+    "base": "48892f5d95b1b77c1c6f59d4eb3bcbebff026d48",
+    "head": "85f0e7545ac0ba4ccb4f639848245a34fc3f7a51",
+    "rev": "85f0e7545ac0ba4ccb4f639848245a34fc3f7a51",
+    "caller": "fraud-detection",
+    "callee": "kafka",
+    "kinds": [
+      "consume"
+    ],
+    "ops": [
+      "orders"
+    ],
+    "signatures": [
+      [
+        "consume",
+        "orders"
+      ]
+    ],
+    "locations": [
+      [
+        "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt",
+        27,
+        "consume",
+        "orders"
+      ]
+    ],
+    "a": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "b": [
+      "@open-telemetry/demo-approvers"
+    ],
+    "contracts": [
+      [
+        "behavioural",
+        "count and print decoded orders"
+      ],
+      [
+        "structural",
+        "OrderResult record decoding"
+      ],
+      [
+        "structural",
+        "consumer topic"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "activation",
+        "broker startup probe only"
+      ],
+      [
+        "wait",
+        "100 ms consumer poll, not request timeout"
+      ]
+    ],
+    "fallback": false,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": null,
+    "prior_b": null,
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  }
+]

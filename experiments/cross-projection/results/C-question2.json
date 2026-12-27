@@ -1,0 +1,624 @@
+[
+  {
+    "id": "C",
+    "mode": "C",
+    "base": "C:before",
+    "head": "C:after",
+    "rev": "C:after",
+    "caller": "store",
+    "callee": "dark",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "get"
+    ],
+    "signatures": [
+      [
+        "http",
+        "get"
+      ]
+    ],
+    "locations": [
+      [
+        "original.py",
+        1,
+        "http",
+        "get"
+      ]
+    ],
+    "a": [
+      "inside"
+    ],
+    "b": null,
+    "contracts": null,
+    "operational": null,
+    "protections": null,
+    "fallback": null,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": false,
+    "prior_a": [
+      "inside"
+    ],
+    "prior_b": null,
+    "independent": null,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": false,
+    "contract_records_changed": false,
+    "guard_records_changed": false,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "base": "C:before",
+    "head": "C:after",
+    "rev": "C:after",
+    "caller": "store",
+    "callee": "extended",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "get",
+      "search"
+    ],
+    "signatures": [
+      [
+        "http",
+        "get"
+      ],
+      [
+        "http",
+        "search"
+      ]
+    ],
+    "locations": [
+      [
+        "original.py",
+        1,
+        "http",
+        "get"
+      ],
+      [
+        "original.py",
+        2,
+        "http",
+        "search"
+      ]
+    ],
+    "a": [
+      "inside"
+    ],
+    "b": [
+      "inside"
+    ],
+    "contracts": [
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "operational": false,
+    "protections": null,
+    "fallback": null,
+    "timers": null,
+    "requirement": [
+      "duration <=",
+      100.0,
+      "ms",
+      "successful requests at provider boundary",
+      99,
+      "rolling 30d"
+    ],
+    "commitment": [
+      "duration <=",
+      50.0,
+      "ms",
+      "successful requests at provider boundary",
+      95,
+      "rolling 30d"
+    ],
+    "compatibility": "not comparable",
+    "identified_before": true,
+    "prior_a": [
+      "inside"
+    ],
+    "prior_b": [
+      "inside"
+    ],
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": [
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": false,
+    "contract_records_changed": false,
+    "guard_records_changed": false,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new operation"
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "base": "C:before",
+    "head": "C:after",
+    "rev": "C:after",
+    "caller": "store",
+    "callee": "moved",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "get"
+    ],
+    "signatures": [
+      [
+        "http",
+        "get"
+      ]
+    ],
+    "locations": [
+      [
+        "moved.py",
+        1,
+        "http",
+        "get"
+      ]
+    ],
+    "a": [
+      "inside"
+    ],
+    "b": [
+      "inside"
+    ],
+    "contracts": [
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "operational": false,
+    "protections": null,
+    "fallback": null,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": true,
+    "prior_a": [
+      "inside"
+    ],
+    "prior_b": [
+      "inside"
+    ],
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": [
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": false,
+    "contract_records_changed": false,
+    "guard_records_changed": false,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "location only"
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "base": "C:before",
+    "head": "C:after",
+    "rev": "C:after",
+    "caller": "store",
+    "callee": "new",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "get"
+    ],
+    "signatures": [
+      [
+        "http",
+        "get"
+      ]
+    ],
+    "locations": [
+      [
+        "original.py",
+        1,
+        "http",
+        "get"
+      ],
+      [
+        "original.py",
+        2,
+        "http",
+        "get"
+      ]
+    ],
+    "a": [
+      "inside"
+    ],
+    "b": [
+      "other",
+      "outside"
+    ],
+    "contracts": [
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "operational": false,
+    "protections": null,
+    "fallback": null,
+    "timers": [
+      [
+        250,
+        "request"
+      ]
+    ],
+    "requirement": [
+      "duration <=",
+      100.0,
+      "ms",
+      "successful requests at provider boundary",
+      99,
+      "rolling 30d"
+    ],
+    "commitment": [
+      "duration <=",
+      180.0,
+      "ms",
+      "successful requests at provider boundary",
+      99,
+      "rolling 30d"
+    ],
+    "compatibility": "weaker bound",
+    "identified_before": false,
+    "prior_a": [
+      "inside"
+    ],
+    "prior_b": [
+      "outside"
+    ],
+    "independent": true,
+    "overlap": 1,
+    "joint_changes": 2,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": true,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "new pair"
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "base": "C:before",
+    "head": "C:after",
+    "rev": "C:after",
+    "caller": "store",
+    "callee": "protected",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "get"
+    ],
+    "signatures": [
+      [
+        "http",
+        "get"
+      ]
+    ],
+    "locations": [
+      [
+        "original.py",
+        1,
+        "http",
+        "get"
+      ]
+    ],
+    "a": [
+      "inside"
+    ],
+    "b": [
+      "inside"
+    ],
+    "contracts": [
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "operational": false,
+    "protections": [
+      [
+        "breaker",
+        "synthetic breaker"
+      ],
+      [
+        "fallback",
+        "synthetic fallback"
+      ],
+      [
+        "retry",
+        "synthetic retry"
+      ],
+      [
+        "test-failure",
+        "synthetic test-failure"
+      ]
+    ],
+    "fallback": true,
+    "timers": null,
+    "requirement": [
+      "duration <=",
+      100.0,
+      "ms",
+      "successful requests at provider boundary",
+      99,
+      "rolling 30d"
+    ],
+    "commitment": [
+      "duration <=",
+      80.0,
+      "ms",
+      "successful requests at provider boundary",
+      99,
+      "rolling 30d"
+    ],
+    "compatibility": "meets bound",
+    "identified_before": false,
+    "prior_a": [
+      "inside"
+    ],
+    "prior_b": [
+      "inside"
+    ],
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": null,
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": false,
+    "contract_records_changed": true,
+    "guard_records_changed": true,
+    "operational_record": "unknown",
+    "fallback_record": "present",
+    "change_type": "new pair"
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "base": "C:before",
+    "head": "C:after",
+    "rev": "C:after",
+    "caller": "store",
+    "callee": "removed",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "get"
+    ],
+    "signatures": [
+      [
+        "http",
+        "get"
+      ]
+    ],
+    "locations": [
+      [
+        "original.py",
+        1,
+        "http",
+        "get"
+      ]
+    ],
+    "a": [
+      "inside"
+    ],
+    "b": [
+      "inside"
+    ],
+    "contracts": [
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "operational": false,
+    "protections": null,
+    "fallback": null,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": true,
+    "prior_a": [
+      "inside"
+    ],
+    "prior_b": [
+      "inside"
+    ],
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": [
+      [
+        "operational",
+        "99.9% monthly availability"
+      ],
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": false,
+    "contract_records_changed": true,
+    "guard_records_changed": false,
+    "operational_record": "removed",
+    "fallback_record": "unknown",
+    "change_type": "changed"
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "base": "C:before",
+    "head": "C:after",
+    "rev": "C:after",
+    "caller": "store",
+    "callee": "switched",
+    "kinds": [
+      "http"
+    ],
+    "ops": [
+      "get"
+    ],
+    "signatures": [
+      [
+        "http",
+        "get"
+      ]
+    ],
+    "locations": [
+      [
+        "original.py",
+        1,
+        "http",
+        "get"
+      ]
+    ],
+    "a": [
+      "inside"
+    ],
+    "b": [
+      "inside"
+    ],
+    "contracts": [
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "operational": false,
+    "protections": null,
+    "fallback": null,
+    "timers": null,
+    "requirement": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "commitment": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "compatibility": "unknown",
+    "identified_before": true,
+    "prior_a": [
+      "inside"
+    ],
+    "prior_b": [
+      "inside"
+    ],
+    "independent": false,
+    "overlap": null,
+    "joint_changes": null,
+    "prior_contracts": [
+      [
+        "structural",
+        "GET schema"
+      ]
+    ],
+    "prior_timers": null,
+    "prior_protections": null,
+    "owner_records_changed": false,
+    "contract_records_changed": false,
+    "guard_records_changed": false,
+    "operational_record": "unknown",
+    "fallback_record": "unknown",
+    "change_type": "transport changed"
+  }
+]

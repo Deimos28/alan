@@ -1,0 +1,46 @@
+doc_line,caller,callee,kind,status
+41,chatbot,agent,http,both
+42,agent,frontend,http,both
+43,agent,mcp,http,both
+45,ad,flagd,grpc,outside scope
+46,checkout,flagd,grpc,outside scope
+47,product-catalog,flagd,grpc,outside scope
+48,email,flagd,grpc,outside scope
+49,shipping,flagd,grpc,outside scope
+50,agent,flagd,grpc,outside scope
+51,load-generator,flagd,http,outside scope
+53,checkout,currency,grpc,both
+54,checkout,cart,grpc,both
+55,cart,cache,,outside scope
+56,cart,flagd,grpc,outside scope
+58,checkout,payment,grpc,both
+59,checkout,email,http,both
+60,checkout,kafka,publish,both
+61,checkout,product-catalog,grpc,both
+62,checkout,shipping,http,both
+63,shipping,quote,http,both
+65,fraud-detection,flagd,grpc,outside scope
+67,frontend,ad,grpc,both
+68,frontend,cart,grpc,both
+69,frontend,currency,grpc,both
+70,frontend,checkout,grpc,both
+71,frontend,shipping,http,both
+72,frontend,product-catalog,grpc,both
+73,frontend,recommendation,grpc,both
+75,frontend-proxy,flagd,grpc,outside scope
+76,frontend-proxy,flagd-ui,http,outside scope
+77,frontend-proxy,image-provider,http,outside scope
+78,frontend-proxy,frontend,http,outside scope
+79,frontend-proxy,chatbot,http,outside scope
+81,mcp,frontend,http,both
+83,payment,flagd,grpc,outside scope
+85,fraud-detection,kafka,consume,both
+87,recommendation,product-catalog,grpc,both
+88,recommendation,flagd,grpc,outside scope
+90,product-catalog,postgresql,,outside scope
+92,Internet,frontend-proxy,http,outside scope
+93,load-generator,frontend-proxy,http,outside scope
+94,react-native-app,frontend-proxy,http,outside scope
+95,accounting,postgresql,,outside scope
+96,accounting,kafka,consume,both
+,load-generator,agent,http,source only

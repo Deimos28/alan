@@ -1,0 +1,221 @@
+[
+  {
+    "id": "C",
+    "mode": "C",
+    "head": "C:after",
+    "caller": "store",
+    "callee": "dark",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "inside"
+    ],
+    "owners_b": null,
+    "independent": null,
+    "n_a": 5,
+    "n_b": null,
+    "shared": null,
+    "contributors": null,
+    "joint_changes": null,
+    "commits": null,
+    "structural_evidence": false,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": null,
+    "coordinated": null,
+    "incomplete": true,
+    "qualifies": null
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "head": "C:after",
+    "caller": "store",
+    "callee": "extended",
+    "kinds": [
+      "http"
+    ],
+    "sites": 2,
+    "owners_a": [
+      "inside"
+    ],
+    "owners_b": [
+      "inside"
+    ],
+    "independent": false,
+    "n_a": 5,
+    "n_b": null,
+    "shared": null,
+    "contributors": null,
+    "joint_changes": null,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": true,
+    "little_overlap": null,
+    "coordinated": null,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "head": "C:after",
+    "caller": "store",
+    "callee": "moved",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "inside"
+    ],
+    "owners_b": [
+      "inside"
+    ],
+    "independent": false,
+    "n_a": 5,
+    "n_b": null,
+    "shared": null,
+    "contributors": null,
+    "joint_changes": null,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": null,
+    "coordinated": null,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "head": "C:after",
+    "caller": "store",
+    "callee": "new",
+    "kinds": [
+      "http"
+    ],
+    "sites": 2,
+    "owners_a": [
+      "inside"
+    ],
+    "owners_b": [
+      "other",
+      "outside"
+    ],
+    "independent": true,
+    "n_a": 5,
+    "n_b": 5,
+    "shared": 1,
+    "contributors": 7,
+    "joint_changes": 2,
+    "commits": [
+      "shared0",
+      "shared1"
+    ],
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": true,
+    "little_overlap": true,
+    "coordinated": true,
+    "incomplete": true,
+    "qualifies": true
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "head": "C:after",
+    "caller": "store",
+    "callee": "protected",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "inside"
+    ],
+    "owners_b": [
+      "inside"
+    ],
+    "independent": false,
+    "n_a": 5,
+    "n_b": null,
+    "shared": null,
+    "contributors": null,
+    "joint_changes": null,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": true,
+    "little_overlap": null,
+    "coordinated": null,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "head": "C:after",
+    "caller": "store",
+    "callee": "removed",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "inside"
+    ],
+    "owners_b": [
+      "inside"
+    ],
+    "independent": false,
+    "n_a": 5,
+    "n_b": null,
+    "shared": null,
+    "contributors": null,
+    "joint_changes": null,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": null,
+    "coordinated": null,
+    "incomplete": true,
+    "qualifies": false
+  },
+  {
+    "id": "C",
+    "mode": "C",
+    "head": "C:after",
+    "caller": "store",
+    "callee": "switched",
+    "kinds": [
+      "http"
+    ],
+    "sites": 1,
+    "owners_a": [
+      "inside"
+    ],
+    "owners_b": [
+      "inside"
+    ],
+    "independent": false,
+    "n_a": 5,
+    "n_b": null,
+    "shared": null,
+    "contributors": null,
+    "joint_changes": null,
+    "commits": null,
+    "structural_evidence": true,
+    "behavioural_evidence": false,
+    "operational_evidence": false,
+    "little_overlap": null,
+    "coordinated": null,
+    "incomplete": true,
+    "qualifies": false
+  }
+]
