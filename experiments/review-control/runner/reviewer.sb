@@ -1,0 +1,15 @@
+(version 1)
+(allow default)
+; reads are denied everywhere except the OS, the CLI install, the keychain and this run
+(deny file-read*)
+(deny file-write* (subpath "/Users") (subpath "/private/tmp") (subpath "/private/var/tmp") (subpath "/private/var/folders") (subpath "/Volumes") (subpath "/System/Volumes/Data"))
+(allow file-read-metadata)
+(allow file-read* (literal "/") (subpath "/System") (subpath "/usr") (subpath "/bin") (subpath "/private/etc") (subpath "/dev")
+  (subpath "/private/var/db/timezone") (subpath "/private/var/db/dyld") (subpath "/private/var/select")
+  (subpath "/Library/Apple") (subpath "/Library/Keychains") (subpath "/Library/Preferences")
+  (literal "/Users/charly/.local/bin/claude") (subpath "/Users/charly/.local/share/claude")
+  (subpath "/Users/charly/Library/Keychains") (subpath "/Users/charly/Library/Preferences/com.apple.security.plist"))
+; /System/Volumes/Data is a second path to every user file
+(deny file-read* (subpath "/System/Volumes/Data"))
+(allow file-read* (subpath "/System/Volumes/Data/private/var/db/dyld"))
+(allow file-read* file-write* (subpath (param "RUN")))

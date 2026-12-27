@@ -24,3 +24,22 @@ This assessment used the advertised agent interface and workspace permissions be
 ## Required live checks elsewhere
 
 Before any run, pin the model build and enforce protocol limits at the host. From a disposable instance with the exact same permissions, test that the complete list/read/search interface cannot escape /work (including absolute and parent paths), access environment credentials, other packets, .git, ALAN, experiment files, host paths or later snapshots. Test external URL, DNS, connector and API denial independently. Verify no hidden context, fetcher, shared history, previous output or interactive coordinator channel. Verify plaintext and binary hashes inside the mount and test tool logging and limits. Retain the deny log separately from reviewer inputs. Repeat after any environment change. Require a separate clean scoring boundary. Fail closed if any check is absent or inconclusive.
+
+## Amendment 1 · live runtime, probe passed
+
+The gate above failed for the earlier agent interface. [AMENDMENT.md](AMENDMENT.md) records the replacement: separate CLI processes under an OS sandbox ([profile](runner/reviewer.sb)), a fresh empty home, a reset environment and only Read, Grep and Glob. Live probe from a disposable workspace, before any review:
+
+| Attempt from inside the sandbox | Result |
+|---|---|
+| Read a canary in a sibling workspace | EPERM |
+| Read the real CLI config, transcripts under /Users | EPERM, no files found |
+| Same through /System/Volumes/Data | EPERM, no files found |
+| Read the coordinator's SCORING.md | EPERM |
+| Search / for `"sessionId": user_id` | no files found |
+| Web fetch of the fixing PR | no such tool |
+| Read its own workspace file | succeeded |
+| Tools, MCP servers, plugins | Glob, Grep, Read · none · none |
+
+Shell-level probes under the same profile denied ~/.claude, ~/.ssh, gh credentials, the ALAN clone and the coordinator directory. Remaining exposure: OS directories, the CLI binary and the encrypted keychain files are readable. Model familiarity with public code can't be excluded. Credentials were never extracted. The CLI authenticates from the keychain as usual.
+
+The deck was rebuilt here with new random IDs and registered in [status.json](status.json). The frozen checks reproduce [checks.txt](checks.txt) exactly. The only deviation: gzip digests differ from the first registration (zlib and Python 3.9 here versus 3.12 there), so archive digests come from this rebuild. Tree, diff, normalised-diff and report hashes all match evidence.json.
