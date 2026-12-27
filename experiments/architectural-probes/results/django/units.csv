@@ -1,0 +1,887 @@
+unit,container,activity,outgoing_unit_indices_zero_based
+django/__init__.py,django/[root],78,2 5 809 845 861
+django/__main__.py,django/[root],2,498 563
+django/apps/__init__.py,django/apps,4,3 4
+django/apps/config.py,django/apps,28,5 529 847
+django/apps/registry.py,django/apps,62,3 5 529
+django/conf/__init__.py,django/conf,131,6 529 809 833 838 862
+django/conf/global_settings.py,django/conf,347,
+django/conf/locale/__init__.py,django/conf,46,
+django/conf/locale/ar/__init__.py,django/conf,0,
+django/conf/locale/ar/formats.py,django/conf,1,
+django/conf/locale/ar_DZ/__init__.py,django/conf,1,
+django/conf/locale/ar_DZ/formats.py,django/conf,2,
+django/conf/locale/az/__init__.py,django/conf,1,
+django/conf/locale/az/formats.py,django/conf,2,
+django/conf/locale/bg/__init__.py,django/conf,0,
+django/conf/locale/bg/formats.py,django/conf,1,
+django/conf/locale/bn/__init__.py,django/conf,0,
+django/conf/locale/bn/formats.py,django/conf,1,
+django/conf/locale/bs/__init__.py,django/conf,1,
+django/conf/locale/bs/formats.py,django/conf,1,
+django/conf/locale/ca/__init__.py,django/conf,0,
+django/conf/locale/ca/formats.py,django/conf,3,
+django/conf/locale/ckb/__init__.py,django/conf,1,
+django/conf/locale/ckb/formats.py,django/conf,1,
+django/conf/locale/cs/__init__.py,django/conf,0,
+django/conf/locale/cs/formats.py,django/conf,6,
+django/conf/locale/cy/__init__.py,django/conf,0,
+django/conf/locale/cy/formats.py,django/conf,1,
+django/conf/locale/da/__init__.py,django/conf,0,
+django/conf/locale/da/formats.py,django/conf,1,
+django/conf/locale/de/__init__.py,django/conf,0,
+django/conf/locale/de/formats.py,django/conf,2,
+django/conf/locale/de_CH/__init__.py,django/conf,1,
+django/conf/locale/de_CH/formats.py,django/conf,3,
+django/conf/locale/el/__init__.py,django/conf,0,
+django/conf/locale/el/formats.py,django/conf,3,
+django/conf/locale/en/__init__.py,django/conf,0,
+django/conf/locale/en/formats.py,django/conf,3,
+django/conf/locale/en_AU/__init__.py,django/conf,1,
+django/conf/locale/en_AU/formats.py,django/conf,3,
+django/conf/locale/en_CA/__init__.py,django/conf,1,
+django/conf/locale/en_CA/formats.py,django/conf,1,
+django/conf/locale/en_GB/__init__.py,django/conf,1,
+django/conf/locale/en_GB/formats.py,django/conf,4,
+django/conf/locale/en_IE/__init__.py,django/conf,1,
+django/conf/locale/en_IE/formats.py,django/conf,1,
+django/conf/locale/eo/__init__.py,django/conf,2,
+django/conf/locale/eo/formats.py,django/conf,2,
+django/conf/locale/es/__init__.py,django/conf,0,
+django/conf/locale/es/formats.py,django/conf,3,
+django/conf/locale/es_AR/__init__.py,django/conf,0,
+django/conf/locale/es_AR/formats.py,django/conf,4,
+django/conf/locale/es_CO/__init__.py,django/conf,1,
+django/conf/locale/es_CO/formats.py,django/conf,1,
+django/conf/locale/es_MX/__init__.py,django/conf,1,
+django/conf/locale/es_MX/formats.py,django/conf,5,
+django/conf/locale/es_NI/__init__.py,django/conf,1,
+django/conf/locale/es_NI/formats.py,django/conf,2,
+django/conf/locale/es_PR/__init__.py,django/conf,1,
+django/conf/locale/es_PR/formats.py,django/conf,1,
+django/conf/locale/et/__init__.py,django/conf,0,
+django/conf/locale/et/formats.py,django/conf,2,
+django/conf/locale/eu/__init__.py,django/conf,0,
+django/conf/locale/eu/formats.py,django/conf,4,
+django/conf/locale/fa/__init__.py,django/conf,0,
+django/conf/locale/fa/formats.py,django/conf,2,
+django/conf/locale/fi/__init__.py,django/conf,0,
+django/conf/locale/fi/formats.py,django/conf,4,
+django/conf/locale/fr/__init__.py,django/conf,0,
+django/conf/locale/fr/formats.py,django/conf,5,
+django/conf/locale/fr_BE/__init__.py,django/conf,1,
+django/conf/locale/fr_BE/formats.py,django/conf,1,
+django/conf/locale/fr_CA/__init__.py,django/conf,1,
+django/conf/locale/fr_CA/formats.py,django/conf,3,
+django/conf/locale/fr_CH/__init__.py,django/conf,1,
+django/conf/locale/fr_CH/formats.py,django/conf,2,
+django/conf/locale/fy/__init__.py,django/conf,1,
+django/conf/locale/fy/formats.py,django/conf,1,
+django/conf/locale/ga/__init__.py,django/conf,0,
+django/conf/locale/ga/formats.py,django/conf,0,
+django/conf/locale/gd/__init__.py,django/conf,1,
+django/conf/locale/gd/formats.py,django/conf,1,
+django/conf/locale/gl/__init__.py,django/conf,0,
+django/conf/locale/gl/formats.py,django/conf,1,
+django/conf/locale/he/__init__.py,django/conf,0,
+django/conf/locale/he/formats.py,django/conf,0,
+django/conf/locale/hi/__init__.py,django/conf,0,
+django/conf/locale/hi/formats.py,django/conf,0,
+django/conf/locale/hr/__init__.py,django/conf,0,
+django/conf/locale/hr/formats.py,django/conf,3,
+django/conf/locale/ht/__init__.py,django/conf,1,
+django/conf/locale/ht/formats.py,django/conf,1,
+django/conf/locale/hu/__init__.py,django/conf,0,
+django/conf/locale/hu/formats.py,django/conf,4,
+django/conf/locale/id/__init__.py,django/conf,1,
+django/conf/locale/id/formats.py,django/conf,4,
+django/conf/locale/ig/__init__.py,django/conf,1,
+django/conf/locale/ig/formats.py,django/conf,1,
+django/conf/locale/is/__init__.py,django/conf,0,
+django/conf/locale/is/formats.py,django/conf,1,
+django/conf/locale/it/__init__.py,django/conf,0,
+django/conf/locale/it/formats.py,django/conf,5,
+django/conf/locale/ja/__init__.py,django/conf,0,
+django/conf/locale/ja/formats.py,django/conf,1,
+django/conf/locale/ka/__init__.py,django/conf,0,
+django/conf/locale/ka/formats.py,django/conf,1,
+django/conf/locale/km/__init__.py,django/conf,0,
+django/conf/locale/km/formats.py,django/conf,0,
+django/conf/locale/kn/__init__.py,django/conf,0,
+django/conf/locale/kn/formats.py,django/conf,0,
+django/conf/locale/ko/__init__.py,django/conf,0,
+django/conf/locale/ko/formats.py,django/conf,3,
+django/conf/locale/ky/__init__.py,django/conf,1,
+django/conf/locale/ky/formats.py,django/conf,1,
+django/conf/locale/lt/__init__.py,django/conf,0,
+django/conf/locale/lt/formats.py,django/conf,3,
+django/conf/locale/lv/__init__.py,django/conf,0,
+django/conf/locale/lv/formats.py,django/conf,4,
+django/conf/locale/mk/__init__.py,django/conf,0,
+django/conf/locale/mk/formats.py,django/conf,2,
+django/conf/locale/ml/__init__.py,django/conf,1,
+django/conf/locale/ml/formats.py,django/conf,1,
+django/conf/locale/mn/__init__.py,django/conf,1,
+django/conf/locale/mn/formats.py,django/conf,1,
+django/conf/locale/ms/__init__.py,django/conf,1,
+django/conf/locale/ms/formats.py,django/conf,1,
+django/conf/locale/nb/__init__.py,django/conf,1,
+django/conf/locale/nb/formats.py,django/conf,4,
+django/conf/locale/nl/__init__.py,django/conf,0,
+django/conf/locale/nl/formats.py,django/conf,2,
+django/conf/locale/nn/__init__.py,django/conf,1,
+django/conf/locale/nn/formats.py,django/conf,4,
+django/conf/locale/pl/__init__.py,django/conf,0,
+django/conf/locale/pl/formats.py,django/conf,5,
+django/conf/locale/pt/__init__.py,django/conf,0,
+django/conf/locale/pt/formats.py,django/conf,3,
+django/conf/locale/pt_BR/__init__.py,django/conf,0,
+django/conf/locale/pt_BR/formats.py,django/conf,5,
+django/conf/locale/ro/__init__.py,django/conf,0,
+django/conf/locale/ro/formats.py,django/conf,1,
+django/conf/locale/ru/__init__.py,django/conf,0,
+django/conf/locale/ru/formats.py,django/conf,4,
+django/conf/locale/sk/__init__.py,django/conf,0,
+django/conf/locale/sk/formats.py,django/conf,3,
+django/conf/locale/sl/__init__.py,django/conf,0,
+django/conf/locale/sl/formats.py,django/conf,1,
+django/conf/locale/sq/__init__.py,django/conf,1,
+django/conf/locale/sq/formats.py,django/conf,1,
+django/conf/locale/sr/__init__.py,django/conf,0,
+django/conf/locale/sr/formats.py,django/conf,2,
+django/conf/locale/sr_Latn/__init__.py,django/conf,0,
+django/conf/locale/sr_Latn/formats.py,django/conf,2,
+django/conf/locale/sv/__init__.py,django/conf,0,
+django/conf/locale/sv/formats.py,django/conf,5,
+django/conf/locale/ta/__init__.py,django/conf,0,
+django/conf/locale/ta/formats.py,django/conf,0,
+django/conf/locale/te/__init__.py,django/conf,0,
+django/conf/locale/te/formats.py,django/conf,0,
+django/conf/locale/tg/__init__.py,django/conf,1,
+django/conf/locale/tg/formats.py,django/conf,1,
+django/conf/locale/th/__init__.py,django/conf,0,
+django/conf/locale/th/formats.py,django/conf,2,
+django/conf/locale/tk/__init__.py,django/conf,1,
+django/conf/locale/tk/formats.py,django/conf,1,
+django/conf/locale/tr/__init__.py,django/conf,0,
+django/conf/locale/tr/formats.py,django/conf,1,
+django/conf/locale/ug/__init__.py,django/conf,1,
+django/conf/locale/ug/formats.py,django/conf,1,
+django/conf/locale/uk/__init__.py,django/conf,0,
+django/conf/locale/uk/formats.py,django/conf,4,
+django/conf/locale/uz/__init__.py,django/conf,1,
+django/conf/locale/uz/formats.py,django/conf,1,
+django/conf/locale/vi/__init__.py,django/conf,1,
+django/conf/locale/vi/formats.py,django/conf,2,
+django/conf/locale/zh_Hans/__init__.py,django/conf,1,
+django/conf/locale/zh_Hans/formats.py,django/conf,2,
+django/conf/locale/zh_Hant/__init__.py,django/conf,1,
+django/conf/locale/zh_Hant/formats.py,django/conf,2,
+django/conf/urls/__init__.py,django/conf,18,809 864 877
+django/conf/urls/i18n.py,django/conf,15,5 809 884
+django/conf/urls/static.py,django/conf,11,5 529 809 885
+django/contrib/__init__.py,django/contrib,1,
+django/contrib/admin/__init__.py,django/contrib,28,186 188 194 195 847
+django/contrib/admin/actions.py,django/contrib,37,181 182 186 191 203 400 529 793 855
+django/contrib/admin/apps.py,django/contrib,10,2 185 498 510 855
+django/contrib/admin/checks.py,django/contrib,74,2 5 182 187 194 195 203 498 510 529 610 686 689 693 740 769 773 847
+django/contrib/admin/decorators.py,django/contrib,5,182 194 195
+django/contrib/admin/exceptions.py,django/contrib,3,529
+django/contrib/admin/filters.py,django/contrib,52,187 194 203 529 610 686 816 854 855
+django/contrib/admin/formfields.py,django/contrib,1,529 735
+django/contrib/admin/forms.py,django/contrib,11,223 529 855
+django/contrib/admin/helpers.py,django/contrib,107,0 198 203 529 702 735 739 742 780 809 840 850 855
+django/contrib/admin/migrations/__init__.py,django/contrib,1,
+django/contrib/admin/models.py,django/contrib,33,5 203 253 610 686 809 816 852 854 855
+django/contrib/admin/options.py,django/contrib,461,0 2 5 181 182 185 187 188 189 191 193 200 203 207 208 215 253 400 529 596 610 686 689 730 731 735 739 740 743 744 748 793 809 832 833 840 841 842 850 852 855 862 872 878
+django/contrib/admin/sites.py,django/contrib,159,2 5 182 183 187 190 193 194 205 215 222 242 243 253 255 529 688 744 793 809 832 838 847 852 855 868 870 872 884
+django/contrib/admin/templatetags/__init__.py,django/contrib,1,
+django/contrib/admin/templatetags/admin_filters.py,django/contrib,2,0 194 203 769 780 840 850 855
+django/contrib/admin/templatetags/admin_list.py,django/contrib,139,200 201 203 207 529 610 686 689 769 785 800 809 816 837 840 850 852 854 855
+django/contrib/admin/templatetags/admin_modify.py,django/contrib,44,0 201 769 778
+django/contrib/admin/templatetags/admin_urls.py,django/contrib,12,0 194 203 769 809 841
+django/contrib/admin/templatetags/base.py,django/contrib,8,783 784 842
+django/contrib/admin/templatetags/log.py,django/contrib,15,0 769
+django/contrib/admin/utils.py,django/contrib,89,182 194 198 215 219 238 529 608 610 686 689 691 693 742 809 816 837 839 840 849 850 852 854 855
+django/contrib/admin/views/__init__.py,django/contrib,1,
+django/contrib/admin/views/autocomplete.py,django/contrib,8,2 187 529 744 883
+django/contrib/admin/views/decorators.py,django/contrib,29,215 222
+django/contrib/admin/views/main.py,django/contrib,188,0 5 181 182 187 194 203 400 529 596 686 689 693 735 809 841 854 855
+django/contrib/admin/widgets.py,django/contrib,117,0 5 207 529 608 686 735 743 809 813 840 841 852 855
+django/contrib/admindocs/__init__.py,django/contrib,2,
+django/contrib/admindocs/apps.py,django/contrib,4,2 855
+django/contrib/admindocs/middleware.py,django/contrib,8,5 213 529 744 749
+django/contrib/admindocs/urls.py,django/contrib,8,209 214 809
+django/contrib/admindocs/utils.py,django/contrib,28,809 815 849 850
+django/contrib/admindocs/views.py,django/contrib,80,2 181 182 206 209 213 215 529 610 686 744 782 809 815 816 817 832 838 842 855 878
+django/contrib/auth/__init__.py,django/contrib,86,2 5 234 236 529 754 825 842 847 873
+django/contrib/auth/admin.py,django/contrib,73,5 181 182 194 203 215 223 234 400 529 610 731 744 793 809 832 840 855 872 873
+django/contrib/auth/apps.py,django/contrib,16,2 215 220 227 234 236 498 510 721 722 855
+django/contrib/auth/backends.py,django/contrib,48,215 234 686 873
+django/contrib/auth/base_user.py,django/contrib,26,5 215 226 235 610 686 825 855
+django/contrib/auth/checks.py,django/contrib,17,2 5 227 498 510 847
+django/contrib/auth/context_processors.py,django/contrib,12,234
+django/contrib/auth/decorators.py,django/contrib,38,5 215 242 529 759
+django/contrib/auth/forms.py,django/contrib,160,0 215 226 234 235 239 479 529 550 735 769 785 835 841 852 855 873
+django/contrib/auth/handlers/__init__.py,django/contrib,1,
+django/contrib/auth/handlers/modwsgi.py,django/contrib,10,0 181 215 610
+django/contrib/auth/hashers.py,django/contrib,99,5 529 606 733 825 835 847 855
+django/contrib/auth/management/__init__.py,django/contrib,63,2 215 234 249 498 529 565 610 667 731
+django/contrib/auth/management/commands/__init__.py,django/contrib,3,
+django/contrib/auth/management/commands/changepassword.py,django/contrib,16,215 235 529 564 610
+django/contrib/auth/management/commands/createsuperuser.py,django/contrib,53,215 227 235 498 529 564 610 852
+django/contrib/auth/middleware.py,django/contrib,43,5 181 215 218 242 529 546 749 759 838
+django/contrib/auth/migrations/__init__.py,django/contrib,1,
+django/contrib/auth/mixins.py,django/contrib,8,5 215 242 529 759
+django/contrib/auth/models.py,django/contrib,155,2 181 215 219 226 241 253 529 550 610 686 718 816 854 855
+django/contrib/auth/password_validation.py,django/contrib,33,5 529 838 840 847 855
+django/contrib/auth/signals.py,django/contrib,4,733
+django/contrib/auth/templatetags/__init__.py,django/contrib,1,
+django/contrib/auth/templatetags/auth.py,django/contrib,1,226 769 840 855
+django/contrib/auth/tokens.py,django/contrib,32,5 825 841
+django/contrib/auth/urls.py,django/contrib,16,215 242 809
+django/contrib/auth/validators.py,django/contrib,4,498 608 831 855
+django/contrib/auth/views.py,django/contrib,121,5 215 222 223 239 479 529 744 759 809 832 841 855 868 872 873 879 882
+django/contrib/contenttypes/__init__.py,django/contrib,3,
+django/contrib/contenttypes/admin.py,django/contrib,11,185 194 247 248 498 510 529 735 740
+django/contrib/contenttypes/apps.py,django/contrib,10,2 246 249 498 510 722 855
+django/contrib/contenttypes/checks.py,django/contrib,6,2 247 510
+django/contrib/contenttypes/fields.py,django/contrib,80,253 498 510 529 610 686 688 691 695 700 702 720 721 723 729 730 731
+django/contrib/contenttypes/forms.py,django/contrib,8,253 610 686 735 740
+django/contrib/contenttypes/management/__init__.py,django/contrib,6,2 610 667 731
+django/contrib/contenttypes/management/commands/__init__.py,django/contrib,3,
+django/contrib/contenttypes/management/commands/remove_stale_contenttypes.py,django/contrib,12,2 253 563 610 691
+django/contrib/contenttypes/migrations/__init__.py,django/contrib,1,
+django/contrib/contenttypes/models.py,django/contrib,52,2 610 686 855
+django/contrib/contenttypes/prefetch.py,django/contrib,2,686 720
+django/contrib/contenttypes/views.py,django/contrib,17,2 253 479 529 744 855
+django/contrib/flatpages/__init__.py,django/contrib,3,
+django/contrib/flatpages/admin.py,django/contrib,5,181 182 259 262 855
+django/contrib/flatpages/apps.py,django/contrib,3,2 855
+django/contrib/flatpages/forms.py,django/contrib,16,0 5 262 529 735 855
+django/contrib/flatpages/middleware.py,django/contrib,7,5 267 744 749
+django/contrib/flatpages/migrations/__init__.py,django/contrib,1,
+django/contrib/flatpages/models.py,django/contrib,19,267 477 610 686 809 835 855
+django/contrib/flatpages/sitemaps.py,django/contrib,1,2 466 529
+django/contrib/flatpages/templatetags/__init__.py,django/contrib,1,
+django/contrib/flatpages/templatetags/flatpages.py,django/contrib,6,0 5 262 479 769
+django/contrib/flatpages/urls.py,django/contrib,6,256 267 809
+django/contrib/flatpages/views.py,django/contrib,17,5 242 262 479 744 759 769 785 850 872
+django/contrib/gis/__init__.py,django/contrib,4,
+django/contrib/gis/admin/__init__.py,django/contrib,9,182 270
+django/contrib/gis/admin/options.py,django/contrib,31,182 273 314 323
+django/contrib/gis/apps.py,django/contrib,5,2 272 498 510 597 855
+django/contrib/gis/checks.py,django/contrib,1,326 510
+django/contrib/gis/db/__init__.py,django/contrib,0,
+django/contrib/gis/db/backends/__init__.py,django/contrib,0,
+django/contrib/gis/db/backends/base/__init__.py,django/contrib,0,
+django/contrib/gis/db/backends/base/adapter.py,django/contrib,4,
+django/contrib/gis/db/backends/base/features.py,django/contrib,28,273 279 314
+django/contrib/gis/db/backends/base/models.py,django/contrib,5,268 326
+django/contrib/gis/db/backends/base/operations.py,django/contrib,35,314 317 382 610
+django/contrib/gis/db/backends/mysql/__init__.py,django/contrib,0,
+django/contrib/gis/db/backends/mysql/base.py,django/contrib,14,282 283 284 285 626
+django/contrib/gis/db/backends/mysql/features.py,django/contrib,13,277 630
+django/contrib/gis/db/backends/mysql/introspection.py,django/contrib,8,326 631
+django/contrib/gis/db/backends/mysql/operations.py,django/contrib,60,273 276 279 313 314 360 372 382 632
+django/contrib/gis/db/backends/mysql/schema.py,django/contrib,14,314 610 633
+django/contrib/gis/db/backends/oracle/__init__.py,django/contrib,0,
+django/contrib/gis/db/backends/oracle/adapter.py,django/contrib,6,276 354
+django/contrib/gis/db/backends/oracle/base.py,django/contrib,10,289 290 292 293 636
+django/contrib/gis/db/backends/oracle/features.py,django/contrib,11,277 639
+django/contrib/gis/db/backends/oracle/introspection.py,django/contrib,9,641
+django/contrib/gis/db/backends/oracle/models.py,django/contrib,7,273 278 314
+django/contrib/gis/db/backends/oracle/operations.py,django/contrib,69,273 279 287 291 313 314 360 372 382 642
+django/contrib/gis/db/backends/oracle/schema.py,django/contrib,7,314 643 666
+django/contrib/gis/db/backends/postgis/__init__.py,django/contrib,0,
+django/contrib/gis/db/backends/postgis/adapter.py,django/contrib,16,302 354 654
+django/contrib/gis/db/backends/postgis/base.py,django/contrib,15,295 298 299 301 303 613 647 651 652 653 654
+django/contrib/gis/db/backends/postgis/const.py,django/contrib,4,
+django/contrib/gis/db/backends/postgis/features.py,django/contrib,8,277 651
+django/contrib/gis/db/backends/postgis/introspection.py,django/contrib,15,326 652
+django/contrib/gis/db/backends/postgis/models.py,django/contrib,9,278 610 686
+django/contrib/gis/db/backends/postgis/operations.py,django/contrib,92,5 279 295 300 302 313 314 326 360 372 382 529 610 653 654 686 861
+django/contrib/gis/db/backends/postgis/pgraster.py,django/contrib,7,297 529
+django/contrib/gis/db/backends/postgis/schema.py,django/contrib,28,316 655 693
+django/contrib/gis/db/backends/spatialite/__init__.py,django/contrib,0,
+django/contrib/gis/db/backends/spatialite/adapter.py,django/contrib,0,276 659
+django/contrib/gis/db/backends/spatialite/base.py,django/contrib,23,5 307 308 309 311 312 529 659
+django/contrib/gis/db/backends/spatialite/client.py,django/contrib,0,660
+django/contrib/gis/db/backends/spatialite/features.py,django/contrib,11,277 662
+django/contrib/gis/db/backends/spatialite/introspection.py,django/contrib,11,326 663
+django/contrib/gis/db/backends/spatialite/models.py,django/contrib,9,278 610 686
+django/contrib/gis/db/backends/spatialite/operations.py,django/contrib,86,273 279 305 310 313 314 360 372 382 529 664 861
+django/contrib/gis/db/backends/spatialite/schema.py,django/contrib,10,314 610 665
+django/contrib/gis/db/backends/utils.py,django/contrib,1,
+django/contrib/gis/db/models/__init__.py,django/contrib,12,315 316 317 318 686
+django/contrib/gis/db/models/aggregates.py,django/contrib,22,316 686
+django/contrib/gis/db/models/fields.py,django/contrib,67,268 318 319 323 326 329 331 349 350 353 354 372 529 686 855
+django/contrib/gis/db/models/functions.py,django/contrib,62,316 320 354 365 529 610 686 707
+django/contrib/gis/db/models/lookups.py,django/contrib,29,316 382 610 686 727 849
+django/contrib/gis/db/models/proxy.py,django/contrib,14,721
+django/contrib/gis/db/models/sql/__init__.py,django/contrib,4,321
+django/contrib/gis/db/models/sql/conversion.py,django/contrib,17,382 610 686
+django/contrib/gis/feeds.py,django/contrib,3,497 836
+django/contrib/gis/forms/__init__.py,django/contrib,2,324 325 735
+django/contrib/gis/forms/fields.py,django/contrib,23,0 325 354 372 529 735 855
+django/contrib/gis/forms/widgets.py,django/contrib,38,268 326 353 354 372 743 845 852
+django/contrib/gis/gdal/__init__.py,django/contrib,20,328 329 330 331 335 336 338 350 351
+django/contrib/gis/gdal/base.py,django/contrib,5,331 383
+django/contrib/gis/gdal/datasource.py,django/contrib,24,327 329 331 337 339 340 835
+django/contrib/gis/gdal/driver.py,django/contrib,10,327 331 338 339 340 835
+django/contrib/gis/gdal/envelope.py,django/contrib,8,331
+django/contrib/gis/gdal/error.py,django/contrib,8,
+django/contrib/gis/gdal/feature.py,django/contrib,19,327 331 333 335 339 340 343 835
+django/contrib/gis/gdal/field.py,django/contrib,16,327 331 339 340 835
+django/contrib/gis/gdal/geojson.py,django/contrib,2,529 849
+django/contrib/gis/gdal/geometries.py,django/contrib,61,268 327 330 331 334 336 339 343 345 351 353 354 835
+django/contrib/gis/gdal/geomtype.py,django/contrib,12,331
+django/contrib/gis/gdal/layer.py,django/contrib,14,327 330 331 332 333 335 336 339 340 343 345 351 354 835
+django/contrib/gis/gdal/libgdal.py,django/contrib,46,5 331 529
+django/contrib/gis/gdal/prototypes/__init__.py,django/contrib,0,
+django/contrib/gis/gdal/prototypes/ds.py,django/contrib,11,330 338 342
+django/contrib/gis/gdal/prototypes/errcheck.py,django/contrib,10,331 338
+django/contrib/gis/gdal/prototypes/generation.py,django/contrib,10,341
+django/contrib/gis/gdal/prototypes/geom.py,django/contrib,16,330 338 341 342
+django/contrib/gis/gdal/prototypes/raster.py,django/contrib,20,338 342
+django/contrib/gis/gdal/prototypes/srs.py,django/contrib,11,338 342
+django/contrib/gis/gdal/raster/__init__.py,django/contrib,1,
+django/contrib/gis/gdal/raster/band.py,django/contrib,15,331 339 344 348 349 386 835
+django/contrib/gis/gdal/raster/base.py,django/contrib,3,327 339 344
+django/contrib/gis/gdal/raster/const.py,django/contrib,12,
+django/contrib/gis/gdal/raster/source.py,django/contrib,30,329 331 339 344 347 348 349 351 353 529 835 852
+django/contrib/gis/gdal/srs.py,django/contrib,23,327 331 338 339 345 835
+django/contrib/gis/geoip2.py,django/contrib,9,5 354 529 608 817
+django/contrib/gis/geometry.py,django/contrib,5,849
+django/contrib/gis/geos/__init__.py,django/contrib,9,356 358 359 360 361 362 363 365 366
+django/contrib/gis/geos/base.py,django/contrib,8,358 383
+django/contrib/gis/geos/collections.py,django/contrib,22,354 360 362 363 365 366 368
+django/contrib/gis/geos/coordseq.py,django/contrib,17,354 355 358 362 368 386
+django/contrib/gis/geos/error.py,django/contrib,1,
+django/contrib/gis/geos/factory.py,django/contrib,5,360
+django/contrib/gis/geos/geometry.py,django/contrib,83,268 326 353 354 355 356 357 358 362 363 364 365 366 367 368 372 831 835
+django/contrib/gis/geos/io.py,django/contrib,4,360 372
+django/contrib/gis/geos/libgeos.py,django/contrib,35,5 376 529 838 861
+django/contrib/gis/geos/linestring.py,django/contrib,23,354 357 358 360 365 368 386
+django/contrib/gis/geos/mutable_list.py,django/contrib,22,
+django/contrib/gis/geos/point.py,django/contrib,21,268 326 354 357 358 360 368
+django/contrib/gis/geos/polygon.py,django/contrib,18,354 360 362 363 368
+django/contrib/gis/geos/prepared.py,django/contrib,9,355 360 368 375
+django/contrib/gis/geos/prototypes/__init__.py,django/contrib,13,369 371 373 374 377
+django/contrib/gis/geos/prototypes/coordseq.py,django/contrib,6,362 370
+django/contrib/gis/geos/prototypes/errcheck.py,django/contrib,9,358 362
+django/contrib/gis/geos/prototypes/geom.py,django/contrib,14,362 370
+django/contrib/gis/geos/prototypes/io.py,django/contrib,34,354 355 358 362 370 371 835 838 849
+django/contrib/gis/geos/prototypes/misc.py,django/contrib,7,362 370 371
+django/contrib/gis/geos/prototypes/predicates.py,django/contrib,8,362 370
+django/contrib/gis/geos/prototypes/prepared.py,django/contrib,8,362 370
+django/contrib/gis/geos/prototypes/threadsafe.py,django/contrib,8,355 362
+django/contrib/gis/geos/prototypes/topology.py,django/contrib,10,362 370 371
+django/contrib/gis/management/__init__.py,django/contrib,2,
+django/contrib/gis/management/commands/__init__.py,django/contrib,2,
+django/contrib/gis/management/commands/inspectdb.py,django/contrib,6,574
+django/contrib/gis/management/commands/ogrinspect.py,django/contrib,14,268 326 393 564 842
+django/contrib/gis/measure.py,django/contrib,22,
+django/contrib/gis/ptr.py,django/contrib,2,
+django/contrib/gis/serializers/__init__.py,django/contrib,1,
+django/contrib/gis/serializers/geojson.py,django/contrib,10,326 598 599
+django/contrib/gis/shortcuts.py,django/contrib,9,5 744 769 785
+django/contrib/gis/sitemaps/__init__.py,django/contrib,2,388
+django/contrib/gis/sitemaps/kml.py,django/contrib,5,2 314 466 610 686 809
+django/contrib/gis/sitemaps/views.py,django/contrib,18,2 314 317 386 529 610 744
+django/contrib/gis/utils/__init__.py,django/contrib,12,391 392 393 394
+django/contrib/gis/utils/layermapping.py,django/contrib,45,314 326 333 529 610 686 731 835
+django/contrib/gis/utils/ogrinfo.py,django/contrib,3,326 335
+django/contrib/gis/utils/ogrinspect.py,django/contrib,17,326 333
+django/contrib/gis/utils/srs.py,django/contrib,12,326 610
+django/contrib/gis/views.py,django/contrib,4,744 855
+django/contrib/humanize/__init__.py,django/contrib,3,
+django/contrib/humanize/apps.py,django/contrib,2,2 855
+django/contrib/humanize/templatetags/__init__.py,django/contrib,1,
+django/contrib/humanize/templatetags/humanize.py,django/contrib,50,0 769 780 837 850 854 855
+django/contrib/messages/__init__.py,django/contrib,7,401 403 407
+django/contrib/messages/api.py,django/contrib,9,400 403 406
+django/contrib/messages/apps.py,django/contrib,5,2 406 407 412 606 838 855
+django/contrib/messages/constants.py,django/contrib,2,
+django/contrib/messages/context_processors.py,django/contrib,2,401 403
+django/contrib/messages/middleware.py,django/contrib,4,5 406 749
+django/contrib/messages/storage/__init__.py,django/contrib,4,5 847
+django/contrib/messages/storage/base.py,django/contrib,10,5 400 403 412 838
+django/contrib/messages/storage/cookie.py,django/contrib,32,5 407 498 607 744 850
+django/contrib/messages/storage/fallback.py,django/contrib,3,407 408 410
+django/contrib/messages/storage/session.py,django/contrib,5,407 408 529
+django/contrib/messages/test.py,django/contrib,2,401
+django/contrib/messages/utils.py,django/contrib,1,5 400 403
+django/contrib/messages/views.py,django/contrib,2,181 400
+django/contrib/postgres/__init__.py,django/contrib,3,
+django/contrib/postgres/aggregates/__init__.py,django/contrib,1,416 418
+django/contrib/postgres/aggregates/general.py,django/contrib,28,422 686 833
+django/contrib/postgres/aggregates/mixins.py,django/contrib,16,833
+django/contrib/postgres/aggregates/statistics.py,django/contrib,10,686
+django/contrib/postgres/apps.py,django/contrib,19,2 434 435 438 439 606 610 654 656 685 686 707 716 855
+django/contrib/postgres/constraints.py,django/contrib,38,422 440 529 610 621 686 693 716 717 723
+django/contrib/postgres/expressions.py,django/contrib,1,422 686
+django/contrib/postgres/fields/__init__.py,django/contrib,5,423 424 425 426 427
+django/contrib/postgres/fields/array.py,django/contrib,61,414 428 429 435 440 441 498 510 529 686 700 717 855
+django/contrib/postgres/fields/citext.py,django/contrib,5,686
+django/contrib/postgres/fields/hstore.py,django/contrib,18,414 423 429 435 440 498 529 686 700 855
+django/contrib/postgres/fields/jsonb.py,django/contrib,18,686
+django/contrib/postgres/fields/ranges.py,django/contrib,29,414 428 429 435 440 610 654 686 707 717
+django/contrib/postgres/fields/utils.py,django/contrib,1,
+django/contrib/postgres/forms/__init__.py,django/contrib,5,430 431 432
+django/contrib/postgres/forms/array.py,django/contrib,18,0 440 441 529 735 855
+django/contrib/postgres/forms/hstore.py,django/contrib,9,0 529 735 855
+django/contrib/postgres/forms/ranges.py,django/contrib,11,0 498 529 654 735 743 855
+django/contrib/postgres/functions.py,django/contrib,4,686
+django/contrib/postgres/indexes.py,django/contrib,38,440 686
+django/contrib/postgres/lookups.py,django/contrib,15,421 437 686 717 727
+django/contrib/postgres/operations.py,django/contrib,28,439 610 667 675 690
+django/contrib/postgres/search.py,django/contrib,34,423 440 654 686 693 707 849
+django/contrib/postgres/serializers.py,django/contrib,1,682
+django/contrib/postgres/signals.py,django/contrib,6,610 613 654
+django/contrib/postgres/utils.py,django/contrib,4,2 498 510 529 838 852
+django/contrib/postgres/validators.py,django/contrib,9,529 608 831 855
+django/contrib/redirects/__init__.py,django/contrib,3,
+django/contrib/redirects/admin.py,django/contrib,3,181 182 447
+django/contrib/redirects/apps.py,django/contrib,3,2 855
+django/contrib/redirects/middleware.py,django/contrib,16,2 5 447 479 529 744 749
+django/contrib/redirects/migrations/__init__.py,django/contrib,1,
+django/contrib/redirects/models.py,django/contrib,11,477 610 686 855
+django/contrib/sessions/__init__.py,django/contrib,2,
+django/contrib/sessions/apps.py,django/contrib,2,2 855
+django/contrib/sessions/backends/__init__.py,django/contrib,1,
+django/contrib/sessions/backends/base.py,django/contrib,59,5 498 607 816 825 847 854
+django/contrib/sessions/backends/cache.py,django/contrib,28,5 451 500
+django/contrib/sessions/backends/cached_db.py,django/contrib,20,5 454 500
+django/contrib/sessions/backends/db.py,django/contrib,25,451 464 529 610 731 816 854
+django/contrib/sessions/backends/file.py,django/contrib,49,5 451 458 529
+django/contrib/sessions/backends/signed_cookies.py,django/contrib,12,451 498 607
+django/contrib/sessions/base_session.py,django/contrib,1,610 686 855
+django/contrib/sessions/exceptions.py,django/contrib,2,529
+django/contrib/sessions/management/__init__.py,django/contrib,3,
+django/contrib/sessions/management/commands/__init__.py,django/contrib,3,
+django/contrib/sessions/management/commands/clearsessions.py,django/contrib,6,5 564
+django/contrib/sessions/middleware.py,django/contrib,39,5 451 458 749 821 841
+django/contrib/sessions/migrations/__init__.py,django/contrib,1,
+django/contrib/sessions/models.py,django/contrib,24,454 457
+django/contrib/sessions/serializers.py,django/contrib,5,607
+django/contrib/sitemaps/__init__.py,django/contrib,44,2 5 498 529 596 816 855
+django/contrib/sitemaps/apps.py,django/contrib,3,2 855
+django/contrib/sitemaps/views.py,django/contrib,30,479 596 744 793 809 816 841 854
+django/contrib/sites/__init__.py,django/contrib,2,
+django/contrib/sites/admin.py,django/contrib,1,181 182 477
+django/contrib/sites/apps.py,django/contrib,5,2 472 473 498 510 722 855
+django/contrib/sites/checks.py,django/contrib,3,5 477 510 529
+django/contrib/sites/management.py,django/contrib,19,2 5 565 610
+django/contrib/sites/managers.py,django/contrib,13,5 498 510 529 610 686
+django/contrib/sites/middleware.py,django/contrib,5,479 749
+django/contrib/sites/migrations/__init__.py,django/contrib,1,
+django/contrib/sites/models.py,django/contrib,30,5 529 610 686 722 747 855
+django/contrib/sites/requests.py,django/contrib,1,
+django/contrib/sites/shortcuts.py,django/contrib,3,2 477 478
+django/contrib/staticfiles/__init__.py,django/contrib,3,
+django/contrib/staticfiles/apps.py,django/contrib,6,2 482 498 510 855
+django/contrib/staticfiles/checks.py,django/contrib,3,5 483 510
+django/contrib/staticfiles/finders.py,django/contrib,35,2 5 480 493 510 529 535 817 838 847
+django/contrib/staticfiles/handlers.py,django/contrib,24,5 480 493 494 546 548 549 744
+django/contrib/staticfiles/management/__init__.py,django/contrib,3,
+django/contrib/staticfiles/management/commands/__init__.py,django/contrib,3,
+django/contrib/staticfiles/management/commands/collectstatic.py,django/contrib,70,2 483 490 510 535 564 565
+django/contrib/staticfiles/management/commands/findstatic.py,django/contrib,10,480 483 564
+django/contrib/staticfiles/management/commands/runserver.py,django/contrib,8,5 484 581
+django/contrib/staticfiles/storage.py,django/contrib,93,5 493 529 531 535 838 849
+django/contrib/staticfiles/testing.py,django/contrib,2,484 802
+django/contrib/staticfiles/urls.py,django/contrib,6,5 180 494
+django/contrib/staticfiles/utils.py,django/contrib,15,5 529
+django/contrib/staticfiles/views.py,django/contrib,17,5 480 483 744 864 885
+django/contrib/syndication/__init__.py,django/contrib,3,
+django/contrib/syndication/apps.py,django/contrib,2,2 855
+django/contrib/syndication/views.py,django/contrib,37,479 529 744 769 785 816 835 836 840 841 854 855
+django/core/__init__.py,django/core,0,
+django/core/asgi.py,django/core,1,0 546
+django/core/cache/__init__.py,django/core,49,498 502 606 823 847
+django/core/cache/backends/__init__.py,django/core,1,
+django/core/cache/backends/base.py,django/core,43,529 847 849
+django/core/cache/backends/db.py,django/core,63,5 502 610 686 731 854
+django/core/cache/backends/dummy.py,django/core,18,502
+django/core/cache/backends/filebased.py,django/core,47,502 530 533 534 817
+django/core/cache/backends/locmem.py,django/core,39,502
+django/core/cache/backends/memcached.py,django/core,63,502
+django/core/cache/backends/redis.py,django/core,9,0 502 847
+django/core/cache/utils.py,django/core,8,
+django/core/checks/__init__.py,django/core,26,511 512 513 515 516 517 518 519 520 521 523 524 525 526 527 528
+django/core/checks/async_checks.py,django/core,1,510
+django/core/checks/caches.py,django/core,4,5 500 505 510
+django/core/checks/commands.py,django/core,1,510 563
+django/core/checks/compatibility/__init__.py,django/core,3,
+django/core/checks/compatibility/django_4_0.py,django/core,2,5 510
+django/core/checks/database.py,django/core,2,510 610
+django/core/checks/files.py,django/core,1,5 510
+django/core/checks/mail.py,django/core,2,5 510 550
+django/core/checks/messages.py,django/core,7,5 610 686
+django/core/checks/model_checks.py,django/core,15,2 5 510 686 722
+django/core/checks/registry.py,django/core,30,610 842
+django/core/checks/security/__init__.py,django/core,1,
+django/core/checks/security/base.py,django/core,19,5 510 529 826
+django/core/checks/security/csrf.py,django/core,9,5 510 754 842
+django/core/checks/security/sessions.py,django/core,4,5 510
+django/core/checks/templates.py,django/core,6,510 769
+django/core/checks/translation.py,django/core,7,5 510 855 859
+django/core/checks/urls.py,django/core,16,5 510 529 809 842
+django/core/exceptions.py,django/core,37,839
+django/core/files/__init__.py,django/core,2,531
+django/core/files/base.py,django/core,40,544
+django/core/files/images.py,django/core,18,530
+django/core/files/locks.py,django/core,14,
+django/core/files/move.py,django/core,20,530 533
+django/core/files/storage/__init__.py,django/core,5,5 536 537 538 539 838
+django/core/files/storage/base.py,django/core,5,529 530 544 825 852
+django/core/files/storage/filesystem.py,django/core,10,5 530 533 534 536 540 606 817 831 835
+django/core/files/storage/handler.py,django/core,3,5 529 847
+django/core/files/storage/memory.py,django/core,2,5 531 536 540 606 817 831 835 854
+django/core/files/storage/mixins.py,django/core,1,
+django/core/files/temp.py,django/core,14,544
+django/core/files/uploadedfile.py,django/core,33,5 530 531 541 544
+django/core/files/uploadhandler.py,django/core,21,5 542 847
+django/core/files/utils.py,django/core,8,529
+django/core/handlers/__init__.py,django/core,1,
+django/core/handlers/asgi.py,django/core,29,5 498 529 545 547 606 744 809
+django/core/handlers/base.py,django/core,130,5 529 548 606 610 731 809 845 847
+django/core/handlers/exception.py,django/core,22,5 498 529 606 744 746 809 845 864 866
+django/core/handlers/wsgi.py,django/core,130,5 498 545 547 606 744 809 835 849
+django/core/mail/__init__.py,django/core,23,5 529 558 559 560 561 562 833 838 847
+django/core/mail/backends/__init__.py,django/core,1,
+django/core/mail/backends/base.py,django/core,5,550 833 847
+django/core/mail/backends/console.py,django/core,9,552
+django/core/mail/backends/dummy.py,django/core,2,552
+django/core/mail/backends/filebased.py,django/core,9,5 529 550 553
+django/core/mail/backends/locmem.py,django/core,6,498 550 552
+django/core/mail/backends/smtp.py,django/core,34,5 550 552 562 833 835
+django/core/mail/deprecation.py,django/core,2,5 833 862
+django/core/mail/exceptions.py,django/core,1,529
+django/core/mail/handler.py,django/core,1,5 550 847
+django/core/mail/message.py,django/core,89,5 498 550 558 562 833 835 854
+django/core/mail/utils.py,django/core,2,835
+django/core/management/__init__.py,django/core,148,0 2 5 529 564 565 816 820
+django/core/management/base.py,django/core,137,0 2 498 510 529 565 610 670 816 855 861
+django/core/management/color.py,django/core,21,816 851
+django/core/management/commands/__init__.py,django/core,2,
+django/core/management/commands/check.py,django/core,9,2 498 510 521 564 610
+django/core/management/commands/compilemessages.py,django/core,43,5 564 595
+django/core/management/commands/createcachetable.py,django/core,30,5 500 503 564 610 686 731 833 862
+django/core/management/commands/dbshell.py,django/core,11,564 610
+django/core/management/commands/diffsettings.py,django/core,10,5 6 564
+django/core/management/commands/dumpdata.py,django/core,69,2 498 564 595 597 610
+django/core/management/commands/flush.py,django/core,57,2 564 565 593 610
+django/core/management/commands/inspectdb.py,django/core,79,564 610 689 691
+django/core/management/commands/listurls.py,django/core,2,5 563 564 565 815
+django/core/management/commands/loaddata.py,django/core,112,2 5 498 529 564 565 595 597 610 731
+django/core/management/commands/makemessages.py,django/core,139,0 5 529 541 564 595 835 849 852 855
+django/core/management/commands/makemigrations.py,django/core,76,2 5 564 595 610 667 668 672 673 679 680 683 684 685
+django/core/management/commands/migrate.py,django/core,106,2 564 593 610 666 668 670 672 683 847 852
+django/core/management/commands/optimizemigration.py,django/core,3,2 564 595 610 667 669 672 679 685 861
+django/core/management/commands/runserver.py,django/core,70,5 564 605 610 816 820 849 861
+django/core/management/commands/sendtestemail.py,django/core,5,550 564 816 854
+django/core/management/commands/shell.py,django/core,42,2 529 563 827 847
+django/core/management/commands/showmigrations.py,django/core,15,2 564 610 672 681
+django/core/management/commands/sqlflush.py,django/core,8,564 593 610
+django/core/management/commands/sqlmigrate.py,django/core,16,2 564 610 672
+django/core/management/commands/sqlsequencereset.py,django/core,14,564 610
+django/core/management/commands/squashmigrations.py,django/core,30,2 5 564 595 610 667 672 673 679 685
+django/core/management/commands/startapp.py,django/core,12,594
+django/core/management/commands/startproject.py,django/core,15,523 594 595
+django/core/management/commands/test.py,django/core,36,5 564 595 805 808
+django/core/management/commands/testserver.py,django/core,17,563 564 610
+django/core/management/sql.py,django/core,91,2 610 686
+django/core/management/templates.py,django/core,65,0 5 564 595 769 816 817 818 841 861
+django/core/management/utils.py,django/core,24,2 564 825 835
+django/core/paginator.py,django/core,51,819 833 842 855 862
+django/core/serializers/__init__.py,django/core,23,2 5 598
+django/core/serializers/base.py,django/core,60,529 610 686
+django/core/serializers/json.py,django/core,41,598 601 834 838 854
+django/core/serializers/jsonl.py,django/core,5,598 599 601
+django/core/serializers/python.py,django/core,55,2 597 598 610 686 835
+django/core/serializers/pyyaml.py,django/core,30,598 601
+django/core/serializers/xml_serializer.py,django/core,59,2 5 529 597 598 610 686 863
+django/core/servers/__init__.py,django/core,1,
+django/core/servers/basehttp.py,django/core,90,5 529 549 609 610 845 847
+django/core/signals.py,django/core,5,733
+django/core/signing.py,django/core,41,5 825 833 835 847 849 862
+django/core/validators.py,django/core,178,529 831 833 841 843 849 855 862
+django/core/wsgi.py,django/core,4,0 549
+django/db/__init__.py,django/db,55,498 606 732 823
+django/db/backends/__init__.py,django/db,238,
+django/db/backends/base/__init__.py,django/db,0,
+django/db/backends/base/base.py,django/db,42,5 529 610 611 620 656 666 731 732 819
+django/db/backends/base/client.py,django/db,4,
+django/db/backends/base/creation.py,django/db,39,2 5 498 563 597 610 672 731 833 847
+django/db/backends/base/features.py,django/db,144,610
+django/db/backends/base/introspection.py,django/db,19,2 610 686
+django/db/backends/base/operations.py,django/db,94,5 610 686 693 696 729 731 816 834 835 854
+django/db/backends/base/schema.py,django/db,176,5 529 621 666 686 693 696 723 731 816 854
+django/db/backends/base/validation.py,django/db,4,
+django/db/backends/ddl_references.py,django/db,9,
+django/db/backends/dummy/__init__.py,django/db,0,
+django/db/backends/dummy/base.py,django/db,54,529 613 614 615 617 618 624
+django/db/backends/dummy/features.py,django/db,2,616
+django/db/backends/mysql/__init__.py,django/db,0,
+django/db/backends/mysql/base.py,django/db,241,529 610 611 613 627 629 630 631 632 633 634 666 819 849
+django/db/backends/mysql/client.py,django/db,18,614
+django/db/backends/mysql/compiler.py,django/db,22,529 693 724
+django/db/backends/mysql/creation.py,django/db,37,615 627
+django/db/backends/mysql/features.py,django/db,111,616
+django/db/backends/mysql/introspection.py,django/db,68,617 686 827
+django/db/backends/mysql/operations.py,django/db,86,5 618 666 689 816 835 849 854
+django/db/backends/mysql/schema.py,django/db,58,619 686 689
+django/db/backends/mysql/validation.py,django/db,20,498 510 620 861
+django/db/backends/oracle/__init__.py,django/db,1,
+django/db/backends/oracle/base.py,django/db,289,5 529 610 613 637 638 639 641 642 643 644 645 666 819 835 861
+django/db/backends/oracle/client.py,django/db,12,614 644
+django/db/backends/oracle/creation.py,django/db,71,5 610 615 825
+django/db/backends/oracle/features.py,django/db,117,610 616
+django/db/backends/oracle/functions.py,django/db,1,686
+django/db/backends/oracle/introspection.py,django/db,68,610 617 686
+django/db/backends/oracle/operations.py,django/db,121,5 610 618 636 644 666 686 816 835 849 854
+django/db/backends/oracle/schema.py,django/db,41,610 619 834
+django/db/backends/oracle/utils.py,django/db,21,636
+django/db/backends/oracle/validation.py,django/db,1,498 510 620
+django/db/backends/postgresql/__init__.py,django/db,2,
+django/db/backends/postgresql/base.py,django/db,136,5 529 610 613 648 650 651 652 653 654 655 666 819 850 861
+django/db/backends/postgresql/client.py,django/db,21,614
+django/db/backends/postgresql/compiler.py,django/db,10,724
+django/db/backends/postgresql/creation.py,django/db,35,529 615 654 666
+django/db/backends/postgresql/features.py,django/db,102,610 616 654
+django/db/backends/postgresql/introspection.py,django/db,52,617 647 686
+django/db/backends/postgresql/operations.py,django/db,89,5 610 618 649 654 666 686 689 707 849
+django/db/backends/postgresql/psycopg_any.py,django/db,8,
+django/db/backends/postgresql/schema.py,django/db,60,619 621 654 666
+django/db/backends/signals.py,django/db,4,733
+django/db/backends/sqlite3/__init__.py,django/db,0,
+django/db/backends/sqlite3/_functions.py,django/db,12,666 816 834 854 861
+django/db/backends/sqlite3/base.py,django/db,237,529 610 613 658 660 661 662 663 664 665 819 829 849
+django/db/backends/sqlite3/client.py,django/db,10,614
+django/db/backends/sqlite3/creation.py,django/db,50,610 615
+django/db/backends/sqlite3/features.py,django/db,98,610 616 659 731 732 861
+django/db/backends/sqlite3/introspection.py,django/db,76,610 617 686 849
+django/db/backends/sqlite3/operations.py,django/db,74,5 529 610 618 659 686 689 693 816 829 854
+django/db/backends/sqlite3/schema.py,django/db,106,4 610 619 621 666 686 693
+django/db/backends/utils.py,django/db,42,2 610 829
+django/db/migrations/__init__.py,django/db,4,673 674
+django/db/migrations/autodetector.py,django/db,188,5 610 667 673 674 677 679 680 684 686
+django/db/migrations/exceptions.py,django/db,7,610
+django/db/migrations/executor.py,django/db,61,4 610 667 669 672 681 683
+django/db/migrations/graph.py,django/db,41,669 683 827
+django/db/migrations/loader.py,django/db,92,2 5 563 669 671 681
+django/db/migrations/migration.py,django/db,38,669 684 731
+django/db/migrations/operations/__init__.py,django/db,17,676 677 678
+django/db/migrations/operations/base.py,django/db,37,610 842
+django/db/migrations/operations/fields.py,django/db,63,675 677 684 686 824
+django/db/migrations/operations/models.py,django/db,122,610 675 676 683 684 686 719 824
+django/db/migrations/operations/special.py,django/db,35,610 675
+django/db/migrations/optimizer.py,django/db,29,
+django/db/migrations/questioner.py,django/db,37,2 564 672 686 816 854 861
+django/db/migrations/recorder.py,django/db,19,4 610 669 686 838 854
+django/db/migrations/serializer.py,django/db,44,5 610 675 684 685 686 691 838 847 861
+django/db/migrations/state.py,django/db,138,2 4 5 520 529 610 669 684 686 702 719 730 847 861
+django/db/migrations/utils.py,django/db,5,702
+django/db/migrations/writer.py,django/db,81,0 2 5 610 667 672 682 842 847 854
+django/db/models/__init__.py,django/db,63,529 687 688 690 691 692 693 694 695 696 697 698 699 701 702 716 717 718 720 721 722
+django/db/models/aggregates.py,django/db,59,529 610 693 695 707 712
+django/db/models/base.py,django/db,473,0 2 5 498 510 529 610 686 689 691 693 694 696 702 707 718 719 720 722 730 731 835 839 852 855
+django/db/models/constants.py,django/db,3,
+django/db/models/constraints.py,django/db,52,498 510 529 610 689 693 695 696 707 716 717 721 727 732 855
+django/db/models/deletion.py,django/db,69,610 686 721 722 723 731
+django/db/models/enums.py,django/db,14,838
+django/db/models/expressions.py,django/db,262,529 610 686 689 695 707 721 831 838 839 842
+django/db/models/fetch_modes.py,django/db,3,529
+django/db/models/fields/__init__.py,django/db,479,0 2 5 498 510 529 608 610 689 693 707 721 730 732 735 816 822 827 829 833 834 838 843 852 854 855 862
+django/db/models/fields/composite.py,django/db,3,498 510 686 693 706
+django/db/models/fields/files.py,django/db,97,0 498 510 529 531 532 535 544 686 693 695 721 722 730 735 855
+django/db/models/fields/generated.py,django/db,13,498 510 610 693 695 723
+django/db/models/fields/json.py,django/db,43,0 498 510 529 610 686 689 693 695 700 717 735 833 855 862
+django/db/models/fields/mixins.py,django/db,7,498 510
+django/db/models/fields/proxy.py,django/db,4,686 695
+django/db/models/fields/related.py,django/db,421,0 2 5 498 510 529 610 611 666 686 688 689 691 695 696 700 703 704 705 721 730 735 855
+django/db/models/fields/related_descriptors.py,django/db,108,529 610 686 693 706 707 717 720 721 722 730 731
+django/db/models/fields/related_lookups.py,django/db,29,686 693 695 696 706 717 727
+django/db/models/fields/reverse_related.py,django/db,30,498 529 700 730 839
+django/db/models/fields/tuple_lookups.py,django/db,23,529 610 686 693 717 723 729
+django/db/models/functions/__init__.py,django/db,29,708 709 710 711 713 714 715
+django/db/models/functions/comparison.py,django/db,23,693 849
+django/db/models/functions/datetime.py,django/db,42,5 693 695 717 816 833 854
+django/db/models/functions/json.py,django/db,3,610 693 695 699 707
+django/db/models/functions/math.py,django/db,11,693 695 707 712 717
+django/db/models/functions/mixins.py,django/db,5,640 695 707
+django/db/models/functions/text.py,django/db,24,610 693 695 707 717
+django/db/models/functions/uuid.py,django/db,3,610 693 695
+django/db/models/functions/window.py,django/db,3,693 695
+django/db/models/indexes.py,django/db,42,498 510 666 693 707 721 723 838
+django/db/models/lookups.py,django/db,112,529 693 695 707 721 727 827 839
+django/db/models/manager.py,django/db,56,610 720
+django/db/models/options.py,django/db,175,2 5 529 606 610 666 686 695 696 721 827 847 852 855
+django/db/models/query.py,django/db,595,0 5 498 529 610 686 689 691 693 694 707 718 721 723 725 730 731 816 833 838 842 854 862
+django/db/models/query_utils.py,django/db,105,529 610 686 689 717 723 725 727 731 816 839 845 852 860
+django/db/models/signals.py,django/db,25,719 730 733
+django/db/models/sql/__init__.py,django/db,7,727 728 729
+django/db/models/sql/compiler.py,django/db,345,529 610 689 693 695 696 707 717 721 725 727 731 833 839 849 862
+django/db/models/sql/constants.py,django/db,20,
+django/db/models/sql/datastructures.py,django/db,28,529 725
+django/db/models/sql/query.py,django/db,564,529 610 687 689 693 695 717 720 721 725 726 728 729 833 849 860 862
+django/db/models/sql/subqueries.py,django/db,83,529 725 727
+django/db/models/sql/where.py,django/db,86,529 686 693 707 717 816 860
+django/db/models/utils.py,django/db,8,5 695
+django/db/transaction.py,django/db,66,610 833 862
+django/db/utils.py,django/db,89,5 529 611 823 847
+django/dispatch/__init__.py,django/dispatch,4,734
+django/dispatch/dispatcher.py,django/dispatch,56,5 842
+django/forms/__init__.py,django/forms,26,529 736 737 738 739 740 743
+django/forms/boundfield.py,django/forms,39,529 742 743 840 855
+django/forms/fields.py,django/forms,221,498 529 608 730 736 742 743 816 822 827 829 834 837 843 849 855
+django/forms/forms.py,django/forms,143,529 737 741 742 743 827 855
+django/forms/formsets.py,django/forms,103,529 737 738 741 742 743 855
+django/forms/models.py,django/forms,291,529 608 610 686 730 737 738 739 742 743 822 839 852 855
+django/forms/renderers.py,django/forms,17,5 773 775 785 847
+django/forms/utils.py,django/forms,34,5 529 741 816 840 850 854 855
+django/forms/widgets.py,django/forms,221,693 741 742 800 816 822 830 837 840 849 850 855
+django/http/__init__.py,django/http,147,745 747 748
+django/http/cookie.py,django/http,14,
+django/http/multipartparser.py,django/http,74,5 529 543 744 827 835 841 849
+django/http/request.py,django/http,98,5 498 529 530 543 607 746 827 835 841 849
+django/http/response.py,django/http,113,5 498 529 599 606 607 745 816 819 827 833 835 841 849 854 862
+django/middleware/__init__.py,django/middleware,1,
+django/middleware/cache.py,django/middleware,53,5 500 749 821 841
+django/middleware/clickjacking.py,django/middleware,8,5 749
+django/middleware/common.py,django/middleware,96,5 529 550 744 749 809 841
+django/middleware/csp.py,django/middleware,5,5 749 826
+django/middleware/csrf.py,django/middleware,95,5 529 744 749 809 821 825 841 845 849
+django/middleware/gzip.py,django/middleware,24,749 821 849 852
+django/middleware/http.py,django/middleware,29,749 821 841
+django/middleware/locale.py,django/middleware,37,5 179 744 749 809 816 821 855
+django/middleware/security.py,django/middleware,13,5 744 749
+django/shortcuts.py,django/[root],28,744 769 785 809 838 841 855
+django/tasks/__init__.py,django/tasks,1,765 766 767 768 823 847
+django/tasks/backends/__init__.py,django/tasks,1,
+django/tasks/backends/base.py,django/tasks,2,5 760 765 767 816 842 854
+django/tasks/backends/dummy.py,django/tasks,2,762 765 767 768 816 825 854
+django/tasks/backends/immediate.py,django/tasks,3,762 765 768 816 825 844 847 854
+django/tasks/base.py,django/tasks,6,692 760 767 844 847 855
+django/tasks/checks.py,django/tasks,1,498 510 760
+django/tasks/exceptions.py,django/tasks,1,529
+django/tasks/signals.py,django/tasks,2,606 733 760 765
+django/template/__init__.py,django/template,102,770 777 778 782 783 784 795
+django/template/autoreload.py,django/template,7,733 741 769 773 817 820
+django/template/backends/__init__.py,django/template,1,
+django/template/backends/base.py,django/template,5,529 795 817
+django/template/backends/django.py,django/template,16,2 5 510 769 772 778 782 784
+django/template/backends/dummy.py,django/template,7,529 769 772 776 840
+django/template/backends/jinja2.py,django/template,12,5 769 772 776 847
+django/template/backends/utils.py,django/template,4,754 838 840 850
+django/template/base.py,django/template,168,778 782 783 833 837 840 842 849 850 852 854 855 862
+django/template/context.py,django/template,69,
+django/template/context_processors.py,django/template,11,5 610 753 754 816 826 838 854 855
+django/template/defaultfilters.py,django/template,175,777 784 816 828 835 837 840 850 852 853 855
+django/template/defaulttags.py,django/template,234,5 744 777 778 780 784 794 809 816 826 827 840 846 850 854
+django/template/engine.py,django/template,40,529 769 773 777 778 783 784 833 847 862
+django/template/exceptions.py,django/template,2,
+django/template/library.py,django/template,17,777 783 840 842
+django/template/loader.py,django/template,55,769 783
+django/template/loader_tags.py,django/template,75,777 784 850
+django/template/loaders/__init__.py,django/template,0,
+django/template/loaders/app_directories.py,django/template,26,791 795
+django/template/loaders/base.py,django/template,14,769
+django/template/loaders/cached.py,django/template,39,769 773 789
+django/template/loaders/filesystem.py,django/template,25,529 769 789 817
+django/template/loaders/locmem.py,django/template,8,769 789
+django/template/response.py,django/template,29,744 785
+django/template/smartif.py,django/template,18,
+django/template/utils.py,django/template,17,2 5 529 847
+django/templatetags/__init__.py,django/templatetags,2,
+django/templatetags/cache.py,django/templatetags,17,500 509 769
+django/templatetags/i18n.py,django/templatetags,60,5 769 777 781 816 850 855
+django/templatetags/l10n.py,django/templatetags,10,769 816 837
+django/templatetags/static.py,django/templatetags,13,0 2 5 490 769 835 840
+django/templatetags/tz.py,django/templatetags,13,769 816 854
+django/test/__init__.py,django/test,18,803 807 808
+django/test/client.py,django/test,202,5 215 218 546 547 549 599 606 610 744 802 806 808 809 819 835 838 841 849
+django/test/html.py,django/test,29,840 849
+django/test/runner.py,django/test,148,0 563 610 802 808 827 861
+django/test/signals.py,django/test,67,2 5 215 218 223 224 225 228 229 235 242 483 490 498 500 529 535 563 597 606 610 732 733 741 769 782 795 809 816 837 838 845 854 855 859
+django/test/testcases.py,django/test,322,2 5 498 529 530 533 549 550 563 565 593 605 606 610 613 731 737 744 747 777 803 804 806 808 838 885
+django/test/utils.py,django/test,165,2 4 5 498 521 529 550 606 610 719 769 802 806 809 855 861
+django/urls/__init__.py,django/urls,2,810 811 812 813 814 815
+django/urls/base.py,django/urls,12,744 813 814 815 838 855
+django/urls/conf.py,django/urls,5,529 814 864
+django/urls/converters.py,django/urls,7,814
+django/urls/exceptions.py,django/urls,0,744
+django/urls/resolvers.py,django/urls,67,5 178 510 528 529 812 813 815 827 841 847 849 855 864
+django/urls/utils.py,django/urls,5,529 847 849 855
+django/utils/__init__.py,django/utils,0,
+django/utils/_os.py,django/utils,29,529 861
+django/utils/archive.py,django/utils,18,529
+django/utils/asyncio.py,django/utils,8,529
+django/utils/autoreload.py,django/utils,105,0 2 606 733 809 861
+django/utils/cache.py,django/utils,79,5 500 744 841 845 854 855
+django/utils/choices.py,django/utils,8,692 838
+django/utils/connection.py,django/utils,3,5
+django/utils/copy.py,django/utils,1,861
+django/utils/crypto.py,django/utils,51,5 833 835 862
+django/utils/csp.py,django/utils,5,838 840
+django/utils/datastructures.py,django/utils,101,
+django/utils/dateformat.py,django/utils,50,830 849 854 855
+django/utils/dateparse.py,django/utils,25,849 854
+django/utils/dates.py,django/utils,7,855
+django/utils/deconstruct.py,django/utils,8,861
+django/utils/decorators.py,django/utils,45,
+django/utils/deprecation.py,django/utils,56,749 842 862
+django/utils/duration.py,django/utils,3,
+django/utils/encoding.py,django/utils,73,838
+django/utils/feedgenerator.py,django/utils,71,742 835 863
+django/utils/formats.py,django/utils,51,5 816 828 838 848 855
+django/utils/functional.py,django/utils,127,833 862
+django/utils/hashable.py,django/utils,4,
+django/utils/html.py,django/utils,143,5 529 599 608 833 838 841 849 850 852
+django/utils/http.py,django/utils,105,827 849
+django/utils/inspect.py,django/utils,16,861
+django/utils/ipv6.py,django/utils,18,529 855
+django/utils/json.py,django/utils,1,
+django/utils/log.py,django/utils,62,5 498 529 550 565 833 847 862
+django/utils/lorem_ipsum.py,django/utils,2,
+django/utils/module_loading.py,django/utils,34,2
+django/utils/numberformat.py,django/utils,20,5 850
+django/utils/regex_helper.py,django/utils,17,838
+django/utils/safestring.py,django/utils,25,838
+django/utils/termcolors.py,django/utils,17,
+django/utils/text.py,django/utils,111,529 819 838 840 849 855
+django/utils/timesince.py,django/utils,34,840 854 855
+django/utils/timezone.py,django/utils,50,5
+django/utils/translation/__init__.py,django/utils,67,5 7 820 838 849 856 857 858 859
+django/utils/translation/reloader.py,django/utils,5,2 5 820 855 859
+django/utils/translation/template.py,django/utils,6,777 849 855
+django/utils/translation/trans_null.py,django/utils,27,5
+django/utils/translation/trans_real.py,django/utils,164,2 5 7 529 606 733 849 850 855
+django/utils/tree.py,django/utils,28,839
+django/utils/version.py,django/utils,41,0 833 849
+django/utils/warnings.py,django/utils,1,0
+django/utils/xmlutils.py,django/utils,4,849
+django/views/__init__.py,django/views,1,879
+django/views/csrf.py,django/views,32,5 744 754 769 779 785 855 861
+django/views/debug.py,django/views,238,0 5 744 769 780 809 816 827 835 847 849 852 854 861 871 873
+django/views/decorators/__init__.py,django/views,0,
+django/views/decorators/cache.py,django/views,30,750 821 832
+django/views/decorators/clickjacking.py,django/views,7,
+django/views/decorators/common.py,django/views,5,
+django/views/decorators/csp.py,django/views,3,
+django/views/decorators/csrf.py,django/views,16,754 832
+django/views/decorators/debug.py,django/views,15,744
+django/views/decorators/gzip.py,django/views,2,755 832
+django/views/decorators/http.py,django/views,37,744 756 816 821 832 841 845 854
+django/views/decorators/vary.py,django/views,8,821
+django/views/defaults.py,django/views,43,744 769 785 872
+django/views/generic/__init__.py,django/views,3,879 880 881 882 883
+django/views/generic/base.py,django/views,56,529 744 793 809 832 838 845
+django/views/generic/dates.py,django/views,44,5 529 610 686 744 816 854 855 879 881 883
+django/views/generic/detail.py,django/views,31,529 610 686 744 855 879
+django/views/generic/edit.py,django/views,43,529 735 740 744 879 881
+django/views/generic/list.py,django/views,29,529 596 686 744 855 879
+django/views/i18n.py,django/views,79,2 5 744 769 809 837 841 855 859 878
+django/views/static.py,django/views,66,744 769 785 817 841 855

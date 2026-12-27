@@ -1,0 +1,207 @@
+unit,container,activity,outgoing_unit_indices_zero_based
+scrapy/__init__.py,scrapy/[root],82,4 97 111 127 144
+scrapy/__main__.py,scrapy/[root],2,7
+scrapy/_addons.py,scrapy/[root],1,58 76 129 174 189
+scrapy/_extension.py,scrapy/[root],1,5 129 174
+scrapy/_logging/__init__.py,scrapy/_logging,1,129
+scrapy/_middleware.py,scrapy/[root],1,0 58 76 129 179 180 189 192
+scrapy/addons.py,scrapy/[root],24,2 76
+scrapy/cmdline.py,scrapy/[root],79,0 8 58 76 129 189 191 193
+scrapy/commands/__init__.py,scrapy/commands,46,0 58 76 84 97 129 133 134 174 180 192 204
+scrapy/commands/bench.py,scrapy/commands,14,0 8 97 113
+scrapy/commands/check.py,scrapy/commands,40,0 8 25 76 129 174 189
+scrapy/commands/complete.py,scrapy/commands,1,7 8 76 129 191
+scrapy/commands/crawl.py,scrapy/commands,51,8 76
+scrapy/commands/edit.py,scrapy/commands,15,8 76 134
+scrapy/commands/fetch.py,scrapy/commands,40,0 8 76 97 154 200
+scrapy/commands/genrequest.py,scrapy/commands,1,8 76 176
+scrapy/commands/genspider.py,scrapy/commands,48,0 8 13 76 134 168
+scrapy/commands/list.py,scrapy/commands,18,8 134
+scrapy/commands/parse.py,scrapy/commands,80,8 76 97 100 144 150 152 179 189 192 200
+scrapy/commands/runspider.py,scrapy/commands,49,8 76 134 200
+scrapy/commands/settings.py,scrapy/commands,20,0 2 8 58 76 129 134
+scrapy/commands/shell.py,scrapy/commands,65,0 8 54 58 76 97 131 154 200 204
+scrapy/commands/startproject.py,scrapy/commands,48,0 8 76 168
+scrapy/commands/version.py,scrapy/commands,21,0 8 169
+scrapy/commands/view.py,scrapy/commands,9,8 14 97 196
+scrapy/contracts/__init__.py,scrapy/contracts,41,0 76 97 189 192
+scrapy/contracts/default.py,scrapy/contracts,20,25 76 97
+scrapy/core/__init__.py,scrapy/core,0,
+scrapy/core/_http2/__init__.py,scrapy/core,1,
+scrapy/core/_http2/agent.py,scrapy/core,9,30 37 58 97 144
+scrapy/core/_http2/protocol.py,scrapy/core,8,31 58 76 97 144 156 166 180
+scrapy/core/_http2/stream.py,scrapy/core,11,0 30 58 76 97 99 133 156 185
+scrapy/core/_scraper.py,scrapy/core,3,0 33 58 76 97 100 116 119 132 133 171 179 180 188 189 192 200
+scrapy/core/_spidermw.py,scrapy/core,2,0 5 76 97 129 174 179 192
+scrapy/core/downloader/__init__.py,scrapy/core,108,0 36 38 58 76 97 124 129 132 133 171 178 179 185 189
+scrapy/core/downloader/_idna_patch.py,scrapy/core,1,
+scrapy/core/downloader/_middleware.py,scrapy/core,1,0 5 58 76 97 129 174 179 192
+scrapy/core/downloader/contextfactory.py,scrapy/core,60,53 58 76 129 155 166 189
+scrapy/core/downloader/handlers/__init__.py,scrapy/core,39,0 58 76 97 100 133 179 185 189 192
+scrapy/core/downloader/handlers/_aioftp.py,scrapy/core,6,42 58 76 97 100 166 185
+scrapy/core/downloader/handlers/_aiohttp.py,scrapy/core,9,0 42 58 76 97 156 166 192
+scrapy/core/downloader/handlers/_base_http.py,scrapy/core,4,44 58 129
+scrapy/core/downloader/handlers/_base_streaming.py,scrapy/core,14,0 41 58 76 97 133 156 171
+scrapy/core/downloader/handlers/_httpx.py,scrapy/core,24,0 42 58 76 97 156 166 192
+scrapy/core/downloader/handlers/base.py,scrapy/core,2,0 38 58 97
+scrapy/core/downloader/handlers/datauri.py,scrapy/core,6,0 44 97 125
+scrapy/core/downloader/handlers/file.py,scrapy/core,16,0 44 97 125 171
+scrapy/core/downloader/handlers/ftp.py,scrapy/core,39,0 44 58 76 97 125 156 179 185
+scrapy/core/downloader/handlers/http.py,scrapy/core,24,49 76
+scrapy/core/downloader/handlers/http11.py,scrapy/core,188,0 35 37 41 58 76 97 133 156 166 179 180 185
+scrapy/core/downloader/handlers/http2.py,scrapy/core,38,29 35 37 41 58 76 97 144 156 179 185
+scrapy/core/downloader/handlers/s3.py,scrapy/core,49,0 44 58 76 97 173 185 189
+scrapy/core/downloader/middleware.py,scrapy/core,49,36 76
+scrapy/core/downloader/tls.py,scrapy/core,40,76
+scrapy/core/engine.py,scrapy/core,241,0 32 34 55 58 76 97 100 116 129 132 133 144 167 171 179 180 188 189 192 193
+scrapy/core/scheduler.py,scrapy/core,74,58 75 100 123 144 149 174 179 189 192
+scrapy/core/scraper.py,scrapy/core,174,32 76
+scrapy/core/spidermw.py,scrapy/core,92,33 76
+scrapy/crawler.py,scrapy/[root],225,0 2 3 54 76 116 129 132 134 149 160 167 171 179 188 189 192 193 194 195
+scrapy/downloadermiddlewares/__init__.py,scrapy/downloadermiddlewares,1,
+scrapy/downloadermiddlewares/cookies.py,scrapy/downloadermiddlewares,20,0 58 76 97 98 100 178 185 195
+scrapy/downloadermiddlewares/defaultheaders.py,scrapy/downloadermiddlewares,5,0 58 97 178 192
+scrapy/downloadermiddlewares/downloadtimeout.py,scrapy/downloadermiddlewares,4,0 58 97 133 178 180
+scrapy/downloadermiddlewares/httpauth.py,scrapy/downloadermiddlewares,10,0 58 76 97 129 133 178 185 204
+scrapy/downloadermiddlewares/httpcache.py,scrapy/downloadermiddlewares,22,0 58 76 100 104 129 133 144 149 178 179 189 195
+scrapy/downloadermiddlewares/httpcompression.py,scrapy/downloadermiddlewares,61,0 58 76 97 125 133 149 153 156 171 178 180
+scrapy/downloadermiddlewares/httpproxy.py,scrapy/downloadermiddlewares,19,0 58 76 97 178 185
+scrapy/downloadermiddlewares/jsonvalidation.py,scrapy/downloadermiddlewares,2,0 58 76 97
+scrapy/downloadermiddlewares/offsite.py,scrapy/downloadermiddlewares,11,0 58 76 133 149 178 185
+scrapy/downloadermiddlewares/redirect.py,scrapy/downloadermiddlewares,38,0 58 76 97 129 133 140 159 178 185 192 196 204
+scrapy/downloadermiddlewares/retry.py,scrapy/downloadermiddlewares,42,0 58 76 97 100 129 178 189 192 196
+scrapy/downloadermiddlewares/robotstxt.py,scrapy/downloadermiddlewares,35,0 58 76 97 100 126 133 149 178 179 185 189 204
+scrapy/downloadermiddlewares/stats.py,scrapy/downloadermiddlewares,11,0 58 76 97 149 178 192 195 196
+scrapy/downloadermiddlewares/uriuserinfo.py,scrapy/downloadermiddlewares,1,0 185
+scrapy/downloadermiddlewares/useragent.py,scrapy/downloadermiddlewares,5,0 58 97 133 178 180
+scrapy/dupefilters.py,scrapy/[root],24,58 76 100 144 174 180 195
+scrapy/exceptions.py,scrapy/[root],29,97
+scrapy/exporters.py,scrapy/[root],68,111 192 197
+scrapy/extension.py,scrapy/[root],12,3 76
+scrapy/extensions/__init__.py,scrapy/extensions,1,
+scrapy/extensions/closespider.py,scrapy/extensions,15,0 58 76 97 133 171 179
+scrapy/extensions/corestats.py,scrapy/extensions,8,0 58 133 149
+scrapy/extensions/debug.py,scrapy/extensions,7,58 157 203
+scrapy/extensions/event_loop_lag.py,scrapy/extensions,1,0 58 76 133 171
+scrapy/extensions/feedexport.py,scrapy/extensions,163,0 58 76 77 91 129 133 158 171 173 174 179 189 192
+scrapy/extensions/httpcache.py,scrapy/extensions,45,97 100 129 144 185 191 192 195 196
+scrapy/extensions/logcount.py,scrapy/extensions,3,0 58 133 188
+scrapy/extensions/logstats.py,scrapy/extensions,6,0 58 76 133 149 171
+scrapy/extensions/memdebug.py,scrapy/extensions,4,0 58 76 133 149 203
+scrapy/extensions/memusage.py,scrapy/extensions,25,0 58 76 117 133 149 157 171 179 189
+scrapy/extensions/periodic_log.py,scrapy/extensions,11,0 58 76 133 149 171 197
+scrapy/extensions/postprocessing.py,scrapy/extensions,7,189
+scrapy/extensions/remote_control.py,scrapy/extensions,5,0 58 76 133 161 171
+scrapy/extensions/spiderstate.py,scrapy/extensions,7,0 58 76 133 174
+scrapy/extensions/statsmailer.py,scrapy/extensions,9,0 58 76 117 133 149 189
+scrapy/extensions/telnet.py,scrapy/extensions,27,0 58 76 133 157 193 203
+scrapy/extensions/throttle.py,scrapy/extensions,13,0 34 58 76 97 133 196
+scrapy/http/__init__.py,scrapy/http,10,99 100 101 102 103 104 105 106 107 108 109
+scrapy/http/cookies.py,scrapy/http,30,0 97 185
+scrapy/http/headers.py,scrapy/http,28,76 154
+scrapy/http/request/__init__.py,scrapy/http,97,0 58 97 99 176 192 195 203
+scrapy/http/request/form.py,scrapy/http,107,76 100 108 192
+scrapy/http/request/json_request.py,scrapy/http,20,100
+scrapy/http/request/rpc.py,scrapy/http,13,100 192
+scrapy/http/response/__init__.py,scrapy/http,71,76 99 100 112 127 203 204
+scrapy/http/response/body_file.py,scrapy/http,2,104
+scrapy/http/response/html.py,scrapy/http,10,108
+scrapy/http/response/json.py,scrapy/http,3,108
+scrapy/http/response/text.py,scrapy/http,98,76 100 104 112 127 192
+scrapy/http/response/xml.py,scrapy/http,9,108
+scrapy/interfaces.py,scrapy/[root],14,76
+scrapy/item.py,scrapy/[root],46,203
+scrapy/link.py,scrapy/[root],22,
+scrapy/linkextractors/__init__.py,scrapy/linkextractors,38,114
+scrapy/linkextractors/lxmlhtml.py,scrapy/linkextractors,55,0 97 112 113 185 189 192 204
+scrapy/loader/__init__.py,scrapy/loader,29,97 111 127
+scrapy/logformatter.py,scrapy/[root],39,0 58 97 192 195
+scrapy/mail.py,scrapy/[root],50,58 76 189 192 194
+scrapy/middleware.py,scrapy/[root],46,5 76
+scrapy/pipelines/__init__.py,scrapy/pipelines,19,0 5 76 129 171 174 179 192
+scrapy/pipelines/files.py,scrapy/pipelines,117,0 58 76 97 100 121 122 129 154 158 171 173 178 179 185 188 189 192 195
+scrapy/pipelines/images.py,scrapy/pipelines,81,58 76 97 100 120 122 179 192
+scrapy/pipelines/media.py,scrapy/pipelines,63,0 58 76 97 100 129 154 155 171 178 179 188 189 192 195
+scrapy/pqueues.py,scrapy/[root],34,0 34 58 189
+scrapy/resolver.py,scrapy/[root],29,58 154
+scrapy/responsetypes.py,scrapy/[root],32,97 189 192
+scrapy/robotstxt.py,scrapy/[root],21,0 58 76 192
+scrapy/selector/__init__.py,scrapy/selector,18,128
+scrapy/selector/unified.py,scrapy/selector,53,97 155 192 203
+scrapy/settings/__init__.py,scrapy/settings,79,76 130 162 189 192
+scrapy/settings/default_settings.py,scrapy/settings,258,76
+scrapy/shell.py,scrapy/[root],98,0 54 58 76 97 100 129 144 163 174 179 189 196
+scrapy/signalmanager.py,scrapy/[root],20,0 58 76 100 133 150 164 179 192
+scrapy/signals.py,scrapy/[root],23,
+scrapy/spiderloader.py,scrapy/[root],26,0 129 189 200
+scrapy/spidermiddlewares/__init__.py,scrapy/spidermiddlewares,1,
+scrapy/spidermiddlewares/base.py,scrapy/spidermiddlewares,7,0 58 97 178
+scrapy/spidermiddlewares/depth.py,scrapy/spidermiddlewares,18,0 58 97 136 149 178
+scrapy/spidermiddlewares/httperror.py,scrapy/spidermiddlewares,10,0 58 76 97 129 133 159 178
+scrapy/spidermiddlewares/metacopy.py,scrapy/spidermiddlewares,4,58 70 97 136
+scrapy/spidermiddlewares/referer.py,scrapy/spidermiddlewares,53,58 76 97 129 136 185 189 192 204
+scrapy/spidermiddlewares/start.py,scrapy/spidermiddlewares,1,0 136
+scrapy/spidermiddlewares/stickymeta.py,scrapy/spidermiddlewares,1,58 76 97 136
+scrapy/spidermiddlewares/urllength.py,scrapy/spidermiddlewares,12,58 76 97 136
+scrapy/spiders/__init__.py,scrapy/spiders,39,0 58 76 97 100 129 133 145 146 147 188 203 204
+scrapy/spiders/crawl.py,scrapy/spiders,41,58 76 97 100 112 113 144 179 180 192 200
+scrapy/spiders/feed.py,scrapy/spiders,18,76 97 127 144 186 200
+scrapy/spiders/sitemap.py,scrapy/spiders,36,0 58 76 97 100 125 126 133 144 153 156 165 185 204
+scrapy/squeues.py,scrapy/[root],18,0 58 195
+scrapy/statscollectors.py,scrapy/[root],15,0 58 178
+scrapy/utils/__init__.py,scrapy/utils,0,
+scrapy/utils/_benchserver.py,scrapy/utils,1,
+scrapy/utils/_colorize.py,scrapy/utils,1,
+scrapy/utils/_compression.py,scrapy/utils,24,97
+scrapy/utils/_datatypes.py,scrapy/utils,1,
+scrapy/utils/_deps_compat.py,scrapy/utils,14,
+scrapy/utils/_download_handlers.py,scrapy/utils,11,0 58 76 97 125 188
+scrapy/utils/_engine.py,scrapy/utils,1,54
+scrapy/utils/_ftp.py,scrapy/utils,3,
+scrapy/utils/_httpstatus.py,scrapy/utils,1,0 76 129 180
+scrapy/utils/_ossignals.py,scrapy/utils,1,
+scrapy/utils/_remote_control.py,scrapy/utils,1,129
+scrapy/utils/_secrets.py,scrapy/utils,1,189
+scrapy/utils/_shell.py,scrapy/utils,1,
+scrapy/utils/_signal.py,scrapy/utils,2,76 171 179 188 192
+scrapy/utils/_sitemap.py,scrapy/utils,4,76 126
+scrapy/utils/_ssl.py,scrapy/utils,1,129 155
+scrapy/utils/_stopmode.py,scrapy/utils,1,
+scrapy/utils/_template.py,scrapy/utils,1,
+scrapy/utils/_versions.py,scrapy/utils,0,130
+scrapy/utils/asyncgen.py,scrapy/utils,12,76 192
+scrapy/utils/asyncio.py,scrapy/utils,32,179 192 193
+scrapy/utils/benchserver.py,scrapy/utils,15,76 151
+scrapy/utils/boto.py,scrapy/utils,14,129
+scrapy/utils/conf.py,scrapy/utils,50,76 129 180 192
+scrapy/utils/console.py,scrapy/utils,27,76 163
+scrapy/utils/curl.py,scrapy/utils,21,
+scrapy/utils/datatypes.py,scrapy/utils,47,76 154
+scrapy/utils/decorators.py,scrapy/utils,13,76 171 179 192
+scrapy/utils/defer.py,scrapy/utils,102,76 100 171 188 192
+scrapy/utils/deprecate.py,scrapy/utils,41,76 192
+scrapy/utils/display.py,scrapy/utils,10,76 152
+scrapy/utils/engine.py,scrapy/utils,38,76 157
+scrapy/utils/ftp.py,scrapy/utils,14,76 158
+scrapy/utils/gz.py,scrapy/utils,44,76 153
+scrapy/utils/httpobj.py,scrapy/utils,6,97
+scrapy/utils/iterators.py,scrapy/utils,60,76 97 127
+scrapy/utils/job.py,scrapy/utils,4,76 174
+scrapy/utils/log.py,scrapy/utils,68,0 58 76 116 129 152 169 189
+scrapy/utils/misc.py,scrapy/utils,103,0 58 76 111 154
+scrapy/utils/ossignal.py,scrapy/utils,11,76 160
+scrapy/utils/project.py,scrapy/utils,32,76 129 174
+scrapy/utils/python.py,scrapy/utils,106,76
+scrapy/utils/reactor.py,scrapy/utils,51,76 171 179 189 192
+scrapy/utils/reactorless.py,scrapy/utils,5,171 193
+scrapy/utils/request.py,scrapy/utils,59,0 58 100 185 189 192
+scrapy/utils/response.py,scrapy/utils,66,76 97 99 105 108 125 189
+scrapy/utils/serialize.py,scrapy/utils,19,97
+scrapy/utils/signal.py,scrapy/utils,36,76 164
+scrapy/utils/sitemap.py,scrapy/utils,20,76 165
+scrapy/utils/spider.py,scrapy/utils,34,0 76 134 144 179 189 192
+scrapy/utils/ssl.py,scrapy/utils,24,76 169
+scrapy/utils/template.py,scrapy/utils,12,76 168
+scrapy/utils/trackref.py,scrapy/utils,19,
+scrapy/utils/url.py,scrapy/utils,86,0 76 97 185
+scrapy/utils/versions.py,scrapy/utils,10,76 169
