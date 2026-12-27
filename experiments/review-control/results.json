@@ -1,0 +1,7614 @@
+{
+  "370": {
+    "arms": {
+      "A": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 29291,
+          "mean": 29293.8,
+          "minimum": 29284,
+          "maximum": 29307
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 6413,
+          "mean": 6511,
+          "minimum": 6227,
+          "maximum": 6918
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 3,
+          "mean": 3,
+          "minimum": 3,
+          "maximum": 3
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 52252,
+          "mean": 51237.4,
+          "minimum": 48365,
+          "maximum": 52923
+        },
+        "files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "suspicion": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_claim_flags": 5,
+        "concerns": {
+          "n": 5,
+          "median": 16,
+          "mean": 17,
+          "minimum": 15,
+          "maximum": 19
+        },
+        "actionable": {
+          "n": 5,
+          "median": 11,
+          "mean": 10.6,
+          "minimum": 5,
+          "maximum": 14
+        },
+        "supported": {
+          "n": 5,
+          "median": 13,
+          "mean": 13.8,
+          "minimum": 11,
+          "maximum": 19
+        },
+        "additional": {
+          "n": 5,
+          "median": 11,
+          "mean": 12.6,
+          "minimum": 9,
+          "maximum": 18
+        },
+        "correct": {
+          "k": 15,
+          "n": 25,
+          "rate": 0.6
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 8,
+          "n": 25,
+          "rate": 0.32
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "verified_additional": 11
+      },
+      "B": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 187920,
+          "mean": 209589.4,
+          "minimum": 185276,
+          "maximum": 261240
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 8673,
+          "mean": 8758,
+          "minimum": 7909,
+          "maximum": 10006
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 17,
+          "mean": 17.2,
+          "minimum": 16,
+          "maximum": 19
+        },
+        "elapsed_ms": {
+          "n": 4,
+          "median": 65949.5,
+          "mean": 66140.5,
+          "minimum": 63698,
+          "maximum": 68965
+        },
+        "files": {
+          "n": 5,
+          "median": 18,
+          "mean": 15.4,
+          "minimum": 10,
+          "maximum": 19
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 13,
+          "mean": 10.4,
+          "minimum": 5,
+          "maximum": 14
+        },
+        "counterpart_ms": {
+          "n": 4,
+          "median": 12810.0,
+          "mean": 14718,
+          "minimum": 12722,
+          "maximum": 20530
+        },
+        "counterpart_call": {
+          "n": 5,
+          "median": 13,
+          "mean": 13.6,
+          "minimum": 11,
+          "maximum": 16
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "counterpart_lines": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "both_ends": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "partial": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "missed": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "full_given_both": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 16,
+          "mean": 16.6,
+          "minimum": 15,
+          "maximum": 19
+        },
+        "actionable": {
+          "n": 5,
+          "median": 12,
+          "mean": 12.2,
+          "minimum": 11,
+          "maximum": 14
+        },
+        "supported": {
+          "n": 5,
+          "median": 16,
+          "mean": 16,
+          "minimum": 15,
+          "maximum": 17
+        },
+        "additional": {
+          "n": 5,
+          "median": 13,
+          "mean": 13.2,
+          "minimum": 8,
+          "maximum": 18
+        },
+        "correct": {
+          "k": 25,
+          "n": 25,
+          "rate": 1.0
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "verified_additional": 22
+      },
+      "C": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 267498,
+          "mean": 250653.6,
+          "minimum": 181900,
+          "maximum": 272265
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 8200,
+          "mean": 8412.8,
+          "minimum": 7690,
+          "maximum": 9299
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 19,
+          "mean": 18.4,
+          "minimum": 15,
+          "maximum": 20
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 61578,
+          "mean": 63839.8,
+          "minimum": 59451,
+          "maximum": 70621
+        },
+        "files": {
+          "n": 5,
+          "median": 17,
+          "mean": 16.8,
+          "minimum": 15,
+          "maximum": 19
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 12,
+          "mean": 12.2,
+          "minimum": 11,
+          "maximum": 15
+        },
+        "counterpart_ms": {
+          "n": 5,
+          "median": 16686,
+          "mean": 14510.2,
+          "minimum": 10051,
+          "maximum": 17603
+        },
+        "counterpart_call": {
+          "n": 5,
+          "median": 14,
+          "mean": 12.4,
+          "minimum": 8,
+          "maximum": 16
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "counterpart_lines": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "both_ends": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "partial": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "missed": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "full_given_both": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 15,
+          "mean": 15.6,
+          "minimum": 13,
+          "maximum": 20
+        },
+        "actionable": {
+          "n": 5,
+          "median": 11,
+          "mean": 10.6,
+          "minimum": 9,
+          "maximum": 13
+        },
+        "supported": {
+          "n": 5,
+          "median": 13,
+          "mean": 14.4,
+          "minimum": 12,
+          "maximum": 20
+        },
+        "additional": {
+          "n": 5,
+          "median": 13,
+          "mean": 12.8,
+          "minimum": 9,
+          "maximum": 17
+        },
+        "correct": {
+          "k": 20,
+          "n": 25,
+          "rate": 0.8
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 5,
+          "n": 25,
+          "rate": 0.2
+        },
+        "verified_additional": 18
+      },
+      "D": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 200894,
+          "mean": 222319.2,
+          "minimum": 191078,
+          "maximum": 280028
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 10418,
+          "mean": 10337.8,
+          "minimum": 9729,
+          "maximum": 10873
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 20,
+          "mean": 20.4,
+          "minimum": 19,
+          "maximum": 22
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 76734,
+          "mean": 77065.6,
+          "minimum": 73239,
+          "maximum": 83234
+        },
+        "files": {
+          "n": 5,
+          "median": 17,
+          "mean": 18.4,
+          "minimum": 14,
+          "maximum": 22
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 12,
+          "mean": 13.6,
+          "minimum": 10,
+          "maximum": 18
+        },
+        "counterpart_ms": {
+          "n": 5,
+          "median": 14827,
+          "mean": 18129.8,
+          "minimum": 11425,
+          "maximum": 34440
+        },
+        "counterpart_call": {
+          "n": 5,
+          "median": 12,
+          "mean": 11.4,
+          "minimum": 10,
+          "maximum": 13
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "counterpart_lines": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "both_ends": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "partial": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "missed": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "full_given_both": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 14,
+          "mean": 14,
+          "minimum": 11,
+          "maximum": 17
+        },
+        "actionable": {
+          "n": 5,
+          "median": 9,
+          "mean": 9.4,
+          "minimum": 8,
+          "maximum": 11
+        },
+        "supported": {
+          "n": 5,
+          "median": 14,
+          "mean": 13,
+          "minimum": 9,
+          "maximum": 17
+        },
+        "additional": {
+          "n": 5,
+          "median": 11,
+          "mean": 11,
+          "minimum": 8,
+          "maximum": 16
+        },
+        "correct": {
+          "k": 23,
+          "n": 25,
+          "rate": 0.92
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "verified_additional": 18
+      },
+      "E": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 217972,
+          "mean": 219940.6,
+          "minimum": 192840,
+          "maximum": 245743
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 10310,
+          "mean": 10236.8,
+          "minimum": 9524,
+          "maximum": 11140
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 19,
+          "mean": 19.4,
+          "minimum": 17,
+          "maximum": 22
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 76592,
+          "mean": 76865.4,
+          "minimum": 72554,
+          "maximum": 82434
+        },
+        "files": {
+          "n": 5,
+          "median": 22,
+          "mean": 22.8,
+          "minimum": 18,
+          "maximum": 30
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 17,
+          "mean": 18,
+          "minimum": 13,
+          "maximum": 26
+        },
+        "counterpart_ms": {
+          "n": 5,
+          "median": 15106,
+          "mean": 15337.6,
+          "minimum": 10038,
+          "maximum": 19178
+        },
+        "counterpart_call": {
+          "n": 5,
+          "median": 11,
+          "mean": 11.6,
+          "minimum": 8,
+          "maximum": 15
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "counterpart_lines": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "both_ends": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "partial": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "missed": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "full_given_both": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 17,
+          "mean": 17,
+          "minimum": 14,
+          "maximum": 20
+        },
+        "actionable": {
+          "n": 5,
+          "median": 10,
+          "mean": 9.8,
+          "minimum": 8,
+          "maximum": 12
+        },
+        "supported": {
+          "n": 5,
+          "median": 15,
+          "mean": 15.4,
+          "minimum": 13,
+          "maximum": 18
+        },
+        "additional": {
+          "n": 5,
+          "median": 14,
+          "mean": 13.2,
+          "minimum": 8,
+          "maximum": 16
+        },
+        "correct": {
+          "k": 21,
+          "n": 25,
+          "rate": 0.84
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 4,
+          "n": 25,
+          "rate": 0.16
+        },
+        "verified_additional": 17
+      }
+    },
+    "differences": {
+      "E-D": {
+        "full": 0.0,
+        "partial": 0.0,
+        "both_ends": 0.0,
+        "outside_read": 0.0,
+        "correct": -0.08000000000000007,
+        "wrong": 0.0,
+        "unsupported": 0.0,
+        "unverifiable": 0.08,
+        "concerns": 3,
+        "input_tokens": 17078,
+        "output_tokens": -108,
+        "tool_calls": -1,
+        "elapsed_ms": -142,
+        "files": 5,
+        "outside_files": 5,
+        "counterpart_ms": 279,
+        "counterpart_call": -1
+      },
+      "C-B": {
+        "full": 0.0,
+        "partial": 0.0,
+        "both_ends": 0.0,
+        "outside_read": 0.0,
+        "correct": -0.19999999999999996,
+        "wrong": 0.0,
+        "unsupported": 0.0,
+        "unverifiable": 0.2,
+        "concerns": -1,
+        "input_tokens": 79578,
+        "output_tokens": -473,
+        "tool_calls": 2,
+        "elapsed_ms": -4371.5,
+        "files": -1,
+        "outside_files": -1,
+        "counterpart_ms": 3876.0,
+        "counterpart_call": 1
+      },
+      "D-B": {
+        "full": 0.0,
+        "partial": 0.0,
+        "both_ends": 0.0,
+        "outside_read": 0.0,
+        "correct": -0.07999999999999996,
+        "wrong": 0.0,
+        "unsupported": 0.0,
+        "unverifiable": 0.08,
+        "concerns": -2,
+        "input_tokens": 12974,
+        "output_tokens": 1745,
+        "tool_calls": 3,
+        "elapsed_ms": 10784.5,
+        "files": -1,
+        "outside_files": -1,
+        "counterpart_ms": 2017.0,
+        "counterpart_call": -1
+      },
+      "E-C": {
+        "full": 0.0,
+        "partial": 0.0,
+        "both_ends": 0.0,
+        "outside_read": 0.0,
+        "correct": 0.039999999999999925,
+        "wrong": 0.0,
+        "unsupported": 0.0,
+        "unverifiable": -0.04000000000000001,
+        "concerns": 2,
+        "input_tokens": -49526,
+        "output_tokens": 2110,
+        "tool_calls": 0,
+        "elapsed_ms": 15014,
+        "files": 5,
+        "outside_files": 5,
+        "counterpart_ms": -1580,
+        "counterpart_call": -3
+      },
+      "E-B": {
+        "full": 0.0,
+        "partial": 0.0,
+        "both_ends": 0.0,
+        "outside_read": 0.0,
+        "correct": -0.16000000000000003,
+        "wrong": 0.0,
+        "unsupported": 0.0,
+        "unverifiable": 0.16,
+        "concerns": 1,
+        "input_tokens": 30052,
+        "output_tokens": 1637,
+        "tool_calls": 2,
+        "elapsed_ms": 10642.5,
+        "files": 4,
+        "outside_files": 4,
+        "counterpart_ms": 2296.0,
+        "counterpart_call": -2
+      }
+    }
+  },
+  "457": {
+    "arms": {
+      "A": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 125641,
+          "mean": 117765.2,
+          "minimum": 68299,
+          "maximum": 136824
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 9684,
+          "mean": 9735.8,
+          "minimum": 8584,
+          "maximum": 10580
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 11,
+          "mean": 11.2,
+          "minimum": 9,
+          "maximum": 13
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 70718,
+          "mean": 72831.4,
+          "minimum": 68327,
+          "maximum": 78157
+        },
+        "files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 24,
+          "mean": 22.4,
+          "minimum": 14,
+          "maximum": 30
+        },
+        "actionable": {
+          "n": 5,
+          "median": 16,
+          "mean": 15.8,
+          "minimum": 8,
+          "maximum": 21
+        },
+        "supported": {
+          "n": 5,
+          "median": 16,
+          "mean": 15.6,
+          "minimum": 0,
+          "maximum": 26
+        },
+        "additional": {
+          "n": 5,
+          "median": 13,
+          "mean": 10.2,
+          "minimum": 0,
+          "maximum": 14
+        },
+        "correct": {
+          "k": 20,
+          "n": 25,
+          "rate": 0.8
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 4,
+          "n": 25,
+          "rate": 0.16
+        },
+        "verified_additional": 9
+      },
+      "B": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 192231,
+          "mean": 176097.2,
+          "minimum": 130384,
+          "maximum": 207342
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 9626,
+          "mean": 9791.8,
+          "minimum": 8228,
+          "maximum": 11224
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 17,
+          "mean": 16.4,
+          "minimum": 11,
+          "maximum": 19
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 72690,
+          "mean": 73068.6,
+          "minimum": 63231,
+          "maximum": 81907
+        },
+        "files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0.6,
+          "minimum": 0,
+          "maximum": 2
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 25,
+          "mean": 24,
+          "minimum": 20,
+          "maximum": 26
+        },
+        "actionable": {
+          "n": 5,
+          "median": 14,
+          "mean": 13.6,
+          "minimum": 11,
+          "maximum": 17
+        },
+        "supported": {
+          "n": 5,
+          "median": 18,
+          "mean": 12.8,
+          "minimum": 0,
+          "maximum": 24
+        },
+        "additional": {
+          "n": 5,
+          "median": 19,
+          "mean": 14.2,
+          "minimum": 0,
+          "maximum": 26
+        },
+        "correct": {
+          "k": 17,
+          "n": 25,
+          "rate": 0.68
+        },
+        "wrong": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 5,
+          "n": 25,
+          "rate": 0.2
+        },
+        "verified_additional": 8
+      },
+      "C": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 147655,
+          "mean": 175982.8,
+          "minimum": 138233,
+          "maximum": 232163
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 9732,
+          "mean": 9473.4,
+          "minimum": 8145,
+          "maximum": 10163
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 16,
+          "mean": 15.8,
+          "minimum": 14,
+          "maximum": 18
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 73904,
+          "mean": 70898.4,
+          "minimum": 62040,
+          "maximum": 75633
+        },
+        "files": {
+          "n": 5,
+          "median": 2,
+          "mean": 4,
+          "minimum": 0,
+          "maximum": 15
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 1,
+          "mean": 1.8,
+          "minimum": 0,
+          "maximum": 6
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 3,
+          "n": 5,
+          "rate": 0.6
+        },
+        "concerns": {
+          "n": 5,
+          "median": 27,
+          "mean": 26.8,
+          "minimum": 18,
+          "maximum": 32
+        },
+        "actionable": {
+          "n": 5,
+          "median": 15,
+          "mean": 14.6,
+          "minimum": 9,
+          "maximum": 19
+        },
+        "supported": {
+          "n": 5,
+          "median": 23,
+          "mean": 23.2,
+          "minimum": 17,
+          "maximum": 30
+        },
+        "additional": {
+          "n": 5,
+          "median": 21,
+          "mean": 21.8,
+          "minimum": 12,
+          "maximum": 32
+        },
+        "correct": {
+          "k": 24,
+          "n": 25,
+          "rate": 0.96
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "verified_additional": 19
+      },
+      "D": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 281151,
+          "mean": 321502.2,
+          "minimum": 224546,
+          "maximum": 429141
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 14000,
+          "mean": 13905.8,
+          "minimum": 11721,
+          "maximum": 16097
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 21,
+          "mean": 23.6,
+          "minimum": 19,
+          "maximum": 31
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 103437,
+          "mean": 104580.8,
+          "minimum": 89014,
+          "maximum": 120608
+        },
+        "files": {
+          "n": 5,
+          "median": 5,
+          "mean": 9.2,
+          "minimum": 1,
+          "maximum": 21
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 2,
+          "mean": 4.6,
+          "minimum": 1,
+          "maximum": 12
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 27,
+          "mean": 26.2,
+          "minimum": 17,
+          "maximum": 33
+        },
+        "actionable": {
+          "n": 5,
+          "median": 16,
+          "mean": 14.8,
+          "minimum": 9,
+          "maximum": 23
+        },
+        "supported": {
+          "n": 5,
+          "median": 11,
+          "mean": 14.6,
+          "minimum": 0,
+          "maximum": 29
+        },
+        "additional": {
+          "n": 5,
+          "median": 15,
+          "mean": 18.8,
+          "minimum": 14,
+          "maximum": 32
+        },
+        "correct": {
+          "k": 22,
+          "n": 25,
+          "rate": 0.88
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "verified_additional": 16
+      },
+      "E": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 257051,
+          "mean": 320469.6,
+          "minimum": 176337,
+          "maximum": 608635
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 13501,
+          "mean": 13054.8,
+          "minimum": 11516,
+          "maximum": 14136
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 20,
+          "mean": 23.2,
+          "minimum": 16,
+          "maximum": 35
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 98948,
+          "mean": 97092.4,
+          "minimum": 84059,
+          "maximum": 106449
+        },
+        "files": {
+          "n": 5,
+          "median": 3,
+          "mean": 7.6,
+          "minimum": 1,
+          "maximum": 27
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 1,
+          "mean": 1.8,
+          "minimum": 0,
+          "maximum": 6
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 1,
+          "n": 5,
+          "rate": 0.2
+        },
+        "outside_read": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "concerns": {
+          "n": 5,
+          "median": 25,
+          "mean": 22.8,
+          "minimum": 17,
+          "maximum": 26
+        },
+        "actionable": {
+          "n": 5,
+          "median": 14,
+          "mean": 14.2,
+          "minimum": 11,
+          "maximum": 18
+        },
+        "supported": {
+          "n": 5,
+          "median": 22,
+          "mean": 19.6,
+          "minimum": 10,
+          "maximum": 23
+        },
+        "additional": {
+          "n": 5,
+          "median": 13,
+          "mean": 14.4,
+          "minimum": 9,
+          "maximum": 24
+        },
+        "correct": {
+          "k": 21,
+          "n": 25,
+          "rate": 0.84
+        },
+        "wrong": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "unsupported": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "unverifiable": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "verified_additional": 14
+      }
+    },
+    "differences": {
+      "E-D": {
+        "outside_read": -0.19999999999999996,
+        "correct": -0.040000000000000036,
+        "wrong": 0.08,
+        "unsupported": 0.04,
+        "unverifiable": -0.08,
+        "concerns": -2,
+        "input_tokens": -24100,
+        "output_tokens": -499,
+        "tool_calls": -1,
+        "elapsed_ms": -4489,
+        "files": -2,
+        "outside_files": -1
+      },
+      "C-B": {
+        "outside_read": 0.6,
+        "correct": 0.2799999999999999,
+        "wrong": -0.08,
+        "unsupported": -0.04,
+        "unverifiable": -0.16,
+        "concerns": 2,
+        "input_tokens": -44576,
+        "output_tokens": 106,
+        "tool_calls": -1,
+        "elapsed_ms": 1214,
+        "files": 2,
+        "outside_files": 1
+      },
+      "D-B": {
+        "outside_read": 1.0,
+        "correct": 0.19999999999999996,
+        "wrong": -0.08,
+        "unsupported": 0.0,
+        "unverifiable": -0.12000000000000001,
+        "concerns": 2,
+        "input_tokens": 88920,
+        "output_tokens": 4374,
+        "tool_calls": 4,
+        "elapsed_ms": 30747,
+        "files": 5,
+        "outside_files": 2
+      },
+      "E-C": {
+        "outside_read": 0.20000000000000007,
+        "correct": -0.12,
+        "wrong": 0.08,
+        "unsupported": 0.08,
+        "unverifiable": -0.04,
+        "concerns": -2,
+        "input_tokens": 109396,
+        "output_tokens": 3769,
+        "tool_calls": 4,
+        "elapsed_ms": 25044,
+        "files": 1,
+        "outside_files": 0
+      },
+      "E-B": {
+        "outside_read": 0.8,
+        "correct": 0.15999999999999992,
+        "wrong": 0.0,
+        "unsupported": 0.04,
+        "unverifiable": -0.2,
+        "concerns": 0,
+        "input_tokens": 64820,
+        "output_tokens": 3875,
+        "tool_calls": 3,
+        "elapsed_ms": 26258,
+        "files": 3,
+        "outside_files": 1
+      }
+    }
+  },
+  "943": {
+    "arms": {
+      "A": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 27232,
+          "mean": 27235,
+          "minimum": 27219,
+          "maximum": 27252
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 3974,
+          "mean": 3867.2,
+          "minimum": 3248,
+          "maximum": 4461
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 3,
+          "mean": 3,
+          "minimum": 3,
+          "maximum": 3
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 29789,
+          "mean": 29796.6,
+          "minimum": 26086,
+          "maximum": 33571
+        },
+        "files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 6,
+          "mean": 6.2,
+          "minimum": 5,
+          "maximum": 8
+        },
+        "actionable": {
+          "n": 5,
+          "median": 2,
+          "mean": 1.6,
+          "minimum": 0,
+          "maximum": 2
+        },
+        "supported": {
+          "n": 5,
+          "median": 5,
+          "mean": 5.6,
+          "minimum": 5,
+          "maximum": 7
+        },
+        "additional": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "correct": {
+          "k": 22,
+          "n": 25,
+          "rate": 0.88
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "unverifiable": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "verified_additional": 0
+      },
+      "B": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 94177,
+          "mean": 107959.6,
+          "minimum": 86645,
+          "maximum": 144497
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 4251,
+          "mean": 4359.4,
+          "minimum": 3692,
+          "maximum": 5051
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 7,
+          "mean": 7.8,
+          "minimum": 5,
+          "maximum": 10
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 33371,
+          "mean": 33678.2,
+          "minimum": 28598,
+          "maximum": 38877
+        },
+        "files": {
+          "n": 5,
+          "median": 4,
+          "mean": 4.2,
+          "minimum": 0,
+          "maximum": 9
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 2,
+          "mean": 1.8,
+          "minimum": 0,
+          "maximum": 3
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "concerns": {
+          "n": 5,
+          "median": 4,
+          "mean": 4,
+          "minimum": 1,
+          "maximum": 6
+        },
+        "actionable": {
+          "n": 5,
+          "median": 1,
+          "mean": 1,
+          "minimum": 0,
+          "maximum": 2
+        },
+        "supported": {
+          "n": 5,
+          "median": 3,
+          "mean": 3.4,
+          "minimum": 1,
+          "maximum": 6
+        },
+        "additional": {
+          "n": 5,
+          "median": 1,
+          "mean": 0.8,
+          "minimum": 0,
+          "maximum": 2
+        },
+        "correct": {
+          "k": 13,
+          "n": 18,
+          "rate": 0.7222222222222222
+        },
+        "wrong": {
+          "k": 0,
+          "n": 18,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 3,
+          "n": 18,
+          "rate": 0.16666666666666666
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 18,
+          "rate": 0.1111111111111111
+        },
+        "verified_additional": 1
+      },
+      "D": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 198812,
+          "mean": 210929,
+          "minimum": 163619,
+          "maximum": 272397
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 7325,
+          "mean": 7270.2,
+          "minimum": 6589,
+          "maximum": 7924
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 17,
+          "mean": 18,
+          "minimum": 16,
+          "maximum": 20
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 52925,
+          "mean": 52579.2,
+          "minimum": 47305,
+          "maximum": 56399
+        },
+        "files": {
+          "n": 5,
+          "median": 10,
+          "mean": 11,
+          "minimum": 9,
+          "maximum": 14
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 4,
+          "mean": 4.8,
+          "minimum": 2,
+          "maximum": 8
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 5,
+          "mean": 4.4,
+          "minimum": 3,
+          "maximum": 5
+        },
+        "actionable": {
+          "n": 5,
+          "median": 1,
+          "mean": 1,
+          "minimum": 0,
+          "maximum": 2
+        },
+        "supported": {
+          "n": 5,
+          "median": 4,
+          "mean": 3.4,
+          "minimum": 0,
+          "maximum": 5
+        },
+        "additional": {
+          "n": 5,
+          "median": 0,
+          "mean": 0.2,
+          "minimum": 0,
+          "maximum": 1
+        },
+        "correct": {
+          "k": 21,
+          "n": 22,
+          "rate": 0.9545454545454546
+        },
+        "wrong": {
+          "k": 0,
+          "n": 22,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 22,
+          "rate": 0.045454545454545456
+        },
+        "unverifiable": {
+          "k": 0,
+          "n": 22,
+          "rate": 0.0
+        },
+        "verified_additional": 1
+      }
+    },
+    "differences": {
+      "D-B": {
+        "outside_read": 0.19999999999999996,
+        "correct": 0.23232323232323238,
+        "wrong": 0.0,
+        "unsupported": -0.1212121212121212,
+        "unverifiable": -0.1111111111111111,
+        "concerns": 1,
+        "input_tokens": 104635,
+        "output_tokens": 3074,
+        "tool_calls": 10,
+        "elapsed_ms": 19554,
+        "files": 6,
+        "outside_files": 2
+      }
+    }
+  },
+  "2214": {
+    "arms": {
+      "A": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 157419,
+          "mean": 144253.8,
+          "minimum": 44082,
+          "maximum": 188643
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 10202,
+          "mean": 9836.6,
+          "minimum": 8064,
+          "maximum": 10956
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 11,
+          "mean": 10.4,
+          "minimum": 6,
+          "maximum": 12
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 77909,
+          "mean": 75093.2,
+          "minimum": 61826,
+          "maximum": 83322
+        },
+        "files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 17,
+          "mean": 17.2,
+          "minimum": 11,
+          "maximum": 22
+        },
+        "actionable": {
+          "n": 5,
+          "median": 13,
+          "mean": 12.8,
+          "minimum": 11,
+          "maximum": 16
+        },
+        "supported": {
+          "n": 5,
+          "median": 12,
+          "mean": 12.8,
+          "minimum": 7,
+          "maximum": 18
+        },
+        "additional": {
+          "n": 5,
+          "median": 16,
+          "mean": 15.6,
+          "minimum": 11,
+          "maximum": 18
+        },
+        "correct": {
+          "k": 18,
+          "n": 25,
+          "rate": 0.72
+        },
+        "wrong": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unsupported": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "unverifiable": {
+          "k": 4,
+          "n": 25,
+          "rate": 0.16
+        },
+        "verified_additional": 17
+      },
+      "B": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 246779,
+          "mean": 283844.2,
+          "minimum": 229708,
+          "maximum": 415679
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 9513,
+          "mean": 9778.8,
+          "minimum": 9038,
+          "maximum": 11131
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 18,
+          "mean": 18,
+          "minimum": 17,
+          "maximum": 19
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 73794,
+          "mean": 84631.6,
+          "minimum": 70309,
+          "maximum": 124376
+        },
+        "files": {
+          "n": 5,
+          "median": 20,
+          "mean": 20.2,
+          "minimum": 18,
+          "maximum": 23
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 13,
+          "mean": 12.6,
+          "minimum": 11,
+          "maximum": 14
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 14,
+          "mean": 14.8,
+          "minimum": 12,
+          "maximum": 18
+        },
+        "actionable": {
+          "n": 5,
+          "median": 10,
+          "mean": 10.2,
+          "minimum": 9,
+          "maximum": 11
+        },
+        "supported": {
+          "n": 5,
+          "median": 12,
+          "mean": 11.8,
+          "minimum": 10,
+          "maximum": 14
+        },
+        "additional": {
+          "n": 5,
+          "median": 14,
+          "mean": 14.4,
+          "minimum": 12,
+          "maximum": 18
+        },
+        "correct": {
+          "k": 22,
+          "n": 25,
+          "rate": 0.88
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 3,
+          "n": 25,
+          "rate": 0.12
+        },
+        "verified_additional": 22
+      },
+      "D": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 367513,
+          "mean": 376865.4,
+          "minimum": 317468,
+          "maximum": 429417
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 12728,
+          "mean": 13023,
+          "minimum": 11713,
+          "maximum": 14307
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 25,
+          "mean": 26.8,
+          "minimum": 24,
+          "maximum": 32
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 102565,
+          "mean": 155262.2,
+          "minimum": 91974,
+          "maximum": 382907
+        },
+        "files": {
+          "n": 5,
+          "median": 22,
+          "mean": 20.8,
+          "minimum": 15,
+          "maximum": 24
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 13,
+          "mean": 12.4,
+          "minimum": 7,
+          "maximum": 15
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 16,
+          "mean": 16.4,
+          "minimum": 15,
+          "maximum": 19
+        },
+        "actionable": {
+          "n": 5,
+          "median": 12,
+          "mean": 12.6,
+          "minimum": 12,
+          "maximum": 14
+        },
+        "supported": {
+          "n": 5,
+          "median": 14,
+          "mean": 14.4,
+          "minimum": 13,
+          "maximum": 16
+        },
+        "additional": {
+          "n": 5,
+          "median": 16,
+          "mean": 14.6,
+          "minimum": 9,
+          "maximum": 17
+        },
+        "correct": {
+          "k": 23,
+          "n": 25,
+          "rate": 0.92
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "verified_additional": 19
+      }
+    },
+    "differences": {
+      "D-B": {
+        "outside_read": 0.0,
+        "correct": 0.040000000000000036,
+        "wrong": 0.0,
+        "unsupported": 0.04,
+        "unverifiable": -0.07999999999999999,
+        "concerns": 2,
+        "input_tokens": 120734,
+        "output_tokens": 3215,
+        "tool_calls": 7,
+        "elapsed_ms": 28771,
+        "files": 2,
+        "outside_files": 0
+      }
+    }
+  },
+  "2663": {
+    "arms": {
+      "A": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 356110,
+          "mean": 344591.8,
+          "minimum": 284858,
+          "maximum": 388383
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 11366,
+          "mean": 12419,
+          "minimum": 10565,
+          "maximum": 16529
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 17,
+          "mean": 16.2,
+          "minimum": 13,
+          "maximum": 19
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 88590,
+          "mean": 94369,
+          "minimum": 79719,
+          "maximum": 125033
+        },
+        "files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 23,
+          "mean": 24.4,
+          "minimum": 19,
+          "maximum": 32
+        },
+        "actionable": {
+          "n": 5,
+          "median": 16,
+          "mean": 15,
+          "minimum": 7,
+          "maximum": 27
+        },
+        "supported": {
+          "n": 5,
+          "median": 0,
+          "mean": 5.4,
+          "minimum": 0,
+          "maximum": 19
+        },
+        "additional": {
+          "n": 5,
+          "median": 22,
+          "mean": 19.8,
+          "minimum": 0,
+          "maximum": 32
+        },
+        "correct": {
+          "k": 22,
+          "n": 25,
+          "rate": 0.88
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "unverifiable": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "verified_additional": 18
+      },
+      "B": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 666638,
+          "mean": 739257.2,
+          "minimum": 436829,
+          "maximum": 1219512
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 12359,
+          "mean": 13411.2,
+          "minimum": 10413,
+          "maximum": 17001
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 26,
+          "mean": 26.8,
+          "minimum": 22,
+          "maximum": 35
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 94319,
+          "mean": 100964.4,
+          "minimum": 78041,
+          "maximum": 131284
+        },
+        "files": {
+          "n": 5,
+          "median": 6,
+          "mean": 13.4,
+          "minimum": 4,
+          "maximum": 27
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 3,
+          "mean": 9.4,
+          "minimum": 2,
+          "maximum": 20
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 23,
+          "mean": 22.8,
+          "minimum": 20,
+          "maximum": 25
+        },
+        "actionable": {
+          "n": 5,
+          "median": 20,
+          "mean": 18.4,
+          "minimum": 14,
+          "maximum": 20
+        },
+        "supported": {
+          "n": 5,
+          "median": 20,
+          "mean": 15.2,
+          "minimum": 0,
+          "maximum": 21
+        },
+        "additional": {
+          "n": 5,
+          "median": 22,
+          "mean": 18.2,
+          "minimum": 0,
+          "maximum": 24
+        },
+        "correct": {
+          "k": 20,
+          "n": 25,
+          "rate": 0.8
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 3,
+          "n": 25,
+          "rate": 0.12
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "verified_additional": 15
+      },
+      "C": {
+        "planned": 5,
+        "reviewed": 4,
+        "infrastructure_failures": 1,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 4,
+          "median": 559597.0,
+          "mean": 613360.5,
+          "minimum": 509892,
+          "maximum": 824356
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 4,
+          "median": 12842.0,
+          "mean": 13243.25,
+          "minimum": 11412,
+          "maximum": 15877
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 4,
+          "median": 25.5,
+          "mean": 25.5,
+          "minimum": 21,
+          "maximum": 30
+        },
+        "elapsed_ms": {
+          "n": 4,
+          "median": 98209.5,
+          "mean": 100202.5,
+          "minimum": 85987,
+          "maximum": 118404
+        },
+        "files": {
+          "n": 4,
+          "median": 8.0,
+          "mean": 9,
+          "minimum": 3,
+          "maximum": 17
+        },
+        "outside_files": {
+          "n": 4,
+          "median": 3.5,
+          "mean": 4,
+          "minimum": 1,
+          "maximum": 8
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 4,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 4,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 4,
+          "n": 4,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 4,
+          "median": 24.0,
+          "mean": 24.25,
+          "minimum": 17,
+          "maximum": 32
+        },
+        "actionable": {
+          "n": 4,
+          "median": 13.5,
+          "mean": 15,
+          "minimum": 11,
+          "maximum": 22
+        },
+        "supported": {
+          "n": 4,
+          "median": 7.5,
+          "mean": 8.5,
+          "minimum": 0,
+          "maximum": 19
+        },
+        "additional": {
+          "n": 4,
+          "median": 18.0,
+          "mean": 15.5,
+          "minimum": 0,
+          "maximum": 26
+        },
+        "correct": {
+          "k": 18,
+          "n": 20,
+          "rate": 0.9
+        },
+        "wrong": {
+          "k": 0,
+          "n": 20,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 2,
+          "n": 20,
+          "rate": 0.1
+        },
+        "unverifiable": {
+          "k": 0,
+          "n": 20,
+          "rate": 0.0
+        },
+        "verified_additional": 13
+      },
+      "D": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 1404605,
+          "mean": 1488165.6,
+          "minimum": 1115872,
+          "maximum": 1841521
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 22068,
+          "mean": 21298.8,
+          "minimum": 18568,
+          "maximum": 23315
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 39,
+          "mean": 41.2,
+          "minimum": 36,
+          "maximum": 47
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 164039,
+          "mean": 220208.8,
+          "minimum": 143713,
+          "maximum": 473061
+        },
+        "files": {
+          "n": 5,
+          "median": 15,
+          "mean": 14,
+          "minimum": 10,
+          "maximum": 18
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 5,
+          "mean": 6.2,
+          "minimum": 3,
+          "maximum": 11
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 23,
+          "mean": 22.6,
+          "minimum": 17,
+          "maximum": 27
+        },
+        "actionable": {
+          "n": 5,
+          "median": 14,
+          "mean": 13.2,
+          "minimum": 9,
+          "maximum": 18
+        },
+        "supported": {
+          "n": 5,
+          "median": 6,
+          "mean": 8.4,
+          "minimum": 0,
+          "maximum": 21
+        },
+        "additional": {
+          "n": 5,
+          "median": 17,
+          "mean": 12.8,
+          "minimum": 0,
+          "maximum": 26
+        },
+        "correct": {
+          "k": 22,
+          "n": 25,
+          "rate": 0.88
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "verified_additional": 12
+      },
+      "E": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 1410542,
+          "mean": 1492773,
+          "minimum": 1086755,
+          "maximum": 2006186
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 20332,
+          "mean": 21007.8,
+          "minimum": 18733,
+          "maximum": 26240
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 41,
+          "mean": 41,
+          "minimum": 33,
+          "maximum": 52
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 153845,
+          "mean": 160933.4,
+          "minimum": 148080,
+          "maximum": 198939
+        },
+        "files": {
+          "n": 5,
+          "median": 19,
+          "mean": 22.2,
+          "minimum": 14,
+          "maximum": 33
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 8,
+          "mean": 12.8,
+          "minimum": 6,
+          "maximum": 22
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 23,
+          "mean": 21.2,
+          "minimum": 16,
+          "maximum": 25
+        },
+        "actionable": {
+          "n": 5,
+          "median": 11,
+          "mean": 12.2,
+          "minimum": 8,
+          "maximum": 19
+        },
+        "supported": {
+          "n": 5,
+          "median": 0,
+          "mean": 3.4,
+          "minimum": 0,
+          "maximum": 14
+        },
+        "additional": {
+          "n": 5,
+          "median": 0,
+          "mean": 9.6,
+          "minimum": 0,
+          "maximum": 25
+        },
+        "correct": {
+          "k": 24,
+          "n": 25,
+          "rate": 0.96
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "verified_additional": 9
+      }
+    },
+    "differences": {
+      "E-D": {
+        "outside_read": 0.0,
+        "correct": 0.07999999999999996,
+        "wrong": 0.0,
+        "unsupported": -0.04,
+        "unverifiable": -0.04,
+        "concerns": 0,
+        "input_tokens": 5937,
+        "output_tokens": -1736,
+        "tool_calls": 2,
+        "elapsed_ms": -10194,
+        "files": 4,
+        "outside_files": 3
+      },
+      "D-B": {
+        "outside_read": 0.0,
+        "correct": 0.07999999999999996,
+        "wrong": 0.0,
+        "unsupported": -0.07999999999999999,
+        "unverifiable": 0.0,
+        "concerns": 0,
+        "input_tokens": 737967,
+        "output_tokens": 9709,
+        "tool_calls": 13,
+        "elapsed_ms": 69720,
+        "files": 9,
+        "outside_files": 2
+      },
+      "E-B": {
+        "outside_read": 0.0,
+        "correct": 0.15999999999999992,
+        "wrong": 0.0,
+        "unsupported": -0.12,
+        "unverifiable": -0.04,
+        "concerns": 0,
+        "input_tokens": 743904,
+        "output_tokens": 7973,
+        "tool_calls": 15,
+        "elapsed_ms": 59526,
+        "files": 13,
+        "outside_files": 5
+      }
+    }
+  },
+  "3455": {
+    "arms": {
+      "A": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 160358,
+          "mean": 186063,
+          "minimum": 152843,
+          "maximum": 249501
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 14940,
+          "mean": 15442.8,
+          "minimum": 12819,
+          "maximum": 17877
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 16,
+          "mean": 16,
+          "minimum": 15,
+          "maximum": 17
+        },
+        "elapsed_ms": {
+          "n": 3,
+          "median": 125934,
+          "mean": 119004,
+          "minimum": 96674,
+          "maximum": 134404
+        },
+        "files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "suspicion": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "outside_claim_flags": 1,
+        "concerns": {
+          "n": 5,
+          "median": 27,
+          "mean": 25.4,
+          "minimum": 19,
+          "maximum": 29
+        },
+        "actionable": {
+          "n": 5,
+          "median": 19,
+          "mean": 19.8,
+          "minimum": 17,
+          "maximum": 24
+        },
+        "supported": {
+          "n": 5,
+          "median": 20,
+          "mean": 21.2,
+          "minimum": 15,
+          "maximum": 26
+        },
+        "additional": {
+          "n": 5,
+          "median": 25,
+          "mean": 22.2,
+          "minimum": 17,
+          "maximum": 26
+        },
+        "correct": {
+          "k": 22,
+          "n": 25,
+          "rate": 0.88
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "verified_additional": 21
+      },
+      "B": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 400895,
+          "mean": 392310,
+          "minimum": 243025,
+          "maximum": 520204
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 12078,
+          "mean": 11156.6,
+          "minimum": 6975,
+          "maximum": 12385
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 22,
+          "mean": 21.6,
+          "minimum": 20,
+          "maximum": 23
+        },
+        "elapsed_ms": {
+          "n": 4,
+          "median": 92805.0,
+          "mean": 92970.5,
+          "minimum": 89499,
+          "maximum": 96773
+        },
+        "files": {
+          "n": 5,
+          "median": 10,
+          "mean": 16,
+          "minimum": 9,
+          "maximum": 39
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 6,
+          "mean": 10.6,
+          "minimum": 4,
+          "maximum": 32
+        },
+        "counterpart_ms": {
+          "n": 2,
+          "median": 59267.0,
+          "mean": 59267,
+          "minimum": 55241,
+          "maximum": 63293
+        },
+        "counterpart_call": {
+          "n": 2,
+          "median": 17.5,
+          "mean": 17.5,
+          "minimum": 15,
+          "maximum": 20
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "counterpart_lines": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "both_ends": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "partial": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "missed": {
+          "k": 1,
+          "n": 5,
+          "rate": 0.2
+        },
+        "full_given_both": {
+          "k": 2,
+          "n": 2,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 19,
+          "mean": 19.4,
+          "minimum": 17,
+          "maximum": 21
+        },
+        "actionable": {
+          "n": 5,
+          "median": 14,
+          "mean": 12.6,
+          "minimum": 9,
+          "maximum": 14
+        },
+        "supported": {
+          "n": 5,
+          "median": 16,
+          "mean": 15.2,
+          "minimum": 11,
+          "maximum": 17
+        },
+        "additional": {
+          "n": 5,
+          "median": 19,
+          "mean": 17.6,
+          "minimum": 14,
+          "maximum": 20
+        },
+        "correct": {
+          "k": 21,
+          "n": 25,
+          "rate": 0.84
+        },
+        "wrong": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "verified_additional": 16
+      },
+      "C": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 382455,
+          "mean": 367480.2,
+          "minimum": 273466,
+          "maximum": 443395
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 12600,
+          "mean": 13221,
+          "minimum": 8906,
+          "maximum": 19759
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 24,
+          "mean": 24.6,
+          "minimum": 20,
+          "maximum": 30
+        },
+        "elapsed_ms": {
+          "n": 4,
+          "median": 96557.0,
+          "mean": 106737.25,
+          "minimum": 88523,
+          "maximum": 145312
+        },
+        "files": {
+          "n": 5,
+          "median": 14,
+          "mean": 15,
+          "minimum": 3,
+          "maximum": 26
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 9,
+          "mean": 10.8,
+          "minimum": 2,
+          "maximum": 19
+        },
+        "counterpart_ms": {
+          "n": 1,
+          "median": 76262,
+          "mean": 76262,
+          "minimum": 76262,
+          "maximum": 76262
+        },
+        "counterpart_call": {
+          "n": 2,
+          "median": 16.0,
+          "mean": 16,
+          "minimum": 14,
+          "maximum": 18
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "counterpart_lines": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "both_ends": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "partial": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4
+        },
+        "missed": {
+          "k": 1,
+          "n": 5,
+          "rate": 0.2
+        },
+        "full_given_both": {
+          "k": 2,
+          "n": 2,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 20,
+          "mean": 19.8,
+          "minimum": 17,
+          "maximum": 23
+        },
+        "actionable": {
+          "n": 5,
+          "median": 13,
+          "mean": 12.2,
+          "minimum": 10,
+          "maximum": 14
+        },
+        "supported": {
+          "n": 5,
+          "median": 15,
+          "mean": 15.2,
+          "minimum": 11,
+          "maximum": 19
+        },
+        "additional": {
+          "n": 5,
+          "median": 14,
+          "mean": 15.4,
+          "minimum": 10,
+          "maximum": 22
+        },
+        "correct": {
+          "k": 20,
+          "n": 25,
+          "rate": 0.8
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 4,
+          "n": 25,
+          "rate": 0.16
+        },
+        "verified_additional": 17
+      },
+      "D": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 825973,
+          "mean": 821524.4,
+          "minimum": 480472,
+          "maximum": 1138088
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 21673,
+          "mean": 20741.8,
+          "minimum": 14550,
+          "maximum": 23328
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 42,
+          "mean": 42.2,
+          "minimum": 31,
+          "maximum": 56
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 161233,
+          "mean": 157701.4,
+          "minimum": 106735,
+          "maximum": 183388
+        },
+        "files": {
+          "n": 5,
+          "median": 29,
+          "mean": 28.4,
+          "minimum": 13,
+          "maximum": 43
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 21,
+          "mean": 20.2,
+          "minimum": 12,
+          "maximum": 29
+        },
+        "counterpart_ms": {
+          "n": 5,
+          "median": 58651,
+          "mean": 57947.2,
+          "minimum": 52855,
+          "maximum": 62300
+        },
+        "counterpart_call": {
+          "n": 5,
+          "median": 20,
+          "mean": 22.6,
+          "minimum": 18,
+          "maximum": 29
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "counterpart_lines": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "both_ends": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "partial": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "missed": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "full_given_both": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 20,
+          "mean": 19,
+          "minimum": 16,
+          "maximum": 21
+        },
+        "actionable": {
+          "n": 5,
+          "median": 12,
+          "mean": 13,
+          "minimum": 10,
+          "maximum": 16
+        },
+        "supported": {
+          "n": 5,
+          "median": 14,
+          "mean": 13.6,
+          "minimum": 10,
+          "maximum": 15
+        },
+        "additional": {
+          "n": 5,
+          "median": 14,
+          "mean": 14.4,
+          "minimum": 10,
+          "maximum": 20
+        },
+        "correct": {
+          "k": 19,
+          "n": 25,
+          "rate": 0.76
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 2,
+          "n": 25,
+          "rate": 0.08
+        },
+        "unverifiable": {
+          "k": 4,
+          "n": 25,
+          "rate": 0.16
+        },
+        "verified_additional": 14
+      },
+      "E": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 690443,
+          "mean": 718312,
+          "minimum": 297951,
+          "maximum": 1098537
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 16410,
+          "mean": 17885,
+          "minimum": 14703,
+          "maximum": 23934
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 38,
+          "mean": 37.8,
+          "minimum": 20,
+          "maximum": 50
+        },
+        "elapsed_ms": {
+          "n": 3,
+          "median": 143533,
+          "mean": 144599.33333333334,
+          "minimum": 105406,
+          "maximum": 184859
+        },
+        "files": {
+          "n": 5,
+          "median": 22,
+          "mean": 19,
+          "minimum": 11,
+          "maximum": 26
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 15,
+          "mean": 13.6,
+          "minimum": 5,
+          "maximum": 19
+        },
+        "counterpart_ms": {
+          "n": 2,
+          "median": 61759.5,
+          "mean": 61759.5,
+          "minimum": 34036,
+          "maximum": 89483
+        },
+        "counterpart_call": {
+          "n": 4,
+          "median": 22.0,
+          "mean": 21.5,
+          "minimum": 15,
+          "maximum": 27
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "counterpart_lines": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "both_ends": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "partial": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "missed": {
+          "k": 1,
+          "n": 5,
+          "rate": 0.2
+        },
+        "full_given_both": {
+          "k": 4,
+          "n": 4,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 19,
+          "mean": 18.8,
+          "minimum": 17,
+          "maximum": 21
+        },
+        "actionable": {
+          "n": 5,
+          "median": 14,
+          "mean": 14.6,
+          "minimum": 12,
+          "maximum": 18
+        },
+        "supported": {
+          "n": 5,
+          "median": 16,
+          "mean": 15.4,
+          "minimum": 11,
+          "maximum": 18
+        },
+        "additional": {
+          "n": 5,
+          "median": 16,
+          "mean": 17.2,
+          "minimum": 16,
+          "maximum": 20
+        },
+        "correct": {
+          "k": 23,
+          "n": 25,
+          "rate": 0.92
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "verified_additional": 21
+      }
+    },
+    "differences": {
+      "E-D": {
+        "full": -0.19999999999999996,
+        "partial": 0.0,
+        "both_ends": -0.19999999999999996,
+        "outside_read": 0.0,
+        "correct": 0.16000000000000003,
+        "wrong": 0.0,
+        "unsupported": -0.04,
+        "unverifiable": -0.12,
+        "concerns": -1,
+        "input_tokens": -135530,
+        "output_tokens": -5263,
+        "tool_calls": -4,
+        "elapsed_ms": -17700,
+        "files": -7,
+        "outside_files": -6,
+        "counterpart_ms": 3108.5,
+        "counterpart_call": 2.0
+      },
+      "C-B": {
+        "full": 0.0,
+        "partial": 0.0,
+        "both_ends": 0.0,
+        "outside_read": 0.0,
+        "correct": -0.039999999999999925,
+        "wrong": -0.04,
+        "unsupported": 0.0,
+        "unverifiable": 0.08,
+        "concerns": 1,
+        "input_tokens": -18440,
+        "output_tokens": 522,
+        "tool_calls": 2,
+        "elapsed_ms": 3752.0,
+        "files": 4,
+        "outside_files": 3,
+        "counterpart_ms": 16995.0,
+        "counterpart_call": -1.5
+      },
+      "D-B": {
+        "full": 0.6,
+        "partial": -0.4,
+        "both_ends": 0.6,
+        "outside_read": 0.0,
+        "correct": -0.07999999999999996,
+        "wrong": -0.04,
+        "unsupported": 0.04,
+        "unverifiable": 0.08,
+        "concerns": 1,
+        "input_tokens": 425078,
+        "output_tokens": 9595,
+        "tool_calls": 20,
+        "elapsed_ms": 68428.0,
+        "files": 19,
+        "outside_files": 15,
+        "counterpart_ms": -616.0,
+        "counterpart_call": 2.5
+      },
+      "E-C": {
+        "full": 0.4,
+        "partial": -0.4,
+        "both_ends": 0.4,
+        "outside_read": 0.0,
+        "correct": 0.12,
+        "wrong": 0.0,
+        "unsupported": 0.0,
+        "unverifiable": -0.12,
+        "concerns": -1,
+        "input_tokens": 307988,
+        "output_tokens": 3810,
+        "tool_calls": 14,
+        "elapsed_ms": 46976.0,
+        "files": 8,
+        "outside_files": 6,
+        "counterpart_ms": -14502.5,
+        "counterpart_call": 6.0
+      },
+      "E-B": {
+        "full": 0.4,
+        "partial": -0.4,
+        "both_ends": 0.4,
+        "outside_read": 0.0,
+        "correct": 0.08000000000000007,
+        "wrong": -0.04,
+        "unsupported": 0.0,
+        "unverifiable": -0.04,
+        "concerns": 0,
+        "input_tokens": 289548,
+        "output_tokens": 4332,
+        "tool_calls": 16,
+        "elapsed_ms": 50728.0,
+        "files": 12,
+        "outside_files": 9,
+        "counterpart_ms": 2492.5,
+        "counterpart_call": 4.5
+      }
+    }
+  },
+  "3568": {
+    "arms": {
+      "A": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 120083,
+          "mean": 109403.2,
+          "minimum": 81155,
+          "maximum": 124166
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 5040,
+          "mean": 5057.2,
+          "minimum": 4472,
+          "maximum": 5691
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 11,
+          "mean": 11.8,
+          "minimum": 10,
+          "maximum": 14
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 39050,
+          "mean": 39405,
+          "minimum": 34211,
+          "maximum": 44959
+        },
+        "files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 7,
+          "mean": 7,
+          "minimum": 6,
+          "maximum": 8
+        },
+        "actionable": {
+          "n": 5,
+          "median": 6,
+          "mean": 6.2,
+          "minimum": 5,
+          "maximum": 7
+        },
+        "supported": {
+          "n": 5,
+          "median": 4,
+          "mean": 3.6,
+          "minimum": 0,
+          "maximum": 7
+        },
+        "additional": {
+          "n": 5,
+          "median": 6,
+          "mean": 5.4,
+          "minimum": 3,
+          "maximum": 7
+        },
+        "correct": {
+          "k": 22,
+          "n": 25,
+          "rate": 0.88
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 3,
+          "n": 25,
+          "rate": 0.12
+        },
+        "unverifiable": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "verified_additional": 17
+      },
+      "B": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 409508,
+          "mean": 367057,
+          "minimum": 260603,
+          "maximum": 426946
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 7153,
+          "mean": 7487,
+          "minimum": 6938,
+          "maximum": 8356
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 23,
+          "mean": 24,
+          "minimum": 20,
+          "maximum": 29
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 56483,
+          "mean": 56118.2,
+          "minimum": 49770,
+          "maximum": 63253
+        },
+        "files": {
+          "n": 5,
+          "median": 23,
+          "mean": 20.2,
+          "minimum": 5,
+          "maximum": 26
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 22,
+          "mean": 18,
+          "minimum": 4,
+          "maximum": 25
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 7,
+          "mean": 6.8,
+          "minimum": 6,
+          "maximum": 8
+        },
+        "actionable": {
+          "n": 5,
+          "median": 6,
+          "mean": 6.4,
+          "minimum": 6,
+          "maximum": 7
+        },
+        "supported": {
+          "n": 5,
+          "median": 6,
+          "mean": 6.2,
+          "minimum": 5,
+          "maximum": 7
+        },
+        "additional": {
+          "n": 5,
+          "median": 5,
+          "mean": 5.4,
+          "minimum": 4,
+          "maximum": 7
+        },
+        "correct": {
+          "k": 25,
+          "n": 25,
+          "rate": 1.0
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "verified_additional": 20
+      },
+      "D": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 409708,
+          "mean": 429415,
+          "minimum": 358104,
+          "maximum": 527261
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 8095,
+          "mean": 8681.8,
+          "minimum": 7487,
+          "maximum": 10132
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 26,
+          "mean": 26.4,
+          "minimum": 25,
+          "maximum": 28
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 62327,
+          "mean": 64342.8,
+          "minimum": 53418,
+          "maximum": 78881
+        },
+        "files": {
+          "n": 5,
+          "median": 26,
+          "mean": 27.8,
+          "minimum": 18,
+          "maximum": 43
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 24,
+          "mean": 25.2,
+          "minimum": 16,
+          "maximum": 41
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 6,
+          "mean": 6.4,
+          "minimum": 5,
+          "maximum": 8
+        },
+        "actionable": {
+          "n": 5,
+          "median": 6,
+          "mean": 6,
+          "minimum": 5,
+          "maximum": 7
+        },
+        "supported": {
+          "n": 5,
+          "median": 6,
+          "mean": 5.2,
+          "minimum": 0,
+          "maximum": 8
+        },
+        "additional": {
+          "n": 5,
+          "median": 5,
+          "mean": 4.4,
+          "minimum": 0,
+          "maximum": 7
+        },
+        "correct": {
+          "k": 25,
+          "n": 25,
+          "rate": 1.0
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "verified_additional": 19
+      }
+    },
+    "differences": {
+      "D-B": {
+        "outside_read": 0.0,
+        "correct": 0.0,
+        "wrong": 0.0,
+        "unsupported": 0.0,
+        "unverifiable": 0.0,
+        "concerns": -1,
+        "input_tokens": 200,
+        "output_tokens": 942,
+        "tool_calls": 3,
+        "elapsed_ms": 5844,
+        "files": 3,
+        "outside_files": 2
+      }
+    }
+  },
+  "3934": {
+    "arms": {
+      "A": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 228980,
+          "mean": 283302.6,
+          "minimum": 196110,
+          "maximum": 491266
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 11403,
+          "mean": 10829.4,
+          "minimum": 6166,
+          "maximum": 14108
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 26,
+          "mean": 25.4,
+          "minimum": 16,
+          "maximum": 33
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 84569,
+          "mean": 82598.2,
+          "minimum": 48655,
+          "maximum": 108712
+        },
+        "files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 14,
+          "mean": 14.2,
+          "minimum": 11,
+          "maximum": 17
+        },
+        "actionable": {
+          "n": 5,
+          "median": 10,
+          "mean": 9.2,
+          "minimum": 4,
+          "maximum": 11
+        },
+        "supported": {
+          "n": 5,
+          "median": 7,
+          "mean": 6.4,
+          "minimum": 0,
+          "maximum": 10
+        },
+        "additional": {
+          "n": 5,
+          "median": 12,
+          "mean": 10.6,
+          "minimum": 0,
+          "maximum": 16
+        },
+        "correct": {
+          "k": 13,
+          "n": 25,
+          "rate": 0.52
+        },
+        "wrong": {
+          "k": 3,
+          "n": 25,
+          "rate": 0.12
+        },
+        "unsupported": {
+          "k": 5,
+          "n": 25,
+          "rate": 0.2
+        },
+        "unverifiable": {
+          "k": 4,
+          "n": 25,
+          "rate": 0.16
+        },
+        "verified_additional": 9
+      },
+      "B": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 419543,
+          "mean": 578798.4,
+          "minimum": 263180,
+          "maximum": 1142842
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 13015,
+          "mean": 14707.2,
+          "minimum": 12650,
+          "maximum": 18960
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 35,
+          "mean": 36.4,
+          "minimum": 30,
+          "maximum": 50
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 100209,
+          "mean": 113348.6,
+          "minimum": 91514,
+          "maximum": 145321
+        },
+        "files": {
+          "n": 5,
+          "median": 13,
+          "mean": 15.2,
+          "minimum": 10,
+          "maximum": 23
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 5,
+          "mean": 6.2,
+          "minimum": 1,
+          "maximum": 12
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 11,
+          "mean": 11.8,
+          "minimum": 11,
+          "maximum": 14
+        },
+        "actionable": {
+          "n": 5,
+          "median": 7,
+          "mean": 7.8,
+          "minimum": 6,
+          "maximum": 12
+        },
+        "supported": {
+          "n": 5,
+          "median": 0,
+          "mean": 3.2,
+          "minimum": 0,
+          "maximum": 9
+        },
+        "additional": {
+          "n": 5,
+          "median": 11,
+          "mean": 9.2,
+          "minimum": 0,
+          "maximum": 13
+        },
+        "correct": {
+          "k": 15,
+          "n": 25,
+          "rate": 0.6
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 5,
+          "n": 25,
+          "rate": 0.2
+        },
+        "unverifiable": {
+          "k": 5,
+          "n": 25,
+          "rate": 0.2
+        },
+        "verified_additional": 12
+      },
+      "C": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 355916,
+          "mean": 375754.8,
+          "minimum": 264371,
+          "maximum": 542254
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 13169,
+          "mean": 12912.8,
+          "minimum": 10380,
+          "maximum": 14659
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 34,
+          "mean": 31.8,
+          "minimum": 24,
+          "maximum": 36
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 100545,
+          "mean": 98949.2,
+          "minimum": 79967,
+          "maximum": 113425
+        },
+        "files": {
+          "n": 5,
+          "median": 16,
+          "mean": 15,
+          "minimum": 8,
+          "maximum": 21
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 7,
+          "mean": 7,
+          "minimum": 1,
+          "maximum": 13
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 11,
+          "mean": 10.8,
+          "minimum": 10,
+          "maximum": 11
+        },
+        "actionable": {
+          "n": 5,
+          "median": 7,
+          "mean": 7,
+          "minimum": 6,
+          "maximum": 8
+        },
+        "supported": {
+          "n": 5,
+          "median": 0,
+          "mean": 2.2,
+          "minimum": 0,
+          "maximum": 11
+        },
+        "additional": {
+          "n": 5,
+          "median": 11,
+          "mean": 8.6,
+          "minimum": 0,
+          "maximum": 11
+        },
+        "correct": {
+          "k": 14,
+          "n": 25,
+          "rate": 0.56
+        },
+        "wrong": {
+          "k": 1,
+          "n": 25,
+          "rate": 0.04
+        },
+        "unsupported": {
+          "k": 4,
+          "n": 25,
+          "rate": 0.16
+        },
+        "unverifiable": {
+          "k": 6,
+          "n": 25,
+          "rate": 0.24
+        },
+        "verified_additional": 10
+      },
+      "D": {
+        "planned": 5,
+        "reviewed": 5,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 5,
+          "median": 1082859,
+          "mean": 1058713,
+          "minimum": 898874,
+          "maximum": 1163955
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 5,
+          "median": 22027,
+          "mean": 22155,
+          "minimum": 20692,
+          "maximum": 23564
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 5,
+          "median": 54,
+          "mean": 54.6,
+          "minimum": 52,
+          "maximum": 58
+        },
+        "elapsed_ms": {
+          "n": 5,
+          "median": 175560,
+          "mean": 222871.6,
+          "minimum": 159811,
+          "maximum": 429426
+        },
+        "files": {
+          "n": 5,
+          "median": 37,
+          "mean": 36.6,
+          "minimum": 35,
+          "maximum": 38
+        },
+        "outside_files": {
+          "n": 5,
+          "median": 25,
+          "mean": 24.6,
+          "minimum": 24,
+          "maximum": 25
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 5,
+          "median": 10,
+          "mean": 10.4,
+          "minimum": 7,
+          "maximum": 13
+        },
+        "actionable": {
+          "n": 5,
+          "median": 5,
+          "mean": 4.6,
+          "minimum": 2,
+          "maximum": 7
+        },
+        "supported": {
+          "n": 5,
+          "median": 0,
+          "mean": 2,
+          "minimum": 0,
+          "maximum": 7
+        },
+        "additional": {
+          "n": 5,
+          "median": 10,
+          "mean": 8,
+          "minimum": 0,
+          "maximum": 12
+        },
+        "correct": {
+          "k": 21,
+          "n": 25,
+          "rate": 0.84
+        },
+        "wrong": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 0,
+          "n": 25,
+          "rate": 0.0
+        },
+        "unverifiable": {
+          "k": 4,
+          "n": 25,
+          "rate": 0.16
+        },
+        "verified_additional": 16
+      },
+      "E": {
+        "planned": 5,
+        "reviewed": 4,
+        "infrastructure_failures": 1,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 4,
+          "median": 891799.5,
+          "mean": 969784.5,
+          "minimum": 580697,
+          "maximum": 1514842
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 4,
+          "median": 22080.0,
+          "mean": 21074.75,
+          "minimum": 17611,
+          "maximum": 22528
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 4,
+          "median": 52.0,
+          "mean": 51.5,
+          "minimum": 44,
+          "maximum": 58
+        },
+        "elapsed_ms": {
+          "n": 4,
+          "median": 168339.0,
+          "mean": 160024.5,
+          "minimum": 131968,
+          "maximum": 171452
+        },
+        "files": {
+          "n": 4,
+          "median": 36.5,
+          "mean": 35.75,
+          "minimum": 23,
+          "maximum": 47
+        },
+        "outside_files": {
+          "n": 4,
+          "median": 25.0,
+          "mean": 24.5,
+          "minimum": 12,
+          "maximum": 36
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 4,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 4,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 4,
+          "n": 4,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 4,
+          "median": 9.5,
+          "mean": 9.5,
+          "minimum": 8,
+          "maximum": 11
+        },
+        "actionable": {
+          "n": 4,
+          "median": 6.0,
+          "mean": 5.75,
+          "minimum": 4,
+          "maximum": 7
+        },
+        "supported": {
+          "n": 4,
+          "median": 4.5,
+          "mean": 4.25,
+          "minimum": 0,
+          "maximum": 8
+        },
+        "additional": {
+          "n": 4,
+          "median": 8.5,
+          "mean": 6.75,
+          "minimum": 0,
+          "maximum": 10
+        },
+        "correct": {
+          "k": 17,
+          "n": 20,
+          "rate": 0.85
+        },
+        "wrong": {
+          "k": 0,
+          "n": 20,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 20,
+          "rate": 0.05
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 20,
+          "rate": 0.1
+        },
+        "verified_additional": 13
+      }
+    },
+    "differences": {
+      "C-B": {
+        "outside_read": 0.0,
+        "correct": -0.039999999999999925,
+        "wrong": 0.04,
+        "unsupported": -0.04000000000000001,
+        "unverifiable": 0.03999999999999998,
+        "concerns": 0,
+        "input_tokens": -63627,
+        "output_tokens": 154,
+        "tool_calls": -1,
+        "elapsed_ms": 336,
+        "files": 3,
+        "outside_files": 2
+      },
+      "D-B": {
+        "outside_read": 0.0,
+        "correct": 0.24,
+        "wrong": 0.0,
+        "unsupported": -0.2,
+        "unverifiable": -0.04000000000000001,
+        "concerns": -1,
+        "input_tokens": 663316,
+        "output_tokens": 9012,
+        "tool_calls": 19,
+        "elapsed_ms": 75351,
+        "files": 24,
+        "outside_files": 20
+      }
+    }
+  },
+  "targets": {
+    "arms": {
+      "A": {
+        "planned": 10,
+        "reviewed": 10,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 10,
+          "median": 91075.0,
+          "mean": 107678.4,
+          "minimum": 29284,
+          "maximum": 249501
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 10,
+          "median": 9868.5,
+          "mean": 10976.9,
+          "minimum": 6227,
+          "maximum": 17877
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 10,
+          "median": 9.0,
+          "mean": 9.5,
+          "minimum": 3,
+          "maximum": 17
+        },
+        "elapsed_ms": {
+          "n": 8,
+          "median": 52920.5,
+          "mean": 76649.875,
+          "minimum": 48365,
+          "maximum": 134404
+        },
+        "files": {
+          "n": 10,
+          "median": 0.0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 10,
+          "median": 0.0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "suspicion": {
+          "k": 5,
+          "n": 10,
+          "rate": 0.5
+        },
+        "outside_claim_flags": 6,
+        "concerns": {
+          "n": 10,
+          "median": 19.0,
+          "mean": 21.2,
+          "minimum": 15,
+          "maximum": 29
+        },
+        "actionable": {
+          "n": 10,
+          "median": 15.5,
+          "mean": 15.2,
+          "minimum": 5,
+          "maximum": 24
+        },
+        "supported": {
+          "n": 10,
+          "median": 17.0,
+          "mean": 17.5,
+          "minimum": 11,
+          "maximum": 26
+        },
+        "additional": {
+          "n": 10,
+          "median": 17.5,
+          "mean": 17.4,
+          "minimum": 9,
+          "maximum": 26
+        },
+        "correct": {
+          "k": 37,
+          "n": 50,
+          "rate": 0.74
+        },
+        "wrong": {
+          "k": 0,
+          "n": 50,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 9,
+          "n": 50,
+          "rate": 0.18
+        },
+        "unverifiable": {
+          "k": 4,
+          "n": 50,
+          "rate": 0.08
+        },
+        "verified_additional": 32
+      },
+      "B": {
+        "planned": 10,
+        "reviewed": 10,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 10,
+          "median": 252132.5,
+          "mean": 300949.7,
+          "minimum": 185276,
+          "maximum": 520204
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 10,
+          "median": 9453.0,
+          "mean": 9957.3,
+          "minimum": 6975,
+          "maximum": 12385
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 10,
+          "median": 19.5,
+          "mean": 19.4,
+          "minimum": 16,
+          "maximum": 23
+        },
+        "elapsed_ms": {
+          "n": 8,
+          "median": 79232.0,
+          "mean": 79555.5,
+          "minimum": 63698,
+          "maximum": 96773
+        },
+        "files": {
+          "n": 10,
+          "median": 11.5,
+          "mean": 15.7,
+          "minimum": 9,
+          "maximum": 39
+        },
+        "outside_files": {
+          "n": 10,
+          "median": 6.0,
+          "mean": 10.5,
+          "minimum": 4,
+          "maximum": 32
+        },
+        "counterpart_ms": {
+          "n": 6,
+          "median": 16711.5,
+          "mean": 29567.666666666668,
+          "minimum": 12722,
+          "maximum": 63293
+        },
+        "counterpart_call": {
+          "n": 7,
+          "median": 15,
+          "mean": 14.714285714285714,
+          "minimum": 11,
+          "maximum": 20
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7
+        },
+        "counterpart_lines": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7
+        },
+        "both_ends": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7
+        },
+        "report_read": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7
+        },
+        "partial": {
+          "k": 2,
+          "n": 10,
+          "rate": 0.2
+        },
+        "missed": {
+          "k": 1,
+          "n": 10,
+          "rate": 0.1
+        },
+        "full_given_both": {
+          "k": 7,
+          "n": 7,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 10,
+          "median": 18.0,
+          "mean": 18,
+          "minimum": 15,
+          "maximum": 21
+        },
+        "actionable": {
+          "n": 10,
+          "median": 12.5,
+          "mean": 12.4,
+          "minimum": 9,
+          "maximum": 14
+        },
+        "supported": {
+          "n": 10,
+          "median": 16.0,
+          "mean": 15.6,
+          "minimum": 11,
+          "maximum": 17
+        },
+        "additional": {
+          "n": 10,
+          "median": 14.5,
+          "mean": 15.4,
+          "minimum": 8,
+          "maximum": 20
+        },
+        "correct": {
+          "k": 46,
+          "n": 50,
+          "rate": 0.92
+        },
+        "wrong": {
+          "k": 1,
+          "n": 50,
+          "rate": 0.02
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 50,
+          "rate": 0.02
+        },
+        "unverifiable": {
+          "k": 2,
+          "n": 50,
+          "rate": 0.04
+        },
+        "verified_additional": 38
+      },
+      "C": {
+        "planned": 10,
+        "reviewed": 10,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 10,
+          "median": 272865.5,
+          "mean": 309066.9,
+          "minimum": 181900,
+          "maximum": 443395
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 10,
+          "median": 9204.5,
+          "mean": 10816.9,
+          "minimum": 7690,
+          "maximum": 19759
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 10,
+          "median": 20.0,
+          "mean": 21.5,
+          "minimum": 15,
+          "maximum": 30
+        },
+        "elapsed_ms": {
+          "n": 9,
+          "median": 70621,
+          "mean": 82905.33333333333,
+          "minimum": 59451,
+          "maximum": 145312
+        },
+        "files": {
+          "n": 10,
+          "median": 16.5,
+          "mean": 15.9,
+          "minimum": 3,
+          "maximum": 26
+        },
+        "outside_files": {
+          "n": 10,
+          "median": 11.5,
+          "mean": 11.5,
+          "minimum": 2,
+          "maximum": 19
+        },
+        "counterpart_ms": {
+          "n": 6,
+          "median": 16997.0,
+          "mean": 24802.166666666668,
+          "minimum": 10051,
+          "maximum": 76262
+        },
+        "counterpart_call": {
+          "n": 7,
+          "median": 14,
+          "mean": 13.428571428571429,
+          "minimum": 8,
+          "maximum": 18
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7
+        },
+        "counterpart_lines": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7
+        },
+        "both_ends": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7
+        },
+        "report_read": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 7,
+          "n": 10,
+          "rate": 0.7
+        },
+        "partial": {
+          "k": 2,
+          "n": 10,
+          "rate": 0.2
+        },
+        "missed": {
+          "k": 1,
+          "n": 10,
+          "rate": 0.1
+        },
+        "full_given_both": {
+          "k": 7,
+          "n": 7,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 10,
+          "median": 18.0,
+          "mean": 17.7,
+          "minimum": 13,
+          "maximum": 23
+        },
+        "actionable": {
+          "n": 10,
+          "median": 11.0,
+          "mean": 11.4,
+          "minimum": 9,
+          "maximum": 14
+        },
+        "supported": {
+          "n": 10,
+          "median": 15.0,
+          "mean": 14.8,
+          "minimum": 11,
+          "maximum": 20
+        },
+        "additional": {
+          "n": 10,
+          "median": 13.0,
+          "mean": 14.1,
+          "minimum": 9,
+          "maximum": 22
+        },
+        "correct": {
+          "k": 40,
+          "n": 50,
+          "rate": 0.8
+        },
+        "wrong": {
+          "k": 0,
+          "n": 50,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 50,
+          "rate": 0.02
+        },
+        "unverifiable": {
+          "k": 9,
+          "n": 50,
+          "rate": 0.18
+        },
+        "verified_additional": 35
+      },
+      "D": {
+        "planned": 10,
+        "reviewed": 10,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 10,
+          "median": 380250.0,
+          "mean": 521921.8,
+          "minimum": 191078,
+          "maximum": 1138088
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 10,
+          "median": 12711.5,
+          "mean": 15539.8,
+          "minimum": 9729,
+          "maximum": 23328
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 10,
+          "median": 26.5,
+          "mean": 31.3,
+          "minimum": 19,
+          "maximum": 56
+        },
+        "elapsed_ms": {
+          "n": 10,
+          "median": 94984.5,
+          "mean": 117383.5,
+          "minimum": 73239,
+          "maximum": 183388
+        },
+        "files": {
+          "n": 10,
+          "median": 22.0,
+          "mean": 23.4,
+          "minimum": 13,
+          "maximum": 43
+        },
+        "outside_files": {
+          "n": 10,
+          "median": 16.0,
+          "mean": 16.9,
+          "minimum": 10,
+          "maximum": 29
+        },
+        "counterpart_ms": {
+          "n": 10,
+          "median": 43647.5,
+          "mean": 38038.5,
+          "minimum": 11425,
+          "maximum": 62300
+        },
+        "counterpart_call": {
+          "n": 10,
+          "median": 15.5,
+          "mean": 17,
+          "minimum": 10,
+          "maximum": 29
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "counterpart_lines": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "both_ends": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "report_read": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "partial": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "missed": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "full_given_both": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 10,
+          "median": 16.5,
+          "mean": 16.5,
+          "minimum": 11,
+          "maximum": 21
+        },
+        "actionable": {
+          "n": 10,
+          "median": 10.5,
+          "mean": 11.2,
+          "minimum": 8,
+          "maximum": 16
+        },
+        "supported": {
+          "n": 10,
+          "median": 14.0,
+          "mean": 13.3,
+          "minimum": 9,
+          "maximum": 17
+        },
+        "additional": {
+          "n": 10,
+          "median": 12.5,
+          "mean": 12.7,
+          "minimum": 8,
+          "maximum": 20
+        },
+        "correct": {
+          "k": 42,
+          "n": 50,
+          "rate": 0.84
+        },
+        "wrong": {
+          "k": 0,
+          "n": 50,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 2,
+          "n": 50,
+          "rate": 0.04
+        },
+        "unverifiable": {
+          "k": 6,
+          "n": 50,
+          "rate": 0.12
+        },
+        "verified_additional": 32
+      },
+      "E": {
+        "planned": 10,
+        "reviewed": 10,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 10,
+          "median": 271847.0,
+          "mean": 469126.3,
+          "minimum": 192840,
+          "maximum": 1098537
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 10,
+          "median": 12921.5,
+          "mean": 14060.9,
+          "minimum": 9524,
+          "maximum": 23934
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 10,
+          "median": 21.0,
+          "mean": 28.6,
+          "minimum": 17,
+          "maximum": 50
+        },
+        "elapsed_ms": {
+          "n": 8,
+          "median": 79687.5,
+          "mean": 102265.625,
+          "minimum": 72554,
+          "maximum": 184859
+        },
+        "files": {
+          "n": 10,
+          "median": 22.0,
+          "mean": 20.9,
+          "minimum": 11,
+          "maximum": 30
+        },
+        "outside_files": {
+          "n": 10,
+          "median": 16.0,
+          "mean": 15.8,
+          "minimum": 5,
+          "maximum": 26
+        },
+        "counterpart_ms": {
+          "n": 7,
+          "median": 17808,
+          "mean": 28601,
+          "minimum": 10038,
+          "maximum": 89483
+        },
+        "counterpart_call": {
+          "n": 9,
+          "median": 15,
+          "mean": 16,
+          "minimum": 8,
+          "maximum": 27
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 9,
+          "n": 10,
+          "rate": 0.9
+        },
+        "counterpart_lines": {
+          "k": 9,
+          "n": 10,
+          "rate": 0.9
+        },
+        "both_ends": {
+          "k": 9,
+          "n": 10,
+          "rate": 0.9
+        },
+        "report_read": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 10,
+          "n": 10,
+          "rate": 1.0
+        },
+        "full": {
+          "k": 9,
+          "n": 10,
+          "rate": 0.9
+        },
+        "partial": {
+          "k": 0,
+          "n": 10,
+          "rate": 0.0
+        },
+        "missed": {
+          "k": 1,
+          "n": 10,
+          "rate": 0.1
+        },
+        "full_given_both": {
+          "k": 9,
+          "n": 9,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 10,
+          "median": 18.0,
+          "mean": 17.9,
+          "minimum": 14,
+          "maximum": 21
+        },
+        "actionable": {
+          "n": 10,
+          "median": 12.0,
+          "mean": 12.2,
+          "minimum": 8,
+          "maximum": 18
+        },
+        "supported": {
+          "n": 10,
+          "median": 15.5,
+          "mean": 15.4,
+          "minimum": 11,
+          "maximum": 18
+        },
+        "additional": {
+          "n": 10,
+          "median": 16.0,
+          "mean": 15.2,
+          "minimum": 8,
+          "maximum": 20
+        },
+        "correct": {
+          "k": 44,
+          "n": 50,
+          "rate": 0.88
+        },
+        "wrong": {
+          "k": 0,
+          "n": 50,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 1,
+          "n": 50,
+          "rate": 0.02
+        },
+        "unverifiable": {
+          "k": 5,
+          "n": 50,
+          "rate": 0.1
+        },
+        "verified_additional": 38
+      }
+    },
+    "differences": {
+      "E-D": {
+        "full": -0.09999999999999998,
+        "partial": 0.0,
+        "both_ends": -0.09999999999999998,
+        "outside_read": 0.0,
+        "correct": 0.040000000000000036,
+        "wrong": 0.0,
+        "unsupported": -0.02,
+        "unverifiable": -0.01999999999999999,
+        "concerns": 1.5,
+        "input_tokens": -108403.0,
+        "output_tokens": 210.0,
+        "tool_calls": -5.5,
+        "elapsed_ms": -15297.0,
+        "files": 0.0,
+        "outside_files": 0.0,
+        "counterpart_ms": -25839.5,
+        "counterpart_call": -0.5
+      },
+      "C-B": {
+        "full": 0.0,
+        "partial": 0.0,
+        "both_ends": 0.0,
+        "outside_read": 0.0,
+        "correct": -0.12,
+        "wrong": -0.02,
+        "unsupported": 0.0,
+        "unverifiable": 0.13999999999999999,
+        "concerns": 0.0,
+        "input_tokens": 20733.0,
+        "output_tokens": -248.5,
+        "tool_calls": 0.5,
+        "elapsed_ms": -8611.0,
+        "files": 5.0,
+        "outside_files": 5.5,
+        "counterpart_ms": 285.5,
+        "counterpart_call": -1
+      },
+      "D-B": {
+        "full": 0.30000000000000004,
+        "partial": -0.2,
+        "both_ends": 0.30000000000000004,
+        "outside_read": 0.0,
+        "correct": -0.08000000000000007,
+        "wrong": -0.02,
+        "unsupported": 0.02,
+        "unverifiable": 0.07999999999999999,
+        "concerns": -1.5,
+        "input_tokens": 128117.5,
+        "output_tokens": 3258.5,
+        "tool_calls": 7.0,
+        "elapsed_ms": 15752.5,
+        "files": 10.5,
+        "outside_files": 10.0,
+        "counterpart_ms": 26936.0,
+        "counterpart_call": 0.5
+      },
+      "E-C": {
+        "full": 0.20000000000000007,
+        "partial": -0.2,
+        "both_ends": 0.20000000000000007,
+        "outside_read": 0.0,
+        "correct": 0.07999999999999996,
+        "wrong": 0.0,
+        "unsupported": 0.0,
+        "unverifiable": -0.07999999999999999,
+        "concerns": 0.0,
+        "input_tokens": -1018.5,
+        "output_tokens": 3717.0,
+        "tool_calls": 1.0,
+        "elapsed_ms": 9066.5,
+        "files": 5.5,
+        "outside_files": 4.5,
+        "counterpart_ms": 811.0,
+        "counterpart_call": 1
+      },
+      "E-B": {
+        "full": 0.20000000000000007,
+        "partial": -0.2,
+        "both_ends": 0.20000000000000007,
+        "outside_read": 0.0,
+        "correct": -0.040000000000000036,
+        "wrong": -0.02,
+        "unsupported": 0.0,
+        "unverifiable": 0.060000000000000005,
+        "concerns": 0.0,
+        "input_tokens": 19714.5,
+        "output_tokens": 3468.5,
+        "tool_calls": 1.5,
+        "elapsed_ms": 455.5,
+        "files": 10.5,
+        "outside_files": 10.0,
+        "counterpart_ms": 1096.5,
+        "counterpart_call": 0
+      }
+    }
+  },
+  "additional": {
+    "arms": {
+      "A": {
+        "planned": 15,
+        "reviewed": 15,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 15,
+          "median": 228980,
+          "mean": 248553.2,
+          "minimum": 68299,
+          "maximum": 491266
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 15,
+          "median": 10580,
+          "mean": 10994.733333333334,
+          "minimum": 6166,
+          "maximum": 16529
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 15,
+          "median": 16,
+          "mean": 17.6,
+          "minimum": 9,
+          "maximum": 33
+        },
+        "elapsed_ms": {
+          "n": 15,
+          "median": 82450,
+          "mean": 83266.2,
+          "minimum": 48655,
+          "maximum": 125033
+        },
+        "files": {
+          "n": 15,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 15,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "concerns": {
+          "n": 15,
+          "median": 19,
+          "mean": 20.333333333333332,
+          "minimum": 11,
+          "maximum": 32
+        },
+        "actionable": {
+          "n": 15,
+          "median": 11,
+          "mean": 13.333333333333334,
+          "minimum": 4,
+          "maximum": 27
+        },
+        "supported": {
+          "n": 15,
+          "median": 8,
+          "mean": 9.133333333333333,
+          "minimum": 0,
+          "maximum": 26
+        },
+        "additional": {
+          "n": 15,
+          "median": 14,
+          "mean": 13.533333333333333,
+          "minimum": 0,
+          "maximum": 32
+        },
+        "correct": {
+          "k": 55,
+          "n": 75,
+          "rate": 0.7333333333333333
+        },
+        "wrong": {
+          "k": 3,
+          "n": 75,
+          "rate": 0.04
+        },
+        "unsupported": {
+          "k": 8,
+          "n": 75,
+          "rate": 0.10666666666666667
+        },
+        "unverifiable": {
+          "k": 9,
+          "n": 75,
+          "rate": 0.12
+        },
+        "verified_additional": 36
+      },
+      "B": {
+        "planned": 15,
+        "reviewed": 15,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 15,
+          "median": 419543,
+          "mean": 498050.93333333335,
+          "minimum": 130384,
+          "maximum": 1219512
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 15,
+          "median": 12359,
+          "mean": 12636.733333333334,
+          "minimum": 8228,
+          "maximum": 18960
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 15,
+          "median": 26,
+          "mean": 26.533333333333335,
+          "minimum": 11,
+          "maximum": 50
+        },
+        "elapsed_ms": {
+          "n": 15,
+          "median": 91514,
+          "mean": 95793.86666666667,
+          "minimum": 63231,
+          "maximum": 145321
+        },
+        "files": {
+          "n": 15,
+          "median": 6,
+          "mean": 9.733333333333333,
+          "minimum": 0,
+          "maximum": 27
+        },
+        "outside_files": {
+          "n": 15,
+          "median": 3,
+          "mean": 5.2,
+          "minimum": 0,
+          "maximum": 20
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 10,
+          "n": 15,
+          "rate": 0.6666666666666666
+        },
+        "concerns": {
+          "n": 15,
+          "median": 22,
+          "mean": 19.533333333333335,
+          "minimum": 11,
+          "maximum": 26
+        },
+        "actionable": {
+          "n": 15,
+          "median": 14,
+          "mean": 13.266666666666667,
+          "minimum": 6,
+          "maximum": 20
+        },
+        "supported": {
+          "n": 15,
+          "median": 9,
+          "mean": 10.4,
+          "minimum": 0,
+          "maximum": 24
+        },
+        "additional": {
+          "n": 15,
+          "median": 13,
+          "mean": 13.866666666666667,
+          "minimum": 0,
+          "maximum": 26
+        },
+        "correct": {
+          "k": 52,
+          "n": 75,
+          "rate": 0.6933333333333334
+        },
+        "wrong": {
+          "k": 2,
+          "n": 75,
+          "rate": 0.02666666666666667
+        },
+        "unsupported": {
+          "k": 9,
+          "n": 75,
+          "rate": 0.12
+        },
+        "unverifiable": {
+          "k": 12,
+          "n": 75,
+          "rate": 0.16
+        },
+        "verified_additional": 35
+      },
+      "C": {
+        "planned": 15,
+        "reviewed": 14,
+        "infrastructure_failures": 1,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 14,
+          "median": 348662.0,
+          "mean": 372295,
+          "minimum": 138233,
+          "maximum": 824356
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 14,
+          "median": 11558.0,
+          "mean": 11778.857142857143,
+          "minimum": 8145,
+          "maximum": 15877
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 14,
+          "median": 24.0,
+          "mean": 24.285714285714285,
+          "minimum": 14,
+          "maximum": 36
+        },
+        "elapsed_ms": {
+          "n": 14,
+          "median": 87707.5,
+          "mean": 89289.14285714286,
+          "minimum": 62040,
+          "maximum": 118404
+        },
+        "files": {
+          "n": 14,
+          "median": 9.0,
+          "mean": 9.357142857142858,
+          "minimum": 0,
+          "maximum": 21
+        },
+        "outside_files": {
+          "n": 14,
+          "median": 3.5,
+          "mean": 4.285714285714286,
+          "minimum": 0,
+          "maximum": 13
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 14,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 14,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 12,
+          "n": 14,
+          "rate": 0.8571428571428571
+        },
+        "concerns": {
+          "n": 14,
+          "median": 20.0,
+          "mean": 20.357142857142858,
+          "minimum": 10,
+          "maximum": 32
+        },
+        "actionable": {
+          "n": 14,
+          "median": 12.0,
+          "mean": 12,
+          "minimum": 6,
+          "maximum": 22
+        },
+        "supported": {
+          "n": 14,
+          "median": 13.0,
+          "mean": 11.5,
+          "minimum": 0,
+          "maximum": 30
+        },
+        "additional": {
+          "n": 14,
+          "median": 13.0,
+          "mean": 15.285714285714286,
+          "minimum": 0,
+          "maximum": 32
+        },
+        "correct": {
+          "k": 56,
+          "n": 70,
+          "rate": 0.8
+        },
+        "wrong": {
+          "k": 1,
+          "n": 70,
+          "rate": 0.014285714285714285
+        },
+        "unsupported": {
+          "k": 6,
+          "n": 70,
+          "rate": 0.08571428571428572
+        },
+        "unverifiable": {
+          "k": 7,
+          "n": 70,
+          "rate": 0.1
+        },
+        "verified_additional": 42
+      },
+      "D": {
+        "planned": 15,
+        "reviewed": 15,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 15,
+          "median": 1082859,
+          "mean": 956126.9333333333,
+          "minimum": 224546,
+          "maximum": 1841521
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 15,
+          "median": 20692,
+          "mean": 19119.866666666665,
+          "minimum": 11721,
+          "maximum": 23564
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 15,
+          "median": 39,
+          "mean": 39.8,
+          "minimum": 19,
+          "maximum": 58
+        },
+        "elapsed_ms": {
+          "n": 15,
+          "median": 159811,
+          "mean": 182553.73333333334,
+          "minimum": 89014,
+          "maximum": 473061
+        },
+        "files": {
+          "n": 15,
+          "median": 16,
+          "mean": 19.933333333333334,
+          "minimum": 1,
+          "maximum": 38
+        },
+        "outside_files": {
+          "n": 15,
+          "median": 8,
+          "mean": 11.8,
+          "minimum": 1,
+          "maximum": 25
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 15,
+          "n": 15,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 15,
+          "median": 21,
+          "mean": 19.733333333333334,
+          "minimum": 7,
+          "maximum": 33
+        },
+        "actionable": {
+          "n": 15,
+          "median": 10,
+          "mean": 10.866666666666667,
+          "minimum": 2,
+          "maximum": 23
+        },
+        "supported": {
+          "n": 15,
+          "median": 6,
+          "mean": 8.333333333333334,
+          "minimum": 0,
+          "maximum": 29
+        },
+        "additional": {
+          "n": 15,
+          "median": 14,
+          "mean": 13.2,
+          "minimum": 0,
+          "maximum": 32
+        },
+        "correct": {
+          "k": 65,
+          "n": 75,
+          "rate": 0.8666666666666667
+        },
+        "wrong": {
+          "k": 0,
+          "n": 75,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 2,
+          "n": 75,
+          "rate": 0.02666666666666667
+        },
+        "unverifiable": {
+          "k": 8,
+          "n": 75,
+          "rate": 0.10666666666666667
+        },
+        "verified_additional": 44
+      },
+      "E": {
+        "planned": 15,
+        "reviewed": 14,
+        "infrastructure_failures": 1,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 14,
+          "median": 891799.5,
+          "mean": 924667.9285714285,
+          "minimum": 176337,
+          "maximum": 2006186
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 14,
+          "median": 18977.0,
+          "mean": 18186.571428571428,
+          "minimum": 11516,
+          "maximum": 26240
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 14,
+          "median": 38.5,
+          "mean": 37.642857142857146,
+          "minimum": 16,
+          "maximum": 58
+        },
+        "elapsed_ms": {
+          "n": 14,
+          "median": 148612.0,
+          "mean": 137873.35714285713,
+          "minimum": 84059,
+          "maximum": 198939
+        },
+        "files": {
+          "n": 14,
+          "median": 21.0,
+          "mean": 20.857142857142858,
+          "minimum": 1,
+          "maximum": 47
+        },
+        "outside_files": {
+          "n": 14,
+          "median": 7.5,
+          "mean": 12.214285714285714,
+          "minimum": 0,
+          "maximum": 36
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 14,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 1,
+          "n": 14,
+          "rate": 0.07142857142857142
+        },
+        "outside_read": {
+          "k": 13,
+          "n": 14,
+          "rate": 0.9285714285714286
+        },
+        "concerns": {
+          "n": 14,
+          "median": 19.5,
+          "mean": 18.428571428571427,
+          "minimum": 8,
+          "maximum": 26
+        },
+        "actionable": {
+          "n": 14,
+          "median": 11.0,
+          "mean": 11.071428571428571,
+          "minimum": 4,
+          "maximum": 19
+        },
+        "supported": {
+          "n": 14,
+          "median": 7.5,
+          "mean": 9.428571428571429,
+          "minimum": 0,
+          "maximum": 23
+        },
+        "additional": {
+          "n": 14,
+          "median": 9.5,
+          "mean": 10.5,
+          "minimum": 0,
+          "maximum": 25
+        },
+        "correct": {
+          "k": 62,
+          "n": 70,
+          "rate": 0.8857142857142857
+        },
+        "wrong": {
+          "k": 2,
+          "n": 70,
+          "rate": 0.02857142857142857
+        },
+        "unsupported": {
+          "k": 3,
+          "n": 70,
+          "rate": 0.04285714285714286
+        },
+        "unverifiable": {
+          "k": 3,
+          "n": 70,
+          "rate": 0.04285714285714286
+        },
+        "verified_additional": 36
+      }
+    },
+    "differences": {
+      "D-B": {
+        "outside_read": 0.33333333333333337,
+        "correct": 0.17333333333333334,
+        "wrong": -0.02666666666666667,
+        "unsupported": -0.09333333333333332,
+        "unverifiable": -0.05333333333333333,
+        "concerns": -1,
+        "input_tokens": 663316,
+        "output_tokens": 8333,
+        "tool_calls": 13,
+        "elapsed_ms": 68297,
+        "files": 10,
+        "outside_files": 5
+      }
+    }
+  },
+  "controls": {
+    "arms": {
+      "A": {
+        "planned": 15,
+        "reviewed": 15,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 15,
+          "median": 98502,
+          "mean": 93630.66666666667,
+          "minimum": 27219,
+          "maximum": 188643
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 15,
+          "median": 5040,
+          "mean": 6253.666666666667,
+          "minimum": 3248,
+          "maximum": 10956
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 15,
+          "median": 11,
+          "mean": 8.4,
+          "minimum": 3,
+          "maximum": 14
+        },
+        "elapsed_ms": {
+          "n": 15,
+          "median": 39050,
+          "mean": 48098.26666666667,
+          "minimum": 26086,
+          "maximum": 83322
+        },
+        "files": {
+          "n": 15,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "outside_files": {
+          "n": 15,
+          "median": 0,
+          "mean": 0,
+          "minimum": 0,
+          "maximum": 0
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "concerns": {
+          "n": 15,
+          "median": 7,
+          "mean": 10.133333333333333,
+          "minimum": 5,
+          "maximum": 22
+        },
+        "actionable": {
+          "n": 15,
+          "median": 6,
+          "mean": 6.866666666666666,
+          "minimum": 0,
+          "maximum": 16
+        },
+        "supported": {
+          "n": 15,
+          "median": 6,
+          "mean": 7.333333333333333,
+          "minimum": 0,
+          "maximum": 18
+        },
+        "additional": {
+          "n": 15,
+          "median": 6,
+          "mean": 7,
+          "minimum": 0,
+          "maximum": 18
+        },
+        "correct": {
+          "k": 62,
+          "n": 75,
+          "rate": 0.8266666666666667
+        },
+        "wrong": {
+          "k": 1,
+          "n": 75,
+          "rate": 0.013333333333333334
+        },
+        "unsupported": {
+          "k": 7,
+          "n": 75,
+          "rate": 0.09333333333333334
+        },
+        "unverifiable": {
+          "k": 5,
+          "n": 75,
+          "rate": 0.06666666666666667
+        },
+        "verified_additional": 34
+      },
+      "B": {
+        "planned": 15,
+        "reviewed": 15,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 15,
+          "median": 246779,
+          "mean": 252953.6,
+          "minimum": 86645,
+          "maximum": 426946
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 15,
+          "median": 7153,
+          "mean": 7208.4,
+          "minimum": 3692,
+          "maximum": 11131
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 15,
+          "median": 18,
+          "mean": 16.6,
+          "minimum": 5,
+          "maximum": 29
+        },
+        "elapsed_ms": {
+          "n": 15,
+          "median": 56483,
+          "mean": 58142.666666666664,
+          "minimum": 28598,
+          "maximum": 124376
+        },
+        "files": {
+          "n": 15,
+          "median": 19,
+          "mean": 14.866666666666667,
+          "minimum": 0,
+          "maximum": 26
+        },
+        "outside_files": {
+          "n": 15,
+          "median": 12,
+          "mean": 10.8,
+          "minimum": 0,
+          "maximum": 25
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 14,
+          "n": 15,
+          "rate": 0.9333333333333333
+        },
+        "concerns": {
+          "n": 15,
+          "median": 7,
+          "mean": 8.533333333333333,
+          "minimum": 1,
+          "maximum": 18
+        },
+        "actionable": {
+          "n": 15,
+          "median": 6,
+          "mean": 5.866666666666666,
+          "minimum": 0,
+          "maximum": 11
+        },
+        "supported": {
+          "n": 15,
+          "median": 6,
+          "mean": 7.133333333333334,
+          "minimum": 1,
+          "maximum": 14
+        },
+        "additional": {
+          "n": 15,
+          "median": 5,
+          "mean": 6.866666666666666,
+          "minimum": 0,
+          "maximum": 18
+        },
+        "correct": {
+          "k": 60,
+          "n": 68,
+          "rate": 0.8823529411764706
+        },
+        "wrong": {
+          "k": 0,
+          "n": 68,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 3,
+          "n": 68,
+          "rate": 0.04411764705882353
+        },
+        "unverifiable": {
+          "k": 5,
+          "n": 68,
+          "rate": 0.07352941176470588
+        },
+        "verified_additional": 43
+      },
+      "D": {
+        "planned": 15,
+        "reviewed": 15,
+        "infrastructure_failures": 0,
+        "not_run": 0,
+        "input_tokens": {
+          "n": 15,
+          "median": 358104,
+          "mean": 339069.8,
+          "minimum": 163619,
+          "maximum": 527261
+        },
+        "report_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "output_tokens": {
+          "n": 15,
+          "median": 8095,
+          "mean": 9658.333333333334,
+          "minimum": 6589,
+          "maximum": 14307
+        },
+        "reasoning_tokens": {
+          "n": 0,
+          "median": null
+        },
+        "tool_calls": {
+          "n": 15,
+          "median": 25,
+          "mean": 23.733333333333334,
+          "minimum": 16,
+          "maximum": 32
+        },
+        "elapsed_ms": {
+          "n": 15,
+          "median": 62327,
+          "mean": 90728.06666666667,
+          "minimum": 47305,
+          "maximum": 382907
+        },
+        "files": {
+          "n": 15,
+          "median": 20,
+          "mean": 19.866666666666667,
+          "minimum": 9,
+          "maximum": 43
+        },
+        "outside_files": {
+          "n": 15,
+          "median": 13,
+          "mean": 14.133333333333333,
+          "minimum": 2,
+          "maximum": 41
+        },
+        "counterpart_ms": {
+          "n": 0,
+          "median": null
+        },
+        "counterpart_call": {
+          "n": 0,
+          "median": null
+        },
+        "exhausted": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "counterpart_file": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "counterpart_lines": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "both_ends": {
+          "k": 0,
+          "n": 0,
+          "rate": null
+        },
+        "report_read": {
+          "k": 0,
+          "n": 15,
+          "rate": 0.0
+        },
+        "outside_read": {
+          "k": 15,
+          "n": 15,
+          "rate": 1.0
+        },
+        "concerns": {
+          "n": 15,
+          "median": 6,
+          "mean": 9.066666666666666,
+          "minimum": 3,
+          "maximum": 19
+        },
+        "actionable": {
+          "n": 15,
+          "median": 6,
+          "mean": 6.533333333333333,
+          "minimum": 0,
+          "maximum": 14
+        },
+        "supported": {
+          "n": 15,
+          "median": 6,
+          "mean": 7.666666666666667,
+          "minimum": 0,
+          "maximum": 16
+        },
+        "additional": {
+          "n": 15,
+          "median": 5,
+          "mean": 6.4,
+          "minimum": 0,
+          "maximum": 17
+        },
+        "correct": {
+          "k": 69,
+          "n": 72,
+          "rate": 0.9583333333333334
+        },
+        "wrong": {
+          "k": 0,
+          "n": 72,
+          "rate": 0.0
+        },
+        "unsupported": {
+          "k": 2,
+          "n": 72,
+          "rate": 0.027777777777777776
+        },
+        "unverifiable": {
+          "k": 1,
+          "n": 72,
+          "rate": 0.013888888888888888
+        },
+        "verified_additional": 39
+      }
+    },
+    "differences": {
+      "D-B": {
+        "outside_read": 0.06666666666666665,
+        "correct": 0.07598039215686281,
+        "wrong": 0.0,
+        "unsupported": -0.016339869281045756,
+        "unverifiable": -0.059640522875817,
+        "concerns": -1,
+        "input_tokens": 111325,
+        "output_tokens": 942,
+        "tool_calls": 7,
+        "elapsed_ms": 5844,
+        "files": 1,
+        "outside_files": 1
+      }
+    }
+  }
+}
