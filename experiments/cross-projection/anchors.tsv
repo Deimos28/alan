@@ -53,3 +53,47 @@ frontend	product-reviews	error	src/frontend/components/ProductReviews/ProductRev
 accounting	kafka	error	src/accountingservice/main.go	if err := kafka.StartConsumerGroup	consumer group startup error leads to fatal log
 chatbot	agent	behavioural	src/agent/src/agents/agents.py	raise HTTPException(status_code=500	implementation raises HTTP 500 on caught agent exception
 load-generator	agent	behavioural	src/agent/src/agents/agents.py	raise HTTPException(status_code=500	implementation raises HTTP 500 on caught agent exception
+shipping	quote	behavioural	src/shippingservice/src/shipping_service.rs	items are fixed at 8.99	caller test expects 8.99 per item
+shipping	quote	behavioural	src/quoteservice/app/routes.php	8.90 * $numberOfItems	provider computes 8.90 per item
+product-reviews	product-catalog	behavioural	src/product-catalog/main.go	status.Errorf(codes.NotFound, msg)	catalog returns gRPC NotFound on missing product
+product-reviews	llm	behavioural	src/llm/README.md	intermittently returns a RateLimitError	README documents intermittent 429 simulation
+product-reviews	llm	behavioural	src/llm/README.md	The second request to	documented tool round trip before summary
+agent	mcp	structural	src/mcp/README.md	Transport: HTTP streamable	documented streamable HTTP endpoint
+agent	mcp	activation	.env	MCP_ENABLED=False	default switch off
+agent	frontend	behavioural	src/shared/tools.py	params={"user_id": user_id}	get_cart passes user_id query key
+mcp	frontend	behavioural	src/shared/tools.py	params={"user_id": user_id}	get_cart passes user_id query key
+agent	frontend	behavioural	src/frontend/pages/api/cart.ts	const { sessionId = ''	cart GET reads sessionId, defaults to empty
+mcp	frontend	behavioural	src/frontend/pages/api/cart.ts	const { sessionId = ''	cart GET reads sessionId, defaults to empty
+agent	frontend	behavioural	src/shared/tools.py	cart must contain at least one item	tool error text states checkout precondition
+mcp	frontend	behavioural	src/shared/tools.py	cart must contain at least one item	tool error text states checkout precondition
+agent	frontend	activation	src/agent/Dockerfile	COPY src/shared/tools.py	shared client copied into agent
+mcp	frontend	activation	src/mcp/Dockerfile	COPY src/shared/tools.py	shared client copied into MCP
+agent	frontend	activation	compose.agent.yaml	APPLICATION_ENDPOINT=frontend:8080	shop endpoint in agent profile
+mcp	frontend	activation	compose.agent.yaml	APPLICATION_ENDPOINT=frontend:8080	shop endpoint in agent profile
+chatbot	agent	structural	src/agent/README.md	### `POST /prompt`	documented example prompt and response
+load-generator	agent	structural	src/agent/README.md	### `POST /prompt`	documented example prompt and response
+load-generator	agent	activation	src/agent/src/agents/llm.py	await asyncio.sleep(delay_ms	optional injected delay, not itself a test
+checkout	kafka	wait	src/checkoutservice/main.go	cs.sendToPostProcessor(ctx, orderResult)	PlaceOrder invokes publisher inline
+checkout	kafka	structural	src/checkoutservice/kafka/producer.go	= "orders"	producer topic
+accounting	kafka	structural	src/accountingservice/kafka/consumer.go	= "orders"	consumer topic
+fraud-detection	kafka	structural	src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt	const val topic = "orders"	consumer topic
+shipping	quote	declared	README.md	shippingservice -->|HTTP| quoteservice	diagram already lists HTTP
+shipping	quote	declared	docker-compose.yml	- QUOTE_SERVICE_ADDR	Compose passes quote address
+shipping	quote	behavioural	src/shippingservice/src/shipping_service/quote.rs	8.99 * (count as f64)	shipping computes 8.99 locally
+shipping	quote	behavioural	test/test.js	t.is(res.costUsd.units, 17)	shipping quote test expects 17.98
+product-reviews	product-catalog	behavioural	src/product-catalog/main.go	Product Catalog Fail Feature Flag Enabled	implemented failure flag path returns Internal
+product-reviews	product-catalog	activation	src/product-reviews/product_reviews_server.py	elif function_name == "fetch_product_info"	conditional on model selecting product info
+product-reviews	product-catalog	activation	src/llm/app.py	"name": "fetch_product_reviews"	mock selects reviews in this branch, not product info
+product-reviews	llm	error	src/product-reviews/product_reviews_server.py	span.record_exception(e)	catch and record exception during simulated rate limiting
+frontend	product-reviews	fallback	src/frontend/components/ProductReviews/ProductReviews.tsx	if (!averageScore) return null	omit rating when average missing (presentation only)
+frontend	product-reviews	behavioural	test/tracetesting/product-reviews/reviews.yaml	app.product_reviews.count = 5	fixture expects five reviews for one product
+frontend	product-reviews	behavioural	test/tracetesting/product-reviews/summary.yaml	app.product_reviews.average_score = 4.6	fixture expects average 4.6 for another product
+load-generator	agent	declared	src/agent/src/agents/agents.py	self.app.post("/prompt")	agent declares POST /prompt
+checkout	kafka	deadline	src/checkout/main.go	context canceled before kafka success message received	parent context can terminate publisher wait
+agent	mcp	behavioural	src/mcp/README.md	Performs checkout for a user	documented tool functions, including checkout
+accounting	kafka	behavioural	src/accountingservice/kafka/consumer.go	session.MarkMessage(message	mark after successful decode and log
+checkout	kafka	behavioural	src/checkoutservice/main.go	cs.sendToPostProcessor(ctx, orderResult)	initiate publish before PlaceOrder returns
+fraud-detection	kafka	behavioural	src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt	Consumed record with orderId	count and print decoded orders
+accounting	kafka	activation	docker-compose.yml	test: nc -z kafka 9092	broker startup probe only
+checkout	kafka	activation	docker-compose.yml	test: nc -z kafka 9092	broker startup probe only
+fraud-detection	kafka	activation	docker-compose.yml	test: nc -z kafka 9092	broker startup probe only
