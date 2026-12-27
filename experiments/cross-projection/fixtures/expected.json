@@ -1,0 +1,13 @@
+{
+  "synthetic": true,
+  "Q1": {"new":true,"moved":false,"dark":null,"removed":false,"extended":false,"switched":false,"protected":false},
+  "Q2": {
+    "new":["new pair","weaker bound","unknown","unknown"],
+    "moved":["location only","unknown","unknown","unknown"],
+    "dark":["new pair","unknown","unknown","unknown"],
+    "removed":["changed","unknown","removed","unknown"],
+    "extended":["new operation","not comparable","unknown","unknown"],
+    "switched":["transport changed","unknown","unknown","unknown"],
+    "protected":["new pair","meets bound","unknown","present"]
+  }
+}

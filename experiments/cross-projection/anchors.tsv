@@ -1,0 +1,32 @@
+# caller	callee	category or ms	file	literal anchor	reviewed evidence (partial)
+checkout	email	1000	src/checkout/main.go	const emailRequestTimeout = time.Second	email HTTP context upper limit, earlier parent deadline may apply
+checkout	email	deadline	src/checkout/main.go	context.WithTimeout(ctx, emailRequestTimeout)	derive request context from parent
+checkout	email	error	src/checkout/main.go	failed to send order confirmation:	warn and continue after failed confirmation
+checkout	email	test-limit	src/checkout/main_test.go	TestSendOrderConfirmationHasBoundedTimeout	checks deadline on successful stub, not a slow response
+checkout	email	structural	src/email/email_server.rb	data.order.order_id	JSON order.order_id read by handler (partial)
+checkout	payment	test-failure	src/checkout/order_log_test.go	TestPlaceOrderChargeFailureLogsUserIDAndError	fake payment charge failure during PlaceOrder
+checkout	payment	error	src/checkout/main.go	could not charge the card	return charge error
+checkout	shipping	structural	src/shipping/src/shipping_service/shipping_types.rs	pub struct ShipOrderRequest	Rust ShipOrderRequest fields
+checkout	shipping	structural	src/shipping/src/shipping_service/shipping_types.rs	pub struct GetQuoteRequest	Rust GetQuoteRequest fields
+frontend	shipping	structural	src/shipping/src/shipping_service/shipping_types.rs	pub struct GetQuoteRequest	Rust GetQuoteRequest fields
+frontend	shipping	error	src/frontend/gateways/http/Shipping.gateway.ts	if (!response.ok)	throw on HTTP failure
+frontend	checkout	behavioural	src/frontend/pages/api/checkout.ts	only signal	caller documents reliance on error string prefix, not a provider pledge
+frontend	checkout	error	src/frontend/pages/api/checkout.ts	PAYMENT_FAILED	distinguish charge failure from generic checkout failure
+shipping	quote	error	src/shipping/src/shipping_service/quote.rs	Failed to call quote service:	map failure to error
+shipping	quote	structural	src/quote/app/routes.php	$jsonObject = $request->getParsedBody()	parsed body in, JSON result out (partial)
+recommendation	product-catalog	2000	src/recommendation/src/main/java/oteldemo/recommendation/RecommendationService.java	catalog-timeout-ms:2000	configurable default RPC deadline in ms
+recommendation	product-catalog	deadline	src/recommendation/src/main/java/oteldemo/recommendation/RecommendationService.java	withDeadlineAfter(catalogTimeoutMillis	apply configured catalog deadline
+recommendation	product-catalog	test-failure	src/recommendation/src/test/java/oteldemo/recommendation/RecommendationServiceTests.java	recordsTheErrorWhenTheCatalogIsDown	unavailable catalog
+recommendation	product-catalog	test-slow	src/recommendation/src/test/java/oteldemo/recommendation/RecommendationServiceTests.java	boundsTheWaitForACatalogThatNeverReplies	stalled catalog expects deadline exceeded
+accounting	kafka	structural	src/accounting/Consumer.cs	OrderResult.Parser.ParseFrom	OrderResult record decoding
+fraud-detection	kafka	structural	src/fraud-detection/src/main/kotlin/frauddetection/main.kt	OrderResult.parseFrom	OrderResult record decoding
+checkout	kafka	structural	src/checkout/main.go	result *pb.OrderResult	OrderResult publication payload
+checkout	kafka	error	src/checkout/kafka/producer.go	RequiredAcks = sarama.NoResponse	no broker acknowledgment requested, comment warns of failure loss
+chatbot	agent	structural	src/agent/src/agents/agents.py	class ChatRequest(BaseModel)	prompt request model
+load-generator	agent	structural	src/agent/src/agents/agents.py	class ChatRequest(BaseModel)	prompt request model
+chatbot	agent	300000	src/chatbot/src/chat_interface/chat_interface.py	AGENT_CHAT_INTERFACE_TIMEOUT", "300	Requests configurable default seconds converted to ms (connect/read)
+chatbot	agent	error	src/chatbot/src/chat_interface/chat_interface.py	return f"Error: {e}"	return error text
+agent	frontend	10000	src/shared/tools.py	TIMEOUT = httpx.Timeout(10.0)	HTTPX phase timeout, not total
+mcp	frontend	10000	src/shared/tools.py	TIMEOUT = httpx.Timeout(10.0)	HTTPX phase timeout, not total
+agent	frontend	error	src/shared/tools.py	Error fetching ads	ads exception returned as error text
+mcp	frontend	error	src/shared/tools.py	Error fetching ads	ads exception returned as error text
