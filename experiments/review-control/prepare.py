@@ -13,7 +13,6 @@ import sys
 import tarfile
 
 HERE = Path(__file__).resolve().parent
-DEMO = Path(sys.argv[1]).resolve()
 OUTPUT = HERE / "private" / "delivery"
 FROZEN = "ddf63b6980bd7c21362cb8d867c2d366c9fdba80"
 FIX = "fc7f2a68dcf925178773243aefe9904ab711c178"
@@ -33,8 +32,8 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def git(*args, repo=DEMO):
-    return subprocess.check_output(["git", "--no-replace-objects", "-C", repo, *args])
+def git(*args, repo=None):
+    return subprocess.check_output(["git", "--no-replace-objects", "-C", repo or DEMO, *args])
 
 
 def digest(data):
@@ -193,4 +192,5 @@ def main():
 
 
 if __name__ == "__main__":
+    DEMO = Path(sys.argv[1]).resolve()
     main()
