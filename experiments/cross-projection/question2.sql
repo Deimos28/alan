@@ -38,6 +38,7 @@ with versions as (
     case when req.role is null or offer.role is null then 'unknown'
          when req.metric=offer.metric and req.unit=offer.unit and req.scope=offer.scope
           and req.percentile=offer.percentile and req.period=offer.period
+         and req.bound is not null and offer.bound is not null
          then if(offer.bound>req.bound,'weaker bound','meets bound')
          else 'not comparable' end compatibility
   from versions v join pairs p using(id)

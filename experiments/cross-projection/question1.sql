@@ -31,9 +31,9 @@ with deps as (
     case when l.teams is not null and r.teams is not null
          then not list_has_any(l.teams,r.teams) end independent,
     a.n n_a,b.n n_b,
-    len(list_intersect(a.authors,b.authors)) shared,
-    len(list_distinct(list_concat(a.authors,b.authors))) contributors,
-    coalesce(j.common,0) joint_changes,j.commits,
+    case when a.n>0 and b.n>0 then len(list_intersect(a.authors,b.authors)) end shared,
+    case when a.n>0 and b.n>0 then len(list_distinct(list_concat(a.authors,b.authors))) end contributors,
+    case when a.n>0 and b.n>0 then coalesce(j.common,0) end joint_changes,j.commits,
     coalesce(t.structure,false) structural_evidence,
     coalesce(t.behaviour,false) behavioural_evidence,
     coalesce(t.operations,false) or o.role is not null operational_evidence
