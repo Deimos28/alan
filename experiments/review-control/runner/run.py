@@ -112,7 +112,8 @@ def review(slot):
         (out / f"attempt{attempt}.meta.json").write_text(json.dumps(meta, indent=1))
         if not meta["infrastructure"]:
             break
-    status = "infrastructure" if meta["infrastructure"] else "reviewed"
+    api_error = (res or {}).get("is_error") and (res or {}).get("subtype") == "success"
+    status = "infrastructure" if meta["infrastructure"] or api_error else "reviewed"   # mid-run API failure: no retry
     text = (res or {}).get("result") or ""
     (out / "review.md").write_text(text)
     (out / "closed.json").write_text(json.dumps(dict(status=status, attempts=attempt,

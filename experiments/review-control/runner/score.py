@@ -62,6 +62,8 @@ def ask(run, prompt, log, resume=None):
     for tries in (1, 2):
         meta, lines = invoke(run, prompt, SYSTEM, SCORER, extra)
         res = result_of(lines) or {}
+        if res.get("is_error") and res.get("subtype") == "success":   # CLI/API error, e.g. revoked token
+            raise RuntimeError((res.get("result") or "")[:200])
         log.append(dict(prompt=prompt, meta=meta, result=res.get("result"), cost=res.get("total_cost_usd"),
                         session=res.get("session_id")))
         try:

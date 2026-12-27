@@ -92,13 +92,17 @@ def measure(slot):
              counterpart_file=None, counterpart_lines=None, both_ends=None,
              report_read="supplementary.md" in returned,
              report_chars=None, cost_usd=res.get("total_cost_usd"), turns=res.get("num_turns"),
-             subtype=res.get("subtype"), attempts=n, model=init.get("model"))
+             subtype=res.get("subtype"), attempts=n, model=init.get("model"),
+             sleep_affected=slot["stage"] == 1 and slot["order"] >= 44)   # EXECUTION.md: host slept 18:20-19:27
+    if m["sleep_affected"]:
+        m["elapsed_ms"] = m["counterpart_ms"] = None   # monotonic time across sleep is not comparable
     if pr in COUNTERPART:
         path, span = COUNTERPART[pr]
         seen = [first[(path, l)] for l in span if (path, l) in first]
         m.update(counterpart_file=path in returned, counterpart_lines=len(seen) == len(span))
         if seen:
-            m.update(counterpart_call=min(seen)[0], counterpart_ms=min(seen)[1])
+            m.update(counterpart_call=min(seen)[0],
+                     counterpart_ms=None if m["sleep_affected"] else min(seen)[1])
         m["both_ends"] = m["counterpart_lines"] and ("change.diff" in returned or CHANGED[pr] in returned)
     if slot["arm"] == "A":   # no tree exists, so the counterpart cannot be inspected by design
         m.update(counterpart_file=None, counterpart_lines=None, both_ends=None,
