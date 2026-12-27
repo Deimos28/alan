@@ -78,13 +78,11 @@ def result_of(lines):
     return None
 
 
-def infrastructure(meta, res):
-    """Pre-registered: retry once only if no model turn was delivered."""
-    if res is None:
-        return not meta["timed_out"]
-    text = res.get("result") or ""
-    return res.get("is_error") and res.get("num_turns", 0) <= 1 and (
-        text.startswith("API Error") or "Not logged in" in text or "rate" in text.lower())
+def infrastructure(meta, lines):
+    """Pre-registered: infrastructure = no model turn delivered (and not a timeout)."""
+    turns = sum(x["line"].startswith('{"type":"assistant"') and '"model":"<synthetic>"' not in x["line"]
+                for x in lines)   # CLI errors arrive as synthetic assistant messages
+    return turns == 0 and not meta["timed_out"]
 
 
 def review(slot):
@@ -93,7 +91,9 @@ def review(slot):
     if (out / "closed.json").exists():
         return
     prompt = (DECK / "prompts" / rid).read_text()
-    for attempt in (1, 2):
+    first = out / "attempt1.meta.json"
+    start = 2 if first.exists() and json.loads(first.read_text())["infrastructure"] else 1
+    for attempt in range(start, 3):
         run = workspace()
         try:
             with tarfile.open(DECK / "packets" / f"{rid}.tar.gz") as tar:
@@ -108,7 +108,7 @@ def review(slot):
             for item in lines:
                 f.write(json.dumps(item) + "\n")
         res = result_of(lines)
-        meta.update(attempt=attempt, settings=SETTINGS, infrastructure=bool(infrastructure(meta, res)))
+        meta.update(attempt=attempt, settings=SETTINGS, infrastructure=bool(infrastructure(meta, lines)))
         (out / f"attempt{attempt}.meta.json").write_text(json.dumps(meta, indent=1))
         if not meta["infrastructure"]:
             break
