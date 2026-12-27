@@ -1,0 +1,1 @@
+{"status": "infrastructure", "attempts": 1, "subtype": "success", "note": "401 token revoked mid-run after model turns; no review delivered; no retry permitted"}

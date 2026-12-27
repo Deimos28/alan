@@ -1,0 +1,19 @@
+{
+ "started": 1798399133.405062,
+ "elapsed_ms": 1299,
+ "exit": 1,
+ "timed_out": false,
+ "attempt": 1,
+ "settings": {
+  "cli": "2.1.80",
+  "model": "claude-sonnet-5-5",
+  "effort": "high",
+  "max_turns": 40,
+  "max_budget_usd": 5.0,
+  "wall_clock_s": 900,
+  "tools": "Read,Grep,Glob",
+  "workers": 4
+ },
+ "infrastructure": true,
+ "reclassified": "401 token revoked, no model turn; original detector missed 'Failed to authenticate' text"
+}
