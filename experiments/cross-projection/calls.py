@@ -7,7 +7,7 @@ import duckdb
 
 db = duckdb.connect("facts.duckdb")
 git = ["git","-C",os.environ["DEMO"]]
-rpc = {"ad":"GetAds","cart":"GetCart AddItem EmptyCart","checkout":"PlaceOrder",
+rpc = {"product-reviews":"GetProductReviews GetAverageProductReviewScore AskProductAIAssistant","ad":"GetAds","cart":"GetCart AddItem EmptyCart","checkout":"PlaceOrder",
        "product-catalog":"ListProducts GetProduct SearchProducts","recommendation":"ListRecommendations",
        "currency":"Convert GetSupportedCurrencies","payment":"Charge",
        "shipping":"GetQuote ShipOrder","email":"SendOrderConfirmation"}
@@ -46,17 +46,22 @@ for rev in sys.argv[1:]:
                                      ("/send_order_confirmation","email")]:
                     if route in line:
                         emit(target,"http","POST "+route)
-            if caller=="shipping" and ".post(quote_service_addr)" in line and "/getquote" in text:
+            if caller=="product-reviews":
+                if "product_catalog_stub.GetProduct(" in line:
+                    emit("product-catalog","grpc","GetProduct")
+                if "client.chat.completions.create(" in line and "LLM_BASE_URL=http://${LLM_HOST}" in read(".env") and read(".env").count("LLM_BASE_URL=")==1:
+                    emit("llm","http","POST /v1/chat/completions")
+            if caller=="shipping" and ("client.request(Method::POST, quote_service_addr)" in line or ".post(quote_service_addr)" in line) and "/getquote" in text:
                 emit("quote","http","POST /getquote")
             if caller=="checkout" and "KafkaProducerClient.Input() <-" in line:
                 emit("kafka","publish","orders")
-            if caller in ("accounting","fraud-detection") and re.search(r'\.subscribe\(',line,re.I):
+            if caller in ("accounting","fraud-detection") and re.search(r'\bsubscribe\(|consumerGroup\.Consume\(',line,re.I):
                 emit("kafka","consume","orders")
             if caller=="chatbot" and "requests.post(" in line and "agentBaseUrl" in text:
                 emit("agent","http","POST /prompt")
             if caller=="load-generator" and "agent_endpoint" in line and "/prompt" in line and "client.post(" in text:
                 emit("agent","http","POST /prompt")
-            if caller=="agent" and "MCPAdapter(self.mcp_server_url)" in line:
+            if caller=="agent" and ("MCPAdapter(self.mcp_server_url)" in line or "connect_to_mcp_server(self.mcp_server_url)" in line):
                 emit("mcp","http","MCP /mcp")
     # Shared HTTP tools are copied into two different images. Attribute only registered tools.
     for folder,caller in paths.items():

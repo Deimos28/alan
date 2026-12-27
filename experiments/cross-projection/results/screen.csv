@@ -1,0 +1,45 @@
+pr,integrated,screen_hits
+3934,3cb06d3142c727c1f565cdd5a0122ca8ed283ffd,compose.agent.yaml
+3745,d8dfb6feaed85049c6191ed735a19fbc02b283f2,compose.agent.yaml
+3566,0f9e8cb2c3658a1166e2237186c6a2f9686369e4,src/opamp-server/Dockerfile
+3455,78e00fdbcc818b87238782e371f225a064223c42,compose.agent.yaml src/agent/Dockerfile src/chatbot/Dockerfile src/mcp/Dockerfile
+3229,d72cbb54fc83c08d50406e75ace084bc84604ecd,compose.full.yaml compose.observability.yaml compose.yaml
+2794,5b7074107ca79537552c967698b789358e994d13,src/telemetry-docs/Dockerfile
+3219,84b82b264a2356dce17dc6ade142f37f92364480,docker-compose.minimal.yml docker-compose.yml
+2663,5f83ad187000e861c6bfd6ee392d2de6be7c8702,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/llm/Dockerfile src/product-reviews/Dockerfile src/product-reviews/genproto/Dockerfile
+2587,c78711b418c7cb703e4a2100e229e944857a6119,src/opensearch/Dockerfile
+2582,fe0458cd35100d0efa9394e6421b7ee6a39956e9,src/postgres/Dockerfile
+1954,880f79c9c13bbeb4ba64ee877b70a677c49945b2,src/frontend/genproto/Dockerfile
+1910,ea8456f52b9e2bca6a214a1bddfdd770cff995fb,src/frontend-proxy/Dockerfile
+1897,d534e42955e9a7d88d9528bd7fc2a141730a70e2,docker-compose-tests.yml docker-compose.yml
+1867,0a39d4446596318ede4248c9442c690244e6501c,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/checkout/Dockerfile src/checkout/genproto/Dockerfile
+1864,8cb101d461f737beff7d3b804e97c78a7f47f6fa,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/product-catalog/Dockerfile src/product-catalog/genproto/Dockerfile
+1871,1efe410e6454c0ad083d16b0f9066d5882567adf,src/currency/genproto/Dockerfile
+1865,2210b5bf48b18a7faf96599234b16027c5284a8a,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/recommendation/Dockerfile
+1863,4c8e43f219ae8d2c302fb9d6c78164017c3314bc,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/payment/Dockerfile
+1862,3868f0e4c212fbe3f215de020e79322f4d7b6867,src/fraud-detection/Dockerfile
+1861,969fe3bb0165a6f9e4684a0c69abb7d156fef230,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/email/Dockerfile
+1858,e3548c621744514f48e71d7ada96632edd345545,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/currency/Dockerfile
+1857,d5c0efecec0de0e3dc2827e88b6082a9652883a3,src/image-provider/Dockerfile
+1856,d75a68d2142fa2a33603c4c398f90d4c2eb3e048,src/load-generator/Dockerfile
+1842,fca8fd1374081a3df2699f08cf5784dab16919a3,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/shipping/Dockerfile
+1839,4f8ddef2ef31d7d0f16d01e8b722b0f3f62c96f7,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/cart/src/Dockerfile
+1832,d6efe7f00b7829ffd9d5b5a7a8a945ffac19d3ae,docker-compose-tests.yml docker-compose.minimal.yml docker-compose.yml src/ad/Dockerfile
+1838,5dbe83661c7aae9a6e431b8c91718ee3e07dc27c,docker-compose.minimal.yml docker-compose.yml src/quote/Dockerfile
+1827,e54439d41e38b56e786b066969c23a271781e633,src/accounting/Dockerfile
+1794,93b8f1a3b0c3129f7132d4599b2f8153186cd854,src/checkoutservice/genproto/Dockerfile src/productcatalogservice/genproto/Dockerfile src/recommendationservice/genproto/Dockerfile
+1725,d953c8196ed17473540380d477bc5aadba7a60ab,src/flagd-ui/Dockerfile
+1659,62d1d9be11e63e824605d349cfeda37f0a0479b7,docker-compose-tests.yml
+1462,06023dd91e02d2da7818137b1e09eadd1d86228b,src/imageprovider/Dockerfile
+1338,9ed7785996c72e75ded41112e132e57affb8a456,src/ffspostgres/Dockerfile
+1174,c36cd98312f9b727b6cfef82dc8e9206b374d7c6,docker-compose.minimal.yml
+1072,d7b8070d95344d750c1f7636fd088422f5bfa2e5,docker-compose.yml
+944,5a33eba895ed24db9a06f18a083a51bc2b2dd250,src/otelcollector/Dockerfile
+877,c7588d4764f9bbb1446ef383f6212e47ae45587f,docker-compose.yml
+872,5a057373a5f948d0bac2830ec32cf517a98b5533,docker-compose.minimal.yml
+617,d8892f54524180d08635730c74c7f60b92a4c707,src/kafka/Dockerfile
+457,780172d36292e3284172ae725fa12c6b954b7035,docker-compose.yml src/accountingservice/Dockerfile src/frauddetectionservice/Dockerfile
+516,541dae3c55eb0cf460d7e9dfcc091cf7ea8055aa,src/frontendproxy/Dockerfile
+508,7a499f8a7d0a46f4be9241ac9c30c08ebb2f62a8,src/frontendProxy/Dockerfile
+510,694481fc82ce9e1c59437d165623fcf212f1f0cd,docker-compose.yml
+370,542ee3b2c4e570f7552d19b18953b7313fbc327e,src/shippingservice/Cargo.toml

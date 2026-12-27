@@ -2,7 +2,7 @@
   "synthetic": true,
   "teams": {
     "fictional-retail": ["frontend","cart","ad","recommendation","load-generator"],
-    "fictional-orders": ["checkout","payment","email","accounting","fraud-detection"],
+    "fictional-orders": ["checkout","payment","email","accounting","fraud-detection","product-reviews","llm"],
     "fictional-logistics": ["shipping","quote","currency","product-catalog","kafka"],
     "fictional-assist": ["agent","mcp","chatbot"]
   },

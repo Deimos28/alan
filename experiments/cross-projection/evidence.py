@@ -22,7 +22,7 @@ for rev in sys.argv[1:]:
         if m:=re.match(r"\s*rpc (\w+)\s*\(",line):
             proto[service,m[1]] = (line.strip(),i)
     for a,b,op in db.execute("select distinct caller,callee,operation from call_site where rev=? and kind='grpc'",[rev]).fetchall():
-        if hit:=proto.get((b.replace("-",""),op)):
+        if hit:=proto.get((("productreview" if b=="product-reviews" else b.replace("-","")),op)):
             db.execute("insert into contract values (?,?,?,?,?,?,?)",
                        [rev,a,b,"structural",hit[0],"pb/demo.proto",hit[1]])
     pairs = set(db.execute("select distinct caller,callee from call_site where rev=?",[rev]).fetchall())

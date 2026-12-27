@@ -1,0 +1,13 @@
+{
+  "synthetic": true,
+  "caller": "store",
+  "cases": {
+    "new": {"team":"outside","sites":2,"p99":[100,180],"timeout":250},
+    "dark": {},
+    "moved": {"team":"inside","before":"http","move":true},
+    "extended": {"team":"inside","before":"http","extra":"search","p99":[100,50],"offer_percentile":95},
+    "switched": {"team":"inside","before":"grpc"},
+    "removed": {"team":"inside","before":"http","old_guarantee":"99.9% monthly availability"},
+    "protected": {"team":"inside","p99":[100,80],"guards":["fallback","retry","breaker","test-failure"]}
+  }
+}

@@ -30,3 +30,26 @@ agent	frontend	10000	src/shared/tools.py	TIMEOUT = httpx.Timeout(10.0)	HTTPX pha
 mcp	frontend	10000	src/shared/tools.py	TIMEOUT = httpx.Timeout(10.0)	HTTPX phase timeout, not total
 agent	frontend	error	src/shared/tools.py	Error fetching ads	ads exception returned as error text
 mcp	frontend	error	src/shared/tools.py	Error fetching ads	ads exception returned as error text
+shipping	quote	error	src/shippingservice/src/shipping_service/quote.rs	return Err(tonic::Status::unknown(msg))	map quote request error to unknown status
+shipping	quote	structural	src/quoteservice/app/routes.php	intval($jsonObject['numberOfItems'])	numberOfItems input, numeric quote (partial)
+checkout	kafka	structural	src/checkoutservice/main.go	result *pb.OrderResult	OrderResult publication payload
+checkout	kafka	error	src/checkoutservice/kafka/producer.go	Failed to write message	log producer errors
+checkout	kafka	wait	src/checkoutservice/main.go	<-cs.KafkaProducerClient.Successes()	wait on producer success channel
+accounting	kafka	structural	src/accountingservice/kafka/consumer.go	proto.Unmarshal(message.Value	OrderResult decode
+accounting	kafka	error	src/accountingservice/kafka/consumer.go	err = consumerGroup.Consume	return consume errors
+fraud-detection	kafka	structural	src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt	OrderResult.parseFrom	OrderResult record decoding
+fraud-detection	kafka	wait	src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt	poll(ofMillis(100))	100 ms consumer poll, not request timeout
+product-reviews	product-catalog	error	src/product-reviews/product_reviews_server.py	return json.dumps({"error"	return error as JSON
+product-reviews	llm	fallback	src/product-reviews/product_reviews_server.py	The system is unable to process your response	error message in rate limit scenario only
+product-reviews	llm	structural	src/llm/app.py	messages = data.get	input messages and tools (partial)
+product-reviews	llm	behavioural	src/llm/app.py	return jsonify(response), 429	implemented rate-limit scenario returns 429, not a general pledge
+frontend	product-reviews	error	src/frontend/gateways/rpc/ProductReview.gateway.ts	error ? reject(error)	reject gateway promise on error
+agent	mcp	activation	src/agent/src/agents/agents.py	if mcp_enabled:	connection conditional on MCP_ENABLED
+agent	frontend	activation	src/agent/src/agents/agents.py	tool_list = [	local tools alternative to MCP
+agent	frontend	structural	src/frontend/pages/api/cart.ts	type TResponse = IProductCart	typed cart response only (partial)
+mcp	frontend	structural	src/frontend/pages/api/cart.ts	type TResponse = IProductCart	typed cart response only (partial)
+agent	mcp	structural	src/mcp/src/mcp_server/astronomy_shop_mcp_server.py	self.mcp.tool("add_to_cart")	named MCP tool registrations (partial)
+frontend	product-reviews	error	src/frontend/components/ProductReviews/ProductReviews.tsx	Could not load product reviews	review load error message
+accounting	kafka	error	src/accountingservice/main.go	if err := kafka.StartConsumerGroup	consumer group startup error leads to fatal log
+chatbot	agent	behavioural	src/agent/src/agents/agents.py	raise HTTPException(status_code=500	implementation raises HTTP 500 on caught agent exception
+load-generator	agent	behavioural	src/agent/src/agents/agents.py	raise HTTPException(status_code=500	implementation raises HTTP 500 on caught agent exception
