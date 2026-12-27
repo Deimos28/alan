@@ -1,0 +1,4 @@
+q,a,b,activity_a,activity_b,old_mu,new_mu,new_p,new_bh,unexplained_rank
+2016Q4,mitmproxy/addons/comment.py,mitmproxy/contentviews/_view_javascript.py,1,1,0.0,1.1538461538461537,2.223127649023267e-12,2.9018485202700703e-08,1
+2016Q4,mitmproxy/addons/disable_h2c.py,mitmproxy/utils/asyncio_utils.py,3,11,0.02631578947368421,1.180161943319838,3.042314425546748e-12,3.9711330196661704e-08,1
+2016Q4,mitmproxy/options.py,mitmproxy/tools/console/common.py,138,66,2.578705477594509,5.3060559049449365,0.00041698497243675305,0.082477654492435,

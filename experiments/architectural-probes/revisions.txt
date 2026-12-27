@@ -1,0 +1,5 @@
+sirehna/xdyn 4c4db1c166abe12baf82c928bbaebd502c2b6897
+mitmproxy/mitmproxy 6525b82a29f9a1633953d1e74f95239f48b8053b
+django/django bb4be85f88aa6535bcebf2cf2f7ea5661d8b45b5
+pytest-dev/pytest b252dc21da10c669486b2ace7b052a6b049b7e4b
+scrapy/scrapy 7fe6b3c90a273d1a749fbb363731e9c9361d17bc

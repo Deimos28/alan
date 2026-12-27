@@ -1,0 +1,9 @@
+rank,a,b,activity_a,activity_b,observed,expected,p,bh
+1,mitmproxy/options.py,mitmproxy/tools/cmdline.py,138,85,38,11.1953270753664,2.679632519077937e-10,3.497724327152431e-06
+2,mitmproxy/addons/dumper.py,mitmproxy/tools/console/common.py,72,66,14,3.00568836979158,3.475116261496735e-06,0.0032400494686654915
+3,mitmproxy/eventsequence.py,mitmproxy/tools/console/common.py,19,66,6,0.5274305104156993,1.9066573198193334e-05,0.011851237140762742
+4,mitmproxy/coretypes/multidict.py,mitmproxy/tcp.py,4,14,3,0.061764705882352944,3.749583252605286e-05,0.017479753641520285
+5,mitmproxy/addons/view.py,mitmproxy/tools/console/common.py,97,66,12,2.9339333454758276,5.801424710044069e-05,0.022272351982413306
+6,mitmproxy/addons/dumper.py,mitmproxy/tools/console/consoleaddons.py,72,91,9,1.681294034175484,6.59620604736758e-05,0.023625839155722847
+7,mitmproxy/addons/__init__.py,mitmproxy/tools/cmdline.py,49,85,11,2.775213909132957,0.00015181438864521254,0.04307898293447737
+8,mitmproxy/addons/dumper.py,mitmproxy/tools/console/palettes.py,72,23,6,0.7794476608155123,0.00016045123819952338,0.04474122431690281

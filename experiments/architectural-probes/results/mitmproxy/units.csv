@@ -1,0 +1,230 @@
+unit,container,activity,outgoing_unit_indices_zero_based
+mitmproxy/__init__.py,mitmproxy/[root],9,
+mitmproxy/addonmanager.py,mitmproxy/[root],50,0 80 81 83
+mitmproxy/addons/__init__.py,mitmproxy/addons,49,3 4 6 7 8 9 10 11 12 13 14 15 19 22 23 24 25 26 27 29 30 32 33 34 36 37 38 39 41 42 43
+mitmproxy/addons/anticache.py,mitmproxy/addons,3,0 77
+mitmproxy/addons/anticomp.py,mitmproxy/addons,3,0 77
+mitmproxy/addons/asgiapp.py,mitmproxy/addons,11,0 77 84
+mitmproxy/addons/block.py,mitmproxy/addons,9,0 77 125 155
+mitmproxy/addons/blocklist.py,mitmproxy/addons,7,0 77 80 82 84 110 227
+mitmproxy/addons/browser.py,mitmproxy/addons,10,0 46 77 90
+mitmproxy/addons/clientplayback.py,mitmproxy/addons,48,0 46 48 77 80 81 83 84 85 90 117 125 126 127 128 129 130 132 155 156 206 208 210
+mitmproxy/addons/command_history.py,mitmproxy/addons,13,0 46 77
+mitmproxy/addons/comment.py,mitmproxy/addons,1,0 46 77 81 83
+mitmproxy/addons/core.py,mitmproxy/addons,44,0 46 77 80 81 83 90 103 110 118 206 208
+mitmproxy/addons/cut.py,mitmproxy/addons,20,0 45 46 80 81 84 90 206
+mitmproxy/addons/disable_h2c.py,mitmproxy/addons,3,
+mitmproxy/addons/dns_resolver.py,mitmproxy/addons,16,0 77 78 81 125 155
+mitmproxy/addons/dumper.py,mitmproxy/addons,72,0 49 77 78 80 81 82 84 94 99 117 162 207 208 214 224 226 228
+mitmproxy/addons/errorcheck.py,mitmproxy/addons,7,0 90 208 226
+mitmproxy/addons/eventstore.py,mitmproxy/addons,8,0 46 90 208 221
+mitmproxy/addons/export.py,mitmproxy/addons,34,0 46 77 80 81 84 106 107 206 208 224
+mitmproxy/addons/intercept.py,mitmproxy/addons,20,0 77 80 81 82
+mitmproxy/addons/keepserving.py,mitmproxy/addons,8,0 77 208 210
+mitmproxy/addons/maplocal.py,mitmproxy/addons,17,0 77 80 82 84 223 227
+mitmproxy/addons/mapremote.py,mitmproxy/addons,11,0 77 80 82 84 223
+mitmproxy/addons/modifybody.py,mitmproxy/addons,14,0 25 77 80 90
+mitmproxy/addons/modifyheaders.py,mitmproxy/addons,18,0 77 80 82 84 208 223 224
+mitmproxy/addons/next_layer.py,mitmproxy/addons,70,0 48 77 116 125 127 129 130 132 142 143 151 155 158 163
+mitmproxy/addons/onboarding.py,mitmproxy/addons,10,0 2 5 28 77
+mitmproxy/addons/onboardingapp/__init__.py,mitmproxy/addons,5,117 215
+mitmproxy/addons/proxyauth.py,mitmproxy/addons,35,0 48 77 80 84 103 110 125 130 142 155 208 213
+mitmproxy/addons/proxyserver.py,mitmproxy/addons,96,0 46 48 77 80 81 84 119 125 128 150 152 153 154 155 157 162 207 208 210 214 221 228
+mitmproxy/addons/readfile.py,mitmproxy/addons,16,0 46 77 80 82 85 208 210
+mitmproxy/addons/save.py,mitmproxy/addons,23,0 46 77 78 80 81 82 84 85 90 162 206 207
+mitmproxy/addons/savehar.py,mitmproxy/addons,10,0 1 46 48 75 77 80 81 82 84 90 206 208 214 224 227
+mitmproxy/addons/script.py,mitmproxy/addons,48,0 1 46 77 79 80 81 83 206 208 210
+mitmproxy/addons/server_side_events.py,mitmproxy/addons,1,0 84
+mitmproxy/addons/serverplayback.py,mitmproxy/addons,32,0 46 77 80 81 83 84 85 206
+mitmproxy/addons/stickyauth.py,mitmproxy/addons,5,0 77 80 82
+mitmproxy/addons/stickycookie.py,mitmproxy/addons,8,0 77 80 82 84 103 104
+mitmproxy/addons/strip_dns_https_records.py,mitmproxy/addons,1,0 77 78 94 100
+mitmproxy/addons/termlog.py,mitmproxy/addons,18,0 77 90 208 226
+mitmproxy/addons/tlsconfig.py,mitmproxy/addons,74,0 45 48 77 80 84 92 116 117 125 127 130 142 143 151 163
+mitmproxy/addons/update_alt_svc.py,mitmproxy/addons,1,0 77 84 125 155
+mitmproxy/addons/upstream_auth.py,mitmproxy/addons,9,0 77 80 84 125 155 208 224
+mitmproxy/addons/view.py,mitmproxy/addons,97,0 46 48 77 78 80 81 82 83 84 85 90 162 207 208 214 221
+mitmproxy/certs.py,mitmproxy/[root],71,73 76
+mitmproxy/command.py,mitmproxy/[root],83,0 47 80 206
+mitmproxy/command_lexer.py,mitmproxy/[root],6,
+mitmproxy/connection.py,mitmproxy/[root],23,0 45 73 76 92 115 125 155 208 214
+mitmproxy/contentviews/__init__.py,mitmproxy/contentviews,40,0 1 50 51 52 53 54 55 56 57 58 61 62 63 64 65 66 67 68 69 70 71 72 81 208 224
+mitmproxy/contentviews/_api.py,mitmproxy/contentviews,3,0 78 81 84 162 207 228
+mitmproxy/contentviews/_compat.py,mitmproxy/contentviews,1,0 49 50 72 224
+mitmproxy/contentviews/_registry.py,mitmproxy/contentviews,2,50 208 221
+mitmproxy/contentviews/_utils.py,mitmproxy/contentviews,2,0 50 77 78 81 84 162 207 208 224 228
+mitmproxy/contentviews/_view_css.py,mitmproxy/contentviews,2,50 208 224
+mitmproxy/contentviews/_view_dns.py,mitmproxy/contentviews,1,50 53 78 131
+mitmproxy/contentviews/_view_graphql.py,mitmproxy/contentviews,0,50
+mitmproxy/contentviews/_view_http3.py,mitmproxy/contentviews,1,0 50 132 162
+mitmproxy/contentviews/_view_image/__init__.py,mitmproxy/contentviews,0,60
+mitmproxy/contentviews/_view_image/image_parser.py,mitmproxy/contentviews,0,
+mitmproxy/contentviews/_view_image/view.py,mitmproxy/contentviews,0,50 53 58 59
+mitmproxy/contentviews/_view_javascript.py,mitmproxy/contentviews,1,50 208 224
+mitmproxy/contentviews/_view_json.py,mitmproxy/contentviews,2,50
+mitmproxy/contentviews/_view_mqtt.py,mitmproxy/contentviews,0,50 208 224
+mitmproxy/contentviews/_view_multipart.py,mitmproxy/contentviews,0,50 53 109
+mitmproxy/contentviews/_view_query.py,mitmproxy/contentviews,0,0 50 53 84
+mitmproxy/contentviews/_view_raw.py,mitmproxy/contentviews,1,50
+mitmproxy/contentviews/_view_socketio.py,mitmproxy/contentviews,1,50 84 208 224
+mitmproxy/contentviews/_view_urlencoded.py,mitmproxy/contentviews,0,50 53
+mitmproxy/contentviews/_view_wbxml.py,mitmproxy/contentviews,0,50
+mitmproxy/contentviews/_view_xml_html.py,mitmproxy/contentviews,0,50 208 222 224
+mitmproxy/contentviews/_view_zip.py,mitmproxy/contentviews,1,50 53
+mitmproxy/contentviews/base.py,mitmproxy/contentviews,12,0 81 84
+mitmproxy/coretypes/__init__.py,mitmproxy/coretypes,1,
+mitmproxy/coretypes/bidi.py,mitmproxy/coretypes,2,
+mitmproxy/coretypes/multidict.py,mitmproxy/coretypes,4,73 76
+mitmproxy/coretypes/serializable.py,mitmproxy/coretypes,11,
+mitmproxy/ctx.py,mitmproxy/[root],10,90 91 117
+mitmproxy/dns.py,mitmproxy/[root],43,0 73 76 81 94 95 96 97 98 99 100
+mitmproxy/eventsequence.py,mitmproxy/[root],19,0 78 81 83 84 125 130 162 207
+mitmproxy/exceptions.py,mitmproxy/[root],32,
+mitmproxy/flow.py,mitmproxy/[root],91,0 48 73 76 80 227
+mitmproxy/flowfilter.py,mitmproxy/[root],57,0 78 81 84 162 207
+mitmproxy/hooks.py,mitmproxy/[root],4,1 81 90
+mitmproxy/http.py,mitmproxy/[root],47,0 73 75 76 81 92 101 103 104 105 109 110 111 208 214 224 225 228
+mitmproxy/io/__init__.py,mitmproxy/io,4,88
+mitmproxy/io/compat.py,mitmproxy/io,36,0 208 224 227
+mitmproxy/io/har.py,mitmproxy/io,6,0 48 80 84 105
+mitmproxy/io/io.py,mitmproxy/io,15,0 80 81 82 85 86 87 89
+mitmproxy/io/tnetstring.py,mitmproxy/io,7,
+mitmproxy/log.py,mitmproxy/[root],16,0 83 91 208 214
+mitmproxy/master.py,mitmproxy/[root],86,0 1 2 40 46 77 79 83 84 90 117 155 208 210
+mitmproxy/net/__init__.py,mitmproxy/net,0,
+mitmproxy/net/check.py,mitmproxy/net,9,
+mitmproxy/net/dns/__init__.py,mitmproxy/net,1,
+mitmproxy/net/dns/classes.py,mitmproxy/net,2,
+mitmproxy/net/dns/domain_names.py,mitmproxy/net,6,94 100
+mitmproxy/net/dns/https_records.py,mitmproxy/net,2,94 96 208 224
+mitmproxy/net/dns/op_codes.py,mitmproxy/net,2,
+mitmproxy/net/dns/response_codes.py,mitmproxy/net,2,
+mitmproxy/net/dns/types.py,mitmproxy/net,2,
+mitmproxy/net/encoding.py,mitmproxy/net,8,
+mitmproxy/net/free_port.py,mitmproxy/net,1,
+mitmproxy/net/http/__init__.py,mitmproxy/net,2,
+mitmproxy/net/http/cookies.py,mitmproxy/net,12,73 75
+mitmproxy/net/http/headers.py,mitmproxy/net,7,
+mitmproxy/net/http/http1/__init__.py,mitmproxy/net,3,107 108
+mitmproxy/net/http/http1/assemble.py,mitmproxy/net,6,
+mitmproxy/net/http/http1/read.py,mitmproxy/net,25,84 103 111 113
+mitmproxy/net/http/multipart.py,mitmproxy/net,3,103 105
+mitmproxy/net/http/status_codes.py,mitmproxy/net,7,
+mitmproxy/net/http/url.py,mitmproxy/net,10,92 93 224
+mitmproxy/net/http/user_agents.py,mitmproxy/net,0,
+mitmproxy/net/http/validate.py,mitmproxy/net,2,84
+mitmproxy/net/local_ip.py,mitmproxy/net,3,
+mitmproxy/net/server_spec.py,mitmproxy/net,11,92 93
+mitmproxy/net/tls.py,mitmproxy/net,49,0 45
+mitmproxy/options.py,mitmproxy/[root],138,0 118
+mitmproxy/optmanager.py,mitmproxy/[root],90,0 80 208 221 225
+mitmproxy/platform/__init__.py,mitmproxy/platform,4,120 121 122 124
+mitmproxy/platform/linux.py,mitmproxy/platform,5,
+mitmproxy/platform/openbsd.py,mitmproxy/platform,2,
+mitmproxy/platform/osx.py,mitmproxy/platform,11,119 123
+mitmproxy/platform/pf.py,mitmproxy/platform,6,
+mitmproxy/platform/windows.py,mitmproxy/platform,26,114
+mitmproxy/proxy/__init__.py,mitmproxy/proxy,7,
+mitmproxy/proxy/commands.py,mitmproxy/proxy,13,48 83 129
+mitmproxy/proxy/context.py,mitmproxy/proxy,20,0 48 117 129
+mitmproxy/proxy/events.py,mitmproxy/proxy,16,0 48 81 125 126
+mitmproxy/proxy/layer.py,mitmproxy/proxy,9,48 125 126 127 128
+mitmproxy/proxy/layers/__init__.py,mitmproxy/proxy,14,131 132 142 143 150 151 152 153
+mitmproxy/proxy/layers/dns.py,mitmproxy/proxy,21,0 78 81 94 99 125 126 127 128 129 159
+mitmproxy/proxy/layers/http/__init__.py,mitmproxy/proxy,67,0 48 81 84 92 103 106 111 113 115 125 126 127 128 129 130 133 134 135 136 137 138 141 143 150 151 153 155 158 159 208 214 228
+mitmproxy/proxy/layers/http/_base.py,mitmproxy/proxy,3,0 48 84 125 126 127 128 129
+mitmproxy/proxy/layers/http/_events.py,mitmproxy/proxy,4,0 84 103 110 133
+mitmproxy/proxy/layers/http/_hooks.py,mitmproxy/proxy,7,0 84 125 126
+mitmproxy/proxy/layers/http/_http1.py,mitmproxy/proxy,22,0 48 84 103 106 110 125 126 127 128 129 133 134 159 208 214 227
+mitmproxy/proxy/layers/http/_http2.py,mitmproxy/proxy,33,0 48 84 103 110 111 126 127 128 129 132 133 139 159 208 214 227
+mitmproxy/proxy/layers/http/_http3.py,mitmproxy/proxy,42,0 48 84 103 110 125 126 127 128 129 132 133 137 140 143 159 227
+mitmproxy/proxy/layers/http/_http_h2.py,mitmproxy/proxy,8,
+mitmproxy/proxy/layers/http/_http_h3.py,mitmproxy/proxy,17,0 48 125 126 129 143
+mitmproxy/proxy/layers/http/_upstream_proxy.py,mitmproxy/proxy,11,0 48 84 103 106 125 126 127 129 130 135 151 158 208 214
+mitmproxy/proxy/layers/modes.py,mitmproxy/proxy,26,0 48 125 126 128 129 155 159
+mitmproxy/proxy/layers/quic/__init__.py,mitmproxy/proxy,1,144 145 146 147 148 149
+mitmproxy/proxy/layers/quic/_client_hello_parser.py,mitmproxy/proxy,2,163
+mitmproxy/proxy/layers/quic/_commands.py,mitmproxy/proxy,1,0 48 125 126
+mitmproxy/proxy/layers/quic/_events.py,mitmproxy/proxy,1,0 48 125 128
+mitmproxy/proxy/layers/quic/_hooks.py,mitmproxy/proxy,1,125 126 163
+mitmproxy/proxy/layers/quic/_raw_layers.py,mitmproxy/proxy,4,0 48 125 126 127 128 129 145 146 150 152 158
+mitmproxy/proxy/layers/quic/_stream_layers.py,mitmproxy/proxy,4,0 45 48 77 92 116 125 126 127 128 129 144 145 146 147 151 152 158 163
+mitmproxy/proxy/layers/tcp.py,mitmproxy/proxy,7,0 48 81 125 126 127 128 129 159 162
+mitmproxy/proxy/layers/tls.py,mitmproxy/proxy,55,0 45 48 116 125 126 127 128 129 130 150 152 158 163 208 214
+mitmproxy/proxy/layers/udp.py,mitmproxy/proxy,3,0 48 81 125 126 127 128 129 159 207
+mitmproxy/proxy/layers/websocket.py,mitmproxy/proxy,21,0 48 84 125 126 127 128 129 159 228
+mitmproxy/proxy/mode_servers.py,mitmproxy/proxy,52,0 48 77 81 91 92 102 114 119 125 126 127 129 130 155 156 208 214
+mitmproxy/proxy/mode_specs.py,mitmproxy/proxy,24,76 92 115
+mitmproxy/proxy/server.py,mitmproxy/proxy,87,0 48 84 117 125 126 127 128 129 130 132 155 157 163 208 210 211 214
+mitmproxy/proxy/server_hooks.py,mitmproxy/proxy,4,0 48 125 126
+mitmproxy/proxy/tunnel.py,mitmproxy/proxy,9,0 48 125 126 127 128 129
+mitmproxy/proxy/utils.py,mitmproxy/proxy,1,125 128
+mitmproxy/script/__init__.py,mitmproxy/script,4,161
+mitmproxy/script/concurrent.py,mitmproxy/script,23,0 83
+mitmproxy/tcp.py,mitmproxy/[root],14,0 48 73 76 81
+mitmproxy/tls.py,mitmproxy/[root],11,0 48 92 93 125 127
+mitmproxy/tools/__init__.py,mitmproxy/tools,2,
+mitmproxy/tools/cmdline.py,mitmproxy/tools,85,
+mitmproxy/tools/console/__init__.py,mitmproxy/tools,0,189
+mitmproxy/tools/console/commander/__init__.py,mitmproxy/tools,2,
+mitmproxy/tools/console/commander/commander.py,mitmproxy/tools,41,46 81 91 206
+mitmproxy/tools/console/commandexecutor.py,mitmproxy/tools,9,0 80 81 166 191 195
+mitmproxy/tools/console/commands.py,mitmproxy/tools,16,0 46 166 188 195 208 221
+mitmproxy/tools/console/common.py,mitmproxy/tools,66,0 78 81 84 162 207 208 214
+mitmproxy/tools/console/consoleaddons.py,mitmproxy/tools,91,0 46 47 49 77 78 80 81 84 90 162 166 187 191 195 206 207 208 224
+mitmproxy/tools/console/defaultkeys.py,mitmproxy/tools,46,187
+mitmproxy/tools/console/eventlog.py,mitmproxy/tools,17,0 90 166 188
+mitmproxy/tools/console/flowdetailview.py,mitmproxy/tools,28,0 81 84 166 171 194 208 214 224
+mitmproxy/tools/console/flowlist.py,mitmproxy/tools,67,166 171 188 189 192
+mitmproxy/tools/console/flowview.py,mitmproxy/tools,80,0 49 77 78 81 84 162 166 171 175 188 189 194 197 207 208 224
+mitmproxy/tools/console/grideditor/__init__.py,mitmproxy/tools,2,179 184
+mitmproxy/tools/console/grideditor/base.py,mitmproxy/tools,20,0 80 166 188 189 195 208 224
+mitmproxy/tools/console/grideditor/col_bytes.py,mitmproxy/tools,9,166 178 179 195 208 224
+mitmproxy/tools/console/grideditor/col_subgrid.py,mitmproxy/tools,3,103 104 166 178 179 195
+mitmproxy/tools/console/grideditor/col_text.py,mitmproxy/tools,5,166 178 180 195
+mitmproxy/tools/console/grideditor/col_viewany.py,mitmproxy/tools,1,178 179 208 224
+mitmproxy/tools/console/grideditor/editors.py,mitmproxy/tools,23,0 80 84 166 178 179 180 181 182 183 188 195
+mitmproxy/tools/console/help.py,mitmproxy/tools,13,0 82 166 171 188 197
+mitmproxy/tools/console/keybindings.py,mitmproxy/tools,9,166 188 195 208 221
+mitmproxy/tools/console/keymap.py,mitmproxy/tools,24,0 46 77 80 166 169 195 206
+mitmproxy/tools/console/layoutwidget.py,mitmproxy/tools,3,
+mitmproxy/tools/console/master.py,mitmproxy/tools,132,0 2 17 18 20 31 44 90 91 117 166 172 173 187 192 195 198 208 224
+mitmproxy/tools/console/options.py,mitmproxy/tools,47,0 80 118 166 188 191 195
+mitmproxy/tools/console/overlay.py,mitmproxy/tools,18,166 178 187 188 195
+mitmproxy/tools/console/palettes.py,mitmproxy/tools,23,
+mitmproxy/tools/console/quickhelp.py,mitmproxy/tools,5,0 81 84 174 176 177 179 185 186 187 190
+mitmproxy/tools/console/searchable.py,mitmproxy/tools,5,166 195
+mitmproxy/tools/console/signals.py,mitmproxy/tools,14,208 221
+mitmproxy/tools/console/statusbar.py,mitmproxy/tools,76,166 167 168 169 171 176 189 193 195 208 214
+mitmproxy/tools/console/tabs.py,mitmproxy/tools,6,
+mitmproxy/tools/console/window.py,mitmproxy/tools,36,0 81 166 170 171 174 176 177 178 185 186 190 191 195 196
+mitmproxy/tools/dump.py,mitmproxy/tools,24,0 2 16 17 21 31 91 117
+mitmproxy/tools/main.py,mitmproxy/tools,90,0 80 91 117 118 164 165 166 199 201 208 209 212
+mitmproxy/tools/web/__init__.py,mitmproxy/tools,0,203
+mitmproxy/tools/web/app.py,mitmproxy/tools,128,0 45 46 49 78 81 82 84 85 90 118 162 203 205 207 208 210 224 227 228
+mitmproxy/tools/web/master.py,mitmproxy/tools,63,0 2 17 18 20 30 31 44 81 90 91 117 118 201 202 204 205
+mitmproxy/tools/web/static_viewer.py,mitmproxy/tools,13,0 49 77 81 82 84 85 202 227
+mitmproxy/tools/web/webaddons.py,mitmproxy/tools,21,0 77 80 203
+mitmproxy/types.py,mitmproxy/[root],24,0 46 80 81 208 224
+mitmproxy/udp.py,mitmproxy/[root],2,0 48 73 76 81
+mitmproxy/utils/__init__.py,mitmproxy/utils,3,
+mitmproxy/utils/arg_check.py,mitmproxy/utils,13,
+mitmproxy/utils/asyncio_utils.py,mitmproxy/utils,11,208 214
+mitmproxy/utils/data.py,mitmproxy/utils,3,
+mitmproxy/utils/debug.py,mitmproxy/utils,22,0 208 210 227
+mitmproxy/utils/htpasswd.py,mitmproxy/utils,1,
+mitmproxy/utils/human.py,mitmproxy/utils,12,
+mitmproxy/utils/magisk.py,mitmproxy/utils,2,0 45 77 117
+mitmproxy/utils/pyinstaller/__init__.py,mitmproxy/utils,2,
+mitmproxy/utils/pyinstaller/hook-cryptography.py,mitmproxy/utils,1,
+mitmproxy/utils/pyinstaller/hook-mitmproxy.addons.onboardingapp.py,mitmproxy/utils,1,
+mitmproxy/utils/pyinstaller/hook-mitmproxy.py,mitmproxy/utils,1,
+mitmproxy/utils/pyinstaller/hook-mitmproxy.tools.web.py,mitmproxy/utils,1,
+mitmproxy/utils/signals.py,mitmproxy/utils,3,
+mitmproxy/utils/sliding_window.py,mitmproxy/utils,2,
+mitmproxy/utils/spec.py,mitmproxy/utils,3,0 82
+mitmproxy/utils/strutils.py,mitmproxy/utils,19,
+mitmproxy/utils/typecheck.py,mitmproxy/utils,28,
+mitmproxy/utils/vt_codes.py,mitmproxy/utils,1,
+mitmproxy/version.py,mitmproxy/[root],153,
+mitmproxy/websocket.py,mitmproxy/[root],36,73 76

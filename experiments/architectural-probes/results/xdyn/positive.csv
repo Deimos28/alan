@@ -1,0 +1,4 @@
+q,a,b,activity_a,activity_b,old_mu,new_mu,new_p,new_bh,unexplained_rank
+2019Q2,core/DirectionalSpreadingBuilder,exceptions/ConnexionError,1,1,0.0,0.5084745762711864,1.865133020732649e-17,3.455718460813452e-13,1
+2019Q2,environment_models/SumOfWaveDirectionalSpreadings,observers_and_api/Hdf5WaveSpectrumObserver,4,10,0.02188183807439825,0.847457627118644,2.88921380063998e-14,2.6765676649128773e-10,1
+2019Q2,environment_models/Airy,mesh/MeshIntersector,43,84,0.36961727426613267,1.857211384713783,1.4554638265749625e-09,2.6966833778780904e-06,1
