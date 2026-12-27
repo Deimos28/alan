@@ -105,3 +105,16 @@ not estimate prevalence among arbitrary file pairs.
 
 The calibration CSV files at d04ddb4 have the same records as c0d1d2f.
 Only line endings changed. No analytical parameter changed after the freeze.
+
+## Existing remote history
+
+After completing the independent study at f09203f, the first publication
+attempt revealed earlier calibration commits d9af9c7 and 767a2c7 on the
+target branch. Both histories start at 12d155d. The [archive](prior-calibration/)
+preserves the entire earlier experiment directory byte for byte (Git tree
+3ea362f8d58828a1f22f71ae641936627259856d). Its PARAMS.md describes a
+different protocol. Its referenced calibration log was absent from the
+remote tree. The archive was read as data only. It is not required for
+the primary run. The separate post hoc check at the end of
+[CALIBRATION.md](CALIBRATION.md) uses its touch CSVs and never runs on
+a held-out repository.

@@ -29,7 +29,7 @@ Candidates alone won two comparisons, controls alone one, and neither side seven
 
 ## Robustness and the strongest counterexample
 
-Six selections survived both the ten-unit cap and five-change minimum. Scrapy's cache pair rose to first and Django's tags fell to fifth. In each [calibration repository](CALIBRATION.md), 1/199 randomized histories yielded any BH discovery and 0/199 yielded unexplained pairs. Five of six plants were detected. These checks do not establish Poisson calibration on real workflows.
+Six selections survived both the ten-unit cap and five-change minimum. Scrapy's cache pair rose to first and Django's tags fell to fifth. In each [calibration repository](CALIBRATION.md), 1/199 randomized histories yielded any BH discovery and 0/199 yielded unexplained pairs. Five of six plants were detected. These checks do not establish Poisson calibration on real workflows. A [post hoc calibration check](CALIBRATION.md#post-hoc-audit-after-the-verdict) found that switching date conventions halved xdyn’s significant count.
 
 Scrapy's **first** result also survived both checks. Eight joint edits against 0.43 expected led to [two compatibility wrappers](reviews/two.md#p08--d--high). A [bulk move](https://github.com/scrapy/scrapy/commit/49ed471a611d81ee5d55834ee95827f7ae3992bc) left similar warnings around unrelated exports. A stable rank can preserve an obsolete explanation.
 

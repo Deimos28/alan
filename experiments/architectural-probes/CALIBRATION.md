@@ -70,3 +70,31 @@ Recompute the quarter and whole family. Five rank first. Mitmproxy's
 high-activity pair misses (adjusted 0.0825). This artificial challenge
 can predate a path's first use. Zero previous joint changes does not
 guarantee genuine independence.
+
+## Post hoc audit after the verdict
+
+The first push revealed a separate calibration on the remote branch.
+Its [parameters and results](prior-calibration/PARAMS.md) had not been fetched
+during sampling, freezing or review. Those runs use author
+dates. Their xdyn inventory adds base91x/base91 and base91x/sample. Their
+mitmproxy inventory adds 20 contrib units and the two generated files.
+That accounts for 195 versus 193 and 251 versus 229 units respectively.
+
+[Date audit](date-audit.csv) holds this study's units, commit cap, observed
+counts and graph fixed. It uses archived touch records restricted to our
+inventory, checks every observed pair and marginal activity against our
+extraction, and checks all committer-clock expectations before reporting
+both clocks. Rerun with `python 6_date_audit.py` after baseline extraction.
+
+| Repository | Changed quarter | BH committer → author | Left committer → author |
+|---|---:|---:|---:|
+| xdyn | 363/1,487 | 181 → 90 | 4 → 1 |
+| mitmproxy | 51/2,323 | 98 → 96 | 8 → 6 |
+
+The clock alone accounts for much of the xdyn discrepancy with the
+separate remote calibration (92 BH discoveries). It cannot explain the
+difference between nine and 26 joint changes, since the total observed
+count is unchanged. The earlier remote calibration also records nine.
+These two comparisons are distinct from the original historical claims.
+This sensitivity makes extrapolation risky. No held-out clock comparison
+was run and no ranking or decision was revised.
