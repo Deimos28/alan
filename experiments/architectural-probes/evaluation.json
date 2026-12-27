@@ -1,0 +1,695 @@
+{
+  "django": {
+    "candidates": {
+      "n": 5,
+      "A": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "B": {
+        "count": 1,
+        "rate": 0.2
+      },
+      "AB": {
+        "count": 1,
+        "rate": 0.2
+      },
+      "C": {
+        "count": 1,
+        "rate": 0.2
+      },
+      "DE": {
+        "count": 3,
+        "rate": 0.6
+      },
+      "FG": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "D": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "E": {
+        "count": 3,
+        "rate": 0.6
+      },
+      "F": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "count": 0,
+        "rate": 0.0
+      }
+    },
+    "controls": {
+      "n": 5,
+      "A": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "B": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "AB": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "C": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "DE": {
+        "count": 5,
+        "rate": 1.0
+      },
+      "FG": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "D": {
+        "count": 4,
+        "rate": 0.8
+      },
+      "E": {
+        "count": 1,
+        "rate": 0.2
+      },
+      "F": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "count": 0,
+        "rate": 0.0
+      }
+    },
+    "robust": [
+      "P07",
+      "P17",
+      "P14"
+    ],
+    "stable": {
+      "n": 3,
+      "A": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "B": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "AB": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "C": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "DE": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "FG": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "D": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "E": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "F": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "count": 0,
+        "rate": 0.0
+      }
+    },
+    "pairs": 5,
+    "matched_within": 5,
+    "candidate_only": 1,
+    "control_only": 0,
+    "both": 0,
+    "neither": 4,
+    "difference": 0.2,
+    "two_sided_p": 1.0,
+    "candidate_share_discordant_exact95": [
+      0.025000000000000022,
+      1.0
+    ]
+  },
+  "pytest": {
+    "candidates": {
+      "n": 0,
+      "A": {
+        "count": 0,
+        "rate": null
+      },
+      "B": {
+        "count": 0,
+        "rate": null
+      },
+      "AB": {
+        "count": 0,
+        "rate": null
+      },
+      "C": {
+        "count": 0,
+        "rate": null
+      },
+      "DE": {
+        "count": 0,
+        "rate": null
+      },
+      "FG": {
+        "count": 0,
+        "rate": null
+      },
+      "D": {
+        "count": 0,
+        "rate": null
+      },
+      "E": {
+        "count": 0,
+        "rate": null
+      },
+      "F": {
+        "count": 0,
+        "rate": null
+      },
+      "G": {
+        "count": 0,
+        "rate": null
+      }
+    },
+    "controls": {
+      "n": 0,
+      "A": {
+        "count": 0,
+        "rate": null
+      },
+      "B": {
+        "count": 0,
+        "rate": null
+      },
+      "AB": {
+        "count": 0,
+        "rate": null
+      },
+      "C": {
+        "count": 0,
+        "rate": null
+      },
+      "DE": {
+        "count": 0,
+        "rate": null
+      },
+      "FG": {
+        "count": 0,
+        "rate": null
+      },
+      "D": {
+        "count": 0,
+        "rate": null
+      },
+      "E": {
+        "count": 0,
+        "rate": null
+      },
+      "F": {
+        "count": 0,
+        "rate": null
+      },
+      "G": {
+        "count": 0,
+        "rate": null
+      }
+    },
+    "robust": [],
+    "stable": {
+      "n": 0,
+      "A": {
+        "count": 0,
+        "rate": null
+      },
+      "B": {
+        "count": 0,
+        "rate": null
+      },
+      "AB": {
+        "count": 0,
+        "rate": null
+      },
+      "C": {
+        "count": 0,
+        "rate": null
+      },
+      "DE": {
+        "count": 0,
+        "rate": null
+      },
+      "FG": {
+        "count": 0,
+        "rate": null
+      },
+      "D": {
+        "count": 0,
+        "rate": null
+      },
+      "E": {
+        "count": 0,
+        "rate": null
+      },
+      "F": {
+        "count": 0,
+        "rate": null
+      },
+      "G": {
+        "count": 0,
+        "rate": null
+      }
+    },
+    "pairs": 0,
+    "matched_within": 0,
+    "candidate_only": 0,
+    "control_only": 0,
+    "both": 0,
+    "neither": 0,
+    "difference": null,
+    "two_sided_p": null,
+    "candidate_share_discordant_exact95": null
+  },
+  "scrapy": {
+    "candidates": {
+      "n": 5,
+      "A": {
+        "count": 1,
+        "rate": 0.2
+      },
+      "B": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "AB": {
+        "count": 1,
+        "rate": 0.2
+      },
+      "C": {
+        "count": 2,
+        "rate": 0.4
+      },
+      "DE": {
+        "count": 2,
+        "rate": 0.4
+      },
+      "FG": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "D": {
+        "count": 2,
+        "rate": 0.4
+      },
+      "E": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "F": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "count": 0,
+        "rate": 0.0
+      }
+    },
+    "controls": {
+      "n": 5,
+      "A": {
+        "count": 1,
+        "rate": 0.2
+      },
+      "B": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "AB": {
+        "count": 1,
+        "rate": 0.2
+      },
+      "C": {
+        "count": 2,
+        "rate": 0.4
+      },
+      "DE": {
+        "count": 2,
+        "rate": 0.4
+      },
+      "FG": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "D": {
+        "count": 2,
+        "rate": 0.4
+      },
+      "E": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "F": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "count": 0,
+        "rate": 0.0
+      }
+    },
+    "robust": [
+      "P08",
+      "P16",
+      "P20"
+    ],
+    "stable": {
+      "n": 3,
+      "A": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "B": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "AB": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "C": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "DE": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "FG": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "D": {
+        "count": 1,
+        "rate": 0.3333333333333333
+      },
+      "E": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "F": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "count": 0,
+        "rate": 0.0
+      }
+    },
+    "pairs": 5,
+    "matched_within": 5,
+    "candidate_only": 1,
+    "control_only": 1,
+    "both": 0,
+    "neither": 3,
+    "difference": 0.0,
+    "two_sided_p": 1.0,
+    "candidate_share_discordant_exact95": [
+      0.01257911709367899,
+      0.987420882906321
+    ]
+  },
+  "pooled": {
+    "candidates": {
+      "n": 10,
+      "A": {
+        "count": 1,
+        "rate": 0.1
+      },
+      "B": {
+        "count": 1,
+        "rate": 0.1
+      },
+      "AB": {
+        "count": 2,
+        "rate": 0.2
+      },
+      "C": {
+        "count": 3,
+        "rate": 0.3
+      },
+      "DE": {
+        "count": 5,
+        "rate": 0.5
+      },
+      "FG": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "D": {
+        "count": 2,
+        "rate": 0.2
+      },
+      "E": {
+        "count": 3,
+        "rate": 0.3
+      },
+      "F": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "repositories_with_AB": 2
+    },
+    "controls": {
+      "n": 10,
+      "A": {
+        "count": 1,
+        "rate": 0.1
+      },
+      "B": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "AB": {
+        "count": 1,
+        "rate": 0.1
+      },
+      "C": {
+        "count": 2,
+        "rate": 0.2
+      },
+      "DE": {
+        "count": 7,
+        "rate": 0.7
+      },
+      "FG": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "D": {
+        "count": 6,
+        "rate": 0.6
+      },
+      "E": {
+        "count": 1,
+        "rate": 0.1
+      },
+      "F": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "repositories_with_AB": 1
+    },
+    "robust": [
+      "P07",
+      "P17",
+      "P14",
+      "P08",
+      "P16",
+      "P20"
+    ],
+    "stable": {
+      "n": 6,
+      "A": {
+        "count": 1,
+        "rate": 0.16666666666666666
+      },
+      "B": {
+        "count": 1,
+        "rate": 0.16666666666666666
+      },
+      "AB": {
+        "count": 2,
+        "rate": 0.3333333333333333
+      },
+      "C": {
+        "count": 2,
+        "rate": 0.3333333333333333
+      },
+      "DE": {
+        "count": 2,
+        "rate": 0.3333333333333333
+      },
+      "FG": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "D": {
+        "count": 1,
+        "rate": 0.16666666666666666
+      },
+      "E": {
+        "count": 1,
+        "rate": 0.16666666666666666
+      },
+      "F": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "G": {
+        "count": 0,
+        "rate": 0.0
+      },
+      "repositories_with_AB": 2
+    },
+    "pairs": 10,
+    "matched_within": 10,
+    "candidate_only": 2,
+    "control_only": 1,
+    "both": 0,
+    "neither": 7,
+    "difference": 0.1,
+    "two_sided_p": 1.0,
+    "candidate_share_discordant_exact95": [
+      0.09429932405071303,
+      0.9915962413403874
+    ]
+  },
+  "classifications": {
+    "P01": {
+      "label": "D",
+      "confidence": "High",
+      "review": "reviews/one.md"
+    },
+    "P02": {
+      "label": "C",
+      "confidence": "High",
+      "review": "reviews/one.md"
+    },
+    "P03": {
+      "label": "D",
+      "confidence": "High",
+      "review": "reviews/one.md"
+    },
+    "P04": {
+      "label": "C",
+      "confidence": "High",
+      "review": "reviews/one.md"
+    },
+    "P05": {
+      "label": "E",
+      "confidence": "Medium",
+      "review": "reviews/one.md"
+    },
+    "P06": {
+      "label": "D",
+      "confidence": "High",
+      "review": "reviews/one.md"
+    },
+    "P07": {
+      "label": "C",
+      "confidence": "Medium",
+      "review": "reviews/one.md"
+    },
+    "P15": {
+      "label": "E",
+      "confidence": "Medium",
+      "review": "reviews/three.md"
+    },
+    "P16": {
+      "label": "C",
+      "confidence": "High",
+      "review": "reviews/three.md"
+    },
+    "P17": {
+      "label": "E",
+      "confidence": "High",
+      "review": "reviews/three.md"
+    },
+    "P18": {
+      "label": "D",
+      "confidence": "High",
+      "review": "reviews/three.md"
+    },
+    "P19": {
+      "label": "D",
+      "confidence": "Medium",
+      "review": "reviews/three.md"
+    },
+    "P20": {
+      "label": "A",
+      "confidence": "High",
+      "review": "reviews/three.md"
+    },
+    "P08": {
+      "label": "D",
+      "confidence": "High",
+      "review": "reviews/two.md"
+    },
+    "P09": {
+      "label": "E",
+      "confidence": "High",
+      "review": "reviews/two.md"
+    },
+    "P10": {
+      "label": "C",
+      "confidence": "High",
+      "review": "reviews/two.md"
+    },
+    "P11": {
+      "label": "A",
+      "confidence": "Medium",
+      "review": "reviews/two.md"
+    },
+    "P12": {
+      "label": "D",
+      "confidence": "High",
+      "review": "reviews/two.md"
+    },
+    "P13": {
+      "label": "D",
+      "confidence": "High",
+      "review": "reviews/two.md"
+    },
+    "P14": {
+      "label": "B",
+      "confidence": "High",
+      "review": "reviews/two.md"
+    }
+  }
+}

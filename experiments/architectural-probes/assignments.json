@@ -1,0 +1,252 @@
+[
+  {
+    "repo": "django",
+    "rank": 1,
+    "candidate": "P07",
+    "control": "P09",
+    "features": [
+      38,
+      102,
+      36,
+      5
+    ],
+    "cap10": 1,
+    "support": 12,
+    "excess": 2,
+    "ratio": 12,
+    "control_features": [
+      38,
+      98,
+      36,
+      5
+    ],
+    "distance": 0.04000533461369913,
+    "within": true,
+    "acceptable_pool": 5067
+  },
+  {
+    "repo": "django",
+    "rank": 2,
+    "candidate": "P17",
+    "control": "P06",
+    "features": [
+      37,
+      96,
+      85,
+      3
+    ],
+    "cap10": 2,
+    "support": 9,
+    "excess": 7,
+    "ratio": 3,
+    "control_features": [
+      37,
+      96,
+      75,
+      3
+    ],
+    "distance": 0.12361395596717664,
+    "within": true,
+    "acceptable_pool": 2216
+  },
+  {
+    "repo": "django",
+    "rank": 3,
+    "candidate": "P14",
+    "control": "P19",
+    "features": [
+      60,
+      75,
+      65,
+      2
+    ],
+    "cap10": 5,
+    "support": 10,
+    "excess": 5,
+    "ratio": 8,
+    "control_features": [
+      60,
+      79,
+      68,
+      2
+    ],
+    "distance": 0.09641150150154476,
+    "within": true,
+    "acceptable_pool": 478
+  },
+  {
+    "repo": "django",
+    "rank": 4,
+    "candidate": "P05",
+    "control": "P01",
+    "features": [
+      13,
+      42,
+      42,
+      4
+    ],
+    "cap10": 7,
+    "support": 6,
+    "excess": 21,
+    "ratio": 1,
+    "control_features": [
+      13,
+      39,
+      40,
+      4
+    ],
+    "distance": 0.12173602114297644,
+    "within": true,
+    "acceptable_pool": 7800
+  },
+  {
+    "repo": "django",
+    "rank": 5,
+    "candidate": "P15",
+    "control": "P13",
+    "features": [
+      66,
+      90,
+      71,
+      3
+    ],
+    "cap10": 17,
+    "support": 11,
+    "excess": 4,
+    "ratio": 15,
+    "control_features": [
+      60,
+      89,
+      68,
+      3
+    ],
+    "distance": 0.14904309482124597,
+    "within": true,
+    "acceptable_pool": 1442
+  },
+  {
+    "repo": "scrapy",
+    "rank": 1,
+    "candidate": "P08",
+    "control": "P10",
+    "features": [
+      12,
+      49,
+      70,
+      2
+    ],
+    "cap10": 4,
+    "support": 8,
+    "excess": 9,
+    "ratio": 1,
+    "control_features": [
+      12,
+      48,
+      66,
+      2
+    ],
+    "distance": 0.0786065448530851,
+    "within": true,
+    "acceptable_pool": 1098
+  },
+  {
+    "repo": "scrapy",
+    "rank": 2,
+    "candidate": "P16",
+    "control": "P03",
+    "features": [
+      46,
+      92,
+      66,
+      1
+    ],
+    "cap10": 5,
+    "support": 16,
+    "excess": 1,
+    "ratio": 14,
+    "control_features": [
+      48,
+      98,
+      67,
+      1
+    ],
+    "distance": 0.12055360182546826,
+    "within": true,
+    "acceptable_pool": 494
+  },
+  {
+    "repo": "scrapy",
+    "rank": 3,
+    "candidate": "P12",
+    "control": "P11",
+    "features": [
+      12,
+      92,
+      67,
+      1
+    ],
+    "cap10": null,
+    "support": 7,
+    "excess": 18,
+    "ratio": 2,
+    "control_features": [
+      11,
+      98,
+      69,
+      1
+    ],
+    "distance": 0.17917781548441364,
+    "within": true,
+    "acceptable_pool": 624
+  },
+  {
+    "repo": "scrapy",
+    "rank": 4,
+    "candidate": "P02",
+    "control": "P04",
+    "features": [
+      48,
+      79,
+      67,
+      1
+    ],
+    "cap10": null,
+    "support": 11,
+    "excess": 5,
+    "ratio": 11,
+    "control_features": [
+      49,
+      79,
+      67,
+      1
+    ],
+    "distance": 0.02061928720273561,
+    "within": true,
+    "acceptable_pool": 504
+  },
+  {
+    "repo": "scrapy",
+    "rank": 5,
+    "candidate": "P20",
+    "control": "P18",
+    "features": [
+      22,
+      45,
+      47,
+      2
+    ],
+    "cap10": 1,
+    "support": 7,
+    "excess": 19,
+    "ratio": 3,
+    "control_features": [
+      22,
+      48,
+      47,
+      2
+    ],
+    "distance": 0.06453852113757116,
+    "within": true,
+    "acceptable_pool": 1191
+  }
+]
