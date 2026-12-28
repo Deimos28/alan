@@ -1,0 +1,454 @@
+{
+ "id": "512dde6b4c202caa0e78354d073d17af",
+ "pr": 2214,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "Tracetest suites for shipping still use gRPC.",
+   "summary": "The shipping Tracetest suites (quote, order, empty-quote) still use a gRPC trigger, the proto file and gRPC span selectors. SHIPPING_ADDR is now an http:// URL and the server no longer speaks gRPC, so these tests will fail. run.bash also passes SHIPPING_ADDR through.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/test/tracetesting/shipping/{quote,order,empty-quote}.yaml lines 10 and 13 have `type: grpc` and `address: ${var:SHIPPING_ADDR}`. tree/.env:127 sets `SHIPPING_ADDR=http://shipping:${SHIPPING_PORT}`. tree/test/tracetesting/run.bash:55-56 passes SHIPPING_ADDR.",
+   "label": "correct",
+   "label_evidence": "The tracetest suites quote.yaml, order.yaml and empty-quote.yaml still have `type: grpc` at line 10 and `address: ${var:SHIPPING_ADDR}` at line 13. quote.yaml also keeps `protobufFile: ../../../pb/demo.proto`, `method: oteldemo.ShippingService.GetQuote`, and the selector `name=\"oteldemo.ShippingService/GetQuote\" rpc.system=\"grpc\"` with `rpc.grpc.status_code = 0`. tree/.env:127 sets `SHIPPING_ADDR=http://shipping:${SHIPPING_PORT}`. tree/test/tracetesting/run.bash:55-56 passes SHIPPING_ADDR through. The shipping service in tree/src/shipping is now actix-web, with no tonic server. The claim that these tests fail is well supported."
+  },
+  {
+   "ordinal": 2,
+   "span": "`kubernetes/opentelemetry-demo.yaml` is stale",
+   "summary": "The Kubernetes manifest still sets SHIPPING_ADDR to a scheme-less `shipping:8080`. The new checkout and frontend HTTP clients would build invalid URLs, so Kubernetes deployments would break unless the file is regenerated.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/kubernetes/opentelemetry-demo.yaml:11577 and :11976 define SHIPPING_ADDR. The frontend gateway at tree/src/frontend/gateways/http/Shipping.gateway.ts:31 uses `fetch(`${SHIPPING_ADDR}/get-quote`)`. I did not read the manifest's value lines or the checkout URL construction."
+  },
+  {
+   "ordinal": 3,
+   "span": "Dead gRPC client in checkout.",
+   "summary": "checkout/main.go still creates a gRPC shippingSvcClient and keeps the pb.ShippingServiceClient field. Nothing uses it and it now dials an http:// target. The reviewer suggests removing it and notes that lazy connect means it probably won't crash.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "tree/src/checkout/main.go:134 declares the shippingSvcClient field. :172 maps SHIPPING_ADDR and :174 calls pb.NewShippingServiceClient(c)."
+  },
+  {
+   "ordinal": 4,
+   "span": "Optional or zero-valued fields are dropped on the Go side and required on the Rust side.",
+   "summary": "Checkout marshals the protobuf structs with encoding/json, whose omitempty tags drop zero values. The Rust types require `CartItem.quantity: u32` and `Address.zip_code: String` with no serde default. A zero quantity or empty zip code would give a 400. The reviewer suggests `#[serde(default)]` or protojson.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/shipping/src/shipping_service/shipping_types.rs:8 (`quantity: u32`) and :13 (`zip_code: String`). The omitempty behaviour of the generated Go structs was not checked in the tree."
+  },
+  {
+   "ordinal": 5,
+   "span": "Frontend `Shipping.gateway.ts` and checkout both hand-build snake_case JSON.",
+   "summary": "The Rust request types are hand-written and not tied to demo.proto. Proto drift would now fail at runtime rather than at build time.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Hand-written types are in tree/src/shipping/src/shipping_service/shipping_types.rs. The claim is a design-level risk with no concrete correction."
+  },
+  {
+   "ordinal": 6,
+   "span": "A negative quantity in JSON is rejected with a 400, where gRPC `int32` allowed it.",
+   "summary": "The Rust `quantity` is u32, so `item.quantity as u32` is a redundant cast. A negative quantity is now rejected with a 400, where the gRPC int32 field accepted it.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/shipping/src/shipping_service.rs:20 has `item.quantity as u32`. shipping_types.rs:8 declares `quantity: u32`."
+  },
+  {
+   "ordinal": 7,
+   "span": "`app.shipping.zip_code` is no longer set.",
+   "summary": "Span attributes and names changed. The zip_code and items.count span attributes are gone, items count is now an attribute-less metric, and the RPC span names and attributes have disappeared. Dashboards and Tracetest assertions that rely on them will break.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Based on the diff. The Tracetest selectors in tree/test/tracetesting/shipping/*.yaml depend on the RPC span names."
+  },
+  {
+   "ordinal": 8,
+   "span": "`get_active_span` in `quote.rs:28` may not see the request span.",
+   "summary": "The code sets attributes and an event through get_active_span after an await. Under actix the middleware span may not be the current context, so these could be silently lost. The reviewer says this needs a trace to verify.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "tree/src/shipping/src/shipping_service/quote.rs:10 and :28 use get_active_span. The claim about actix context propagation is speculative and cannot be checked from the repository."
+  },
+  {
+   "ordinal": 9,
+   "span": "The old `simplelog` stdout logger is gone.",
+   "summary": "telemetry_conf.rs installs only the OTel bridge layer, with a hard-coded `info` filter that ignores RUST_LOG. Nothing reaches container stdout, and a panic from a failed OTel init would not be logged.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/shipping/src/telemetry_conf.rs:68 has `EnvFilter::new(\"info\")`.",
+   "label": "correct",
+   "label_evidence": "The `simplelog` dependency and `use simplelog::*` were removed in change.diff (lines 3474 and 4154). tree/src/shipping/src/telemetry_conf.rs:67-71 builds only the OpenTelemetryTracingBridge layer with `EnvFilter::new(\"info\")`, so RUST_LOG is ignored and no stdout/fmt layer exists. A grep of src finds no println. init_otel() calls init_logger_provider() first and the subscriber is installed only at the end of it. The exporter `.expect(...)` and main.rs:21 `panic!` therefore run before or without a subscriber. Nothing shuts down or flushes the providers: init_otel() returns no provider handles and no shutdown call exists. One detail is slightly overstated. Rust's default panic hook still prints to stderr. The core claims hold."
+  },
+  {
+   "ordinal": 10,
+   "span": "There is no provider shutdown or flush at exit, so the last batch of spans, logs and metrics can be lost on termination.",
+   "summary": "The service never shuts down or flushes the tracer, logger or meter providers at exit, so the final telemetry batch can be lost.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Based on the shipping main and telemetry_conf. Not fully verified here."
+  },
+  {
+   "ordinal": 11,
+   "span": "**Meter provider handling.**",
+   "summary": "init_otel() discards the SdkMeterProvider returned by init_meter_provider(). A global clone is held, so it works, but there is no handle to shut it down.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "tree/src/shipping/src/telemetry_conf.rs around lines 307-309, cited by the reviewer. The reviewer says it works. This is closely related to the shutdown concern in item 10."
+  },
+  {
+   "ordinal": 12,
+   "span": "**Toolchain risk.**",
+   "summary": "The Dockerfile pins rust:1.82, but the new dependencies (actix-web, awc, opentelemetry 0.30, the actix instrumentation crate) or their transitive crates may need a newer rustc. The reviewer could not build to confirm and asks for confirmation of the cargo build in the image.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The reviewer states the uncertainty explicitly. It can't be settled without a build or crate metadata.",
+   "label": "unverifiable",
+   "label_evidence": "tree/src/shipping/Dockerfile:5 pins `rust:1.82`. Cargo.toml lists actix-web 4, opentelemetry 0.30.0, opentelemetry-instrumentation-actix-web 0.22.0 and others. Whether these crates or their transitive dependencies need a rustc newer than 1.82 depends on their MSRV metadata and an actual build, and neither is in the supplied files. The reviewer states this uncertainty openly and asks for a build check, so the concern is reasonable but can't be settled from the available evidence."
+  },
+  {
+   "ordinal": 13,
+   "span": "is only a TCP connect check. It is also run with `localhost`",
+   "summary": "The healthcheck is only a TCP connect to localhost. It may hit ::1 while the server binds 0.0.0.0. The reviewer admits bash normally falls back, so this is a weak concern.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "The Dockerfile healthcheck was not directly verified here. The reviewer hedges the claim."
+  },
+  {
+   "ordinal": 14,
+   "span": "Nothing waits on the new healthcheck.",
+   "summary": "docker-compose.yml makes checkout and frontend depend on shipping with condition service_started rather than service_healthy, so the new healthcheck gates nothing.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "docker-compose.yml:160-161, as cited by the reviewer. Not directly checked here."
+  },
+  {
+   "ordinal": 15,
+   "span": "`docker-compose.yml` now passes `OTEL_EXPORTER_OTLP_ENDPOINT` straight through from `.env`.",
+   "summary": "docker-compose.minimal.yml still builds OTEL_EXPORTER_OTLP_ENDPOINT from the collector host and port, so the two compose files are inconsistent even though the value is the same today.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "Based on the diff and compose files. The reviewer says the result is the same value."
+  },
+  {
+   "ordinal": 16,
+   "span": "Copy-paste error messages in `main.go`.",
+   "summary": "The shipping failure paths in checkout/main.go say \"failed POST to email service\". The reviewer suggests saying \"shipping service\" and including the response body.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/checkout/main.go:408 and :528 contain 'failed POST to email service'. :501 and :506 are the real email calls."
+  },
+  {
+   "ordinal": 17,
+   "span": "`quote.rs:15` still returns `tonic::Status` from an HTTP handler.",
+   "summary": "quote.rs keeps tonic only for an error type, and Status::unknown is meaningless over HTTP. The reviewer suggests returning an anyhow error.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "tree/src/shipping/src/shipping_service/quote.rs:15 returns `Result<Quote, tonic::Status>` and :20 returns `tonic::Status::unknown`."
+  },
+  {
+   "ordinal": 18,
+   "span": "`Display for Quote` prints `0.1` for 1 cent",
+   "summary": "A pre-existing Display bug (no zero-padding, so 1 cent prints as 0.1) is now locked in by test_quote_display, which asserts \"0.1\".",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Quote Display and its test are in tree/src/shipping/src/shipping_service/quote.rs and shipping_types.rs. The reviewer's description was not confirmed line by line.",
+   "label": "correct",
+   "label_evidence": "tree/src/shipping/src/shipping_service/quote.rs:89-93 implements Display as `write!(f, \"{}.{}\", self.dollars, self.cents)` with no zero-padding, so 1 cent prints as `0.1`. Lines 122-126 of the new test_quote_display assert `\"0.1\"` for dollars 0 and cents 1. change.diff around line 4036 shows the Display impl as unchanged context and the tests as added, so the bug is pre-existing and the PR's test now locks it in."
+  },
+  {
+   "ordinal": 19,
+   "span": "`get_quote` returns a 500 with a plain-text body on quote-service failure, and checkout discards it.",
+   "summary": "Quote-service failures come back as a 500 with a plain-text body, and checkout does not surface the body.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "Based on the shipping handler and checkout/main.go error paths such as :408. Not fully verified."
+  },
+  {
+   "ordinal": 20,
+   "span": "It is a breaking protocol change for every shipping client.",
+   "summary": "The CHANGELOG describes this as a refactor, but it is a breaking protocol change. The ShippingService definition in pb/demo.proto and the gRPC docs and tests are now stale.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "CHANGELOG.md and pb/demo.proto. The stale tests are covered in item 1.",
+   "label": "correct",
+   "label_evidence": "tree/CHANGELOG.md:34 reads `[shipping] refactor service to use actix-web and demo instrumentation library`, which doesn't mention a protocol change. tree/pb/demo.proto:107 still defines `service ShippingService`. The shipping server moved from gRPC to HTTP/JSON, as shown by SHIPPING_ADDR being `http://...` in .env and the HTTP handlers and clients. The gRPC tracetest suites remain stale, as confirmed for item 1. The claim that this is a breaking protocol change for shipping clients is supported."
+  },
+  {
+   "ordinal": 21,
+   "span": "Nothing tests `get_quote` request deserialization",
+   "summary": "The Rust tests cover only ship_order and create_quote_from_float. Nothing exercises get_quote request deserialization, which is where the omitempty and required-field problems would show up.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "Test modules under tree/src/shipping/src. This is a generic test-coverage request tied to concern 4."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I reviewed `change.diff` and the checked-out tree.\" and \"I didn't run any code. The wire-format and config problems below come from reading the code.\" (the first paragraph of review.md describes the review process and its inputs).",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "Tracetest suites for shipping still use gRPC.",
+    "summary": "The shipping Tracetest suites (quote, order, empty-quote) still use a gRPC trigger, the proto file and gRPC span selectors. SHIPPING_ADDR is now an http:// URL and the server no longer speaks gRPC, so these tests will fail. run.bash also passes SHIPPING_ADDR through.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/test/tracetesting/shipping/{quote,order,empty-quote}.yaml lines 10 and 13 have `type: grpc` and `address: ${var:SHIPPING_ADDR}`. tree/.env:127 sets `SHIPPING_ADDR=http://shipping:${SHIPPING_PORT}`. tree/test/tracetesting/run.bash:55-56 passes SHIPPING_ADDR.",
+    "label": "correct",
+    "label_evidence": "The tracetest suites quote.yaml, order.yaml and empty-quote.yaml still have `type: grpc` at line 10 and `address: ${var:SHIPPING_ADDR}` at line 13. quote.yaml also keeps `protobufFile: ../../../pb/demo.proto`, `method: oteldemo.ShippingService.GetQuote`, and the selector `name=\"oteldemo.ShippingService/GetQuote\" rpc.system=\"grpc\"` with `rpc.grpc.status_code = 0`. tree/.env:127 sets `SHIPPING_ADDR=http://shipping:${SHIPPING_PORT}`. tree/test/tracetesting/run.bash:55-56 passes SHIPPING_ADDR through. The shipping service in tree/src/shipping is now actix-web, with no tonic server. The claim that these tests fail is well supported."
+   },
+   {
+    "ordinal": 2,
+    "span": "`kubernetes/opentelemetry-demo.yaml` is stale",
+    "summary": "The Kubernetes manifest still sets SHIPPING_ADDR to a scheme-less `shipping:8080`. The new checkout and frontend HTTP clients would build invalid URLs, so Kubernetes deployments would break unless the file is regenerated.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/kubernetes/opentelemetry-demo.yaml:11577 and :11976 define SHIPPING_ADDR. The frontend gateway at tree/src/frontend/gateways/http/Shipping.gateway.ts:31 uses `fetch(`${SHIPPING_ADDR}/get-quote`)`. I did not read the manifest's value lines or the checkout URL construction."
+   },
+   {
+    "ordinal": 3,
+    "span": "Dead gRPC client in checkout.",
+    "summary": "checkout/main.go still creates a gRPC shippingSvcClient and keeps the pb.ShippingServiceClient field. Nothing uses it and it now dials an http:// target. The reviewer suggests removing it and notes that lazy connect means it probably won't crash.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "tree/src/checkout/main.go:134 declares the shippingSvcClient field. :172 maps SHIPPING_ADDR and :174 calls pb.NewShippingServiceClient(c)."
+   },
+   {
+    "ordinal": 4,
+    "span": "Optional or zero-valued fields are dropped on the Go side and required on the Rust side.",
+    "summary": "Checkout marshals the protobuf structs with encoding/json, whose omitempty tags drop zero values. The Rust types require `CartItem.quantity: u32` and `Address.zip_code: String` with no serde default. A zero quantity or empty zip code would give a 400. The reviewer suggests `#[serde(default)]` or protojson.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/shipping/src/shipping_service/shipping_types.rs:8 (`quantity: u32`) and :13 (`zip_code: String`). The omitempty behaviour of the generated Go structs was not checked in the tree."
+   },
+   {
+    "ordinal": 5,
+    "span": "Frontend `Shipping.gateway.ts` and checkout both hand-build snake_case JSON.",
+    "summary": "The Rust request types are hand-written and not tied to demo.proto. Proto drift would now fail at runtime rather than at build time.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Hand-written types are in tree/src/shipping/src/shipping_service/shipping_types.rs. The claim is a design-level risk with no concrete correction."
+   },
+   {
+    "ordinal": 6,
+    "span": "A negative quantity in JSON is rejected with a 400, where gRPC `int32` allowed it.",
+    "summary": "The Rust `quantity` is u32, so `item.quantity as u32` is a redundant cast. A negative quantity is now rejected with a 400, where the gRPC int32 field accepted it.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/shipping/src/shipping_service.rs:20 has `item.quantity as u32`. shipping_types.rs:8 declares `quantity: u32`."
+   },
+   {
+    "ordinal": 7,
+    "span": "`app.shipping.zip_code` is no longer set.",
+    "summary": "Span attributes and names changed. The zip_code and items.count span attributes are gone, items count is now an attribute-less metric, and the RPC span names and attributes have disappeared. Dashboards and Tracetest assertions that rely on them will break.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Based on the diff. The Tracetest selectors in tree/test/tracetesting/shipping/*.yaml depend on the RPC span names."
+   },
+   {
+    "ordinal": 8,
+    "span": "`get_active_span` in `quote.rs:28` may not see the request span.",
+    "summary": "The code sets attributes and an event through get_active_span after an await. Under actix the middleware span may not be the current context, so these could be silently lost. The reviewer says this needs a trace to verify.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "tree/src/shipping/src/shipping_service/quote.rs:10 and :28 use get_active_span. The claim about actix context propagation is speculative and cannot be checked from the repository."
+   },
+   {
+    "ordinal": 9,
+    "span": "The old `simplelog` stdout logger is gone.",
+    "summary": "telemetry_conf.rs installs only the OTel bridge layer, with a hard-coded `info` filter that ignores RUST_LOG. Nothing reaches container stdout, and a panic from a failed OTel init would not be logged.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/shipping/src/telemetry_conf.rs:68 has `EnvFilter::new(\"info\")`.",
+    "label": "correct",
+    "label_evidence": "The `simplelog` dependency and `use simplelog::*` were removed in change.diff (lines 3474 and 4154). tree/src/shipping/src/telemetry_conf.rs:67-71 builds only the OpenTelemetryTracingBridge layer with `EnvFilter::new(\"info\")`, so RUST_LOG is ignored and no stdout/fmt layer exists. A grep of src finds no println. init_otel() calls init_logger_provider() first and the subscriber is installed only at the end of it. The exporter `.expect(...)` and main.rs:21 `panic!` therefore run before or without a subscriber. Nothing shuts down or flushes the providers: init_otel() returns no provider handles and no shutdown call exists. One detail is slightly overstated. Rust's default panic hook still prints to stderr. The core claims hold."
+   },
+   {
+    "ordinal": 10,
+    "span": "There is no provider shutdown or flush at exit, so the last batch of spans, logs and metrics can be lost on termination.",
+    "summary": "The service never shuts down or flushes the tracer, logger or meter providers at exit, so the final telemetry batch can be lost.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Based on the shipping main and telemetry_conf. Not fully verified here."
+   },
+   {
+    "ordinal": 11,
+    "span": "**Meter provider handling.**",
+    "summary": "init_otel() discards the SdkMeterProvider returned by init_meter_provider(). A global clone is held, so it works, but there is no handle to shut it down.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "tree/src/shipping/src/telemetry_conf.rs around lines 307-309, cited by the reviewer. The reviewer says it works. This is closely related to the shutdown concern in item 10."
+   },
+   {
+    "ordinal": 12,
+    "span": "**Toolchain risk.**",
+    "summary": "The Dockerfile pins rust:1.82, but the new dependencies (actix-web, awc, opentelemetry 0.30, the actix instrumentation crate) or their transitive crates may need a newer rustc. The reviewer could not build to confirm and asks for confirmation of the cargo build in the image.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The reviewer states the uncertainty explicitly. It can't be settled without a build or crate metadata.",
+    "label": "unverifiable",
+    "label_evidence": "tree/src/shipping/Dockerfile:5 pins `rust:1.82`. Cargo.toml lists actix-web 4, opentelemetry 0.30.0, opentelemetry-instrumentation-actix-web 0.22.0 and others. Whether these crates or their transitive dependencies need a rustc newer than 1.82 depends on their MSRV metadata and an actual build, and neither is in the supplied files. The reviewer states this uncertainty openly and asks for a build check, so the concern is reasonable but can't be settled from the available evidence."
+   },
+   {
+    "ordinal": 13,
+    "span": "is only a TCP connect check. It is also run with `localhost`",
+    "summary": "The healthcheck is only a TCP connect to localhost. It may hit ::1 while the server binds 0.0.0.0. The reviewer admits bash normally falls back, so this is a weak concern.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "The Dockerfile healthcheck was not directly verified here. The reviewer hedges the claim."
+   },
+   {
+    "ordinal": 14,
+    "span": "Nothing waits on the new healthcheck.",
+    "summary": "docker-compose.yml makes checkout and frontend depend on shipping with condition service_started rather than service_healthy, so the new healthcheck gates nothing.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "docker-compose.yml:160-161, as cited by the reviewer. Not directly checked here."
+   },
+   {
+    "ordinal": 15,
+    "span": "`docker-compose.yml` now passes `OTEL_EXPORTER_OTLP_ENDPOINT` straight through from `.env`.",
+    "summary": "docker-compose.minimal.yml still builds OTEL_EXPORTER_OTLP_ENDPOINT from the collector host and port, so the two compose files are inconsistent even though the value is the same today.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "Based on the diff and compose files. The reviewer says the result is the same value."
+   },
+   {
+    "ordinal": 16,
+    "span": "Copy-paste error messages in `main.go`.",
+    "summary": "The shipping failure paths in checkout/main.go say \"failed POST to email service\". The reviewer suggests saying \"shipping service\" and including the response body.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/checkout/main.go:408 and :528 contain 'failed POST to email service'. :501 and :506 are the real email calls."
+   },
+   {
+    "ordinal": 17,
+    "span": "`quote.rs:15` still returns `tonic::Status` from an HTTP handler.",
+    "summary": "quote.rs keeps tonic only for an error type, and Status::unknown is meaningless over HTTP. The reviewer suggests returning an anyhow error.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "tree/src/shipping/src/shipping_service/quote.rs:15 returns `Result<Quote, tonic::Status>` and :20 returns `tonic::Status::unknown`."
+   },
+   {
+    "ordinal": 18,
+    "span": "`Display for Quote` prints `0.1` for 1 cent",
+    "summary": "A pre-existing Display bug (no zero-padding, so 1 cent prints as 0.1) is now locked in by test_quote_display, which asserts \"0.1\".",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Quote Display and its test are in tree/src/shipping/src/shipping_service/quote.rs and shipping_types.rs. The reviewer's description was not confirmed line by line.",
+    "label": "correct",
+    "label_evidence": "tree/src/shipping/src/shipping_service/quote.rs:89-93 implements Display as `write!(f, \"{}.{}\", self.dollars, self.cents)` with no zero-padding, so 1 cent prints as `0.1`. Lines 122-126 of the new test_quote_display assert `\"0.1\"` for dollars 0 and cents 1. change.diff around line 4036 shows the Display impl as unchanged context and the tests as added, so the bug is pre-existing and the PR's test now locks it in."
+   },
+   {
+    "ordinal": 19,
+    "span": "`get_quote` returns a 500 with a plain-text body on quote-service failure, and checkout discards it.",
+    "summary": "Quote-service failures come back as a 500 with a plain-text body, and checkout does not surface the body.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "Based on the shipping handler and checkout/main.go error paths such as :408. Not fully verified."
+   },
+   {
+    "ordinal": 20,
+    "span": "It is a breaking protocol change for every shipping client.",
+    "summary": "The CHANGELOG describes this as a refactor, but it is a breaking protocol change. The ShippingService definition in pb/demo.proto and the gRPC docs and tests are now stale.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "CHANGELOG.md and pb/demo.proto. The stale tests are covered in item 1.",
+    "label": "correct",
+    "label_evidence": "tree/CHANGELOG.md:34 reads `[shipping] refactor service to use actix-web and demo instrumentation library`, which doesn't mention a protocol change. tree/pb/demo.proto:107 still defines `service ShippingService`. The shipping server moved from gRPC to HTTP/JSON, as shown by SHIPPING_ADDR being `http://...` in .env and the HTTP handlers and clients. The gRPC tracetest suites remain stale, as confirmed for item 1. The claim that this is a breaking protocol change for shipping clients is supported."
+   },
+   {
+    "ordinal": 21,
+    "span": "Nothing tests `get_quote` request deserialization",
+    "summary": "The Rust tests cover only ship_order and create_quote_from_float. Nothing exercises get_quote request deserialization, which is where the omitempty and required-field problems would show up.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "Test modules under tree/src/shipping/src. This is a generic test-coverage request tied to concern 4."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I reviewed `change.diff` and the checked-out tree.\" and \"I didn't run any code. The wire-format and config problems below come from reading the code.\" (the first paragraph of review.md describes the review process and its inputs)."
+ },
+ "sampled": [
+  1,
+  9,
+  12,
+  18,
+  20
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2214. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467299.4006,
+    "elapsed_ms": 39854,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"Tracetest suites for shipping still use gRPC.\",\n      \"summary\": \"The shipping Tracetest suites (quote, order, empty-quote) still use a gRPC trigger, the proto file and gRPC span selectors. SHIPPING_ADDR is now an http:// URL and the server no longer speaks gRPC, so these tests will fail. run.bash also passes SHIPPING_ADDR through.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/test/tracetesting/shipping/{quote,order,empty-quote}.yaml lines 10 and 13 have `type: grpc` and `address: ${var:SHIPPING_ADDR}`. tree/.env:127 sets `SHIPPING_ADDR=http://shipping:${SHIPPING_PORT}`. tree/test/tracetesting/run.bash:55-56 passes SHIPPING_ADDR.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"`kubernetes/opentelemetry-demo.yaml` is stale\",\n      \"summary\": \"The Kubernetes manifest still sets SHIPPING_ADDR to a scheme-less `shipping:8080`. The new checkout and frontend HTTP clients would build invalid URLs, so Kubernetes deployments would break unless the file is regenerated.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/kubernetes/opentelemetry-demo.yaml:11577 and :11976 define SHIPPING_ADDR. The frontend gateway at tree/src/frontend/gateways/http/Shipping.gateway.ts:31 uses `fetch(`${SHIPPING_ADDR}/get-quote`)`. I did not read the manifest's value lines or the checkout URL construction.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"Dead gRPC client in checkout.\",\n      \"summary\": \"checkout/main.go still creates a gRPC shippingSvcClient and keeps the pb.ShippingServiceClient field. Nothing uses it and it now dials an http:// target. The reviewer suggests removing it and notes that lazy connect means it probably won't crash.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"tree/src/checkout/main.go:134 declares the shippingSvcClient field. :172 maps SHIPPING_ADDR and :174 calls pb.NewShippingServiceClient(c).\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"Optional or zero-valued fields are dropped on the Go side and required on the Rust side.\",\n      \"summary\": \"Checkout marshals the protobuf structs with encoding/json, whose omitempty tags drop zero values. The Rust types require `CartItem.quantity: u32` and `Address.zip_code: String` with no serde default. A zero quantity or empty zip code would give a 400. The reviewer suggests `#[serde(default)]` or protojson.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/shipping/src/shipping_service/shipping_types.rs:8 (`quantity: u32`) and :13 (`zip_code: String`). The omitempty behaviour of the generated Go structs was not checked in the tree.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"Frontend `Shipping.gateway.ts` and checkout both hand-build snake_case JSON.\",\n      \"summary\": \"The Rust request types are hand-written and not tied to demo.proto. Proto drift would now fail at runtime rather than at build time.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Hand-written types are in tree/src/shipping/src/shipping_service/shipping_types.rs. The claim is a design-level risk with no concrete correction.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"A negative quantity in JSON is rejected with a 400, where gRPC `int32` allowed it.\",\n      \"summary\": \"The Rust `quantity` is u32, so `item.quantity as u32` is a redundant cast. A negative quantity is now rejected with a 400, where the gRPC int32 field accepted it.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/shipping/src/shipping_service.rs:20 has `item.quantity as u32`. shipping_types.rs:8 declares `quantity: u32`.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"`app.shipping.zip_code` is no longer set.\",\n      \"summary\": \"Span attributes and names changed. The zip_code and items.count span attributes are gone, items count is now an attribute-less metric, and the RPC span names and attributes have disappeared. Dashboards and Tracetest assertions that rely on them will break.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Based on the diff. The Tracetest selectors in tree/test/tracetesting/shipping/*.yaml depend on the RPC span names.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`get_active_span` in `quote.rs:28` may not see the request span.\",\n      \"summary\": \"The code sets attributes and an event through get_active_span after an await. Under actix the middleware span may not be the current context, so these could be silently lost. The reviewer says this needs a trace to verify.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"tree/src/shipping/src/shipping_service/quote.rs:10 and :28 use get_active_span. The claim about actix context propagation is speculative and cannot be checked from the repository.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"The old `simplelog` stdout logger is gone.\",\n      \"summary\": \"telemetry_conf.rs installs only the OTel bridge layer, with a hard-coded `info` filter that ignores RUST_LOG. Nothing reaches container stdout, and a panic from a failed OTel init would not be logged.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/shipping/src/telemetry_conf.rs:68 has `EnvFilter::new(\\\"info\\\")`.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"There is no provider shutdown or flush at exit, so the last batch of spans, logs and metrics can be lost on termination.\",\n      \"summary\": \"The service never shuts down or flushes the tracer, logger or meter providers at exit, so the final telemetry batch can be lost.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Based on the shipping main and telemetry_conf. Not fully verified here.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"**Meter provider handling.**\",\n      \"summary\": \"init_otel() discards the SdkMeterProvider returned by init_meter_provider(). A global clone is held, so it works, but there is no handle to shut it down.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"tree/src/shipping/src/telemetry_conf.rs around lines 307-309, cited by the reviewer. The reviewer says it works. This is closely related to the shutdown concern in item 10.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"**Toolchain risk.**\",\n      \"summary\": \"The Dockerfile pins rust:1.82, but the new dependencies (actix-web, awc, opentelemetry 0.30, the actix instrumentation crate) or their transitive crates may need a newer rustc. The reviewer could not build to confirm and asks for confirmation of the cargo build in the image.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The reviewer states the uncertainty explicitly. It can't be settled without a build or crate metadata.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"is only a TCP connect check. It is also run with `localhost`\",\n      \"summary\": \"The healthcheck is only a TCP connect to localhost. It may hit ::1 while the server binds 0.0.0.0. The reviewer admits bash normally falls back, so this is a weak concern.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"The Dockerfile healthcheck was not directly verified here. The reviewer hedges the claim.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"span\": \"Nothing waits on the new healthcheck.\",\n      \"summary\": \"docker-compose.yml makes checkout and frontend depend on shipping with condition service_started rather than service_healthy, so the new healthcheck gates nothing.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"docker-compose.yml:160-161, as cited by the reviewer. Not directly checked here.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"span\": \"`docker-compose.yml` now passes `OTEL_EXPORTER_OTLP_ENDPOINT` straight through from `.env`.\",\n      \"summary\": \"docker-compose.minimal.yml still builds OTEL_EXPORTER_OTLP_ENDPOINT from the collector host and port, so the two compose files are inconsistent even though the value is the same today.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Based on the diff and compose files. The reviewer says the result is the same value.\"\n    },\n    {\n      \"ordinal\": 16,\n      \"span\": \"Copy-paste error messages in `main.go`.\",\n      \"summary\": \"The shipping failure paths in checkout/main.go say \\\"failed POST to email service\\\". The reviewer suggests saying \\\"shipping service\\\" and including the response body.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/checkout/main.go:408 and :528 contain 'failed POST to email service'. :501 and :506 are the real email calls.\"\n    },\n    {\n      \"ordinal\": 17,\n      \"span\": \"`quote.rs:15` still returns `tonic::Status` from an HTTP handler.\",\n      \"summary\": \"quote.rs keeps tonic only for an error type, and Status::unknown is meaningless over HTTP. The reviewer suggests returning an anyhow error.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"tree/src/shipping/src/shipping_service/quote.rs:15 returns `Result<Quote, tonic::Status>` and :20 returns `tonic::Status::unknown`.\"\n    },\n    {\n      \"ordinal\": 18,\n      \"span\": \"`Display for Quote` prints `0.1` for 1 cent\",\n      \"summary\": \"A pre-existing Display bug (no zero-padding, so 1 cent prints as 0.1) is now locked in by test_quote_display, which asserts \\\"0.1\\\".\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Quote Display and its test are in tree/src/shipping/src/shipping_service/quote.rs and shipping_types.rs. The reviewer's description was not confirmed line by line.\"\n    },\n    {\n      \"ordinal\": 19,\n      \"span\": \"`get_quote` returns a 500 with a plain-text body on quote-service failure, and checkout discards it.\",\n      \"summary\": \"Quote-service failures come back as a 500 with a plain-text body, and checkout does not surface the body.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Based on the shipping handler and checkout/main.go error paths such as :408. Not fully verified.\"\n    },\n    {\n      \"ordinal\": 20,\n      \"span\": \"It is a breaking protocol change for every shipping client.\",\n      \"summary\": \"The CHANGELOG describes this as a refactor, but it is a breaking protocol change. The ShippingService definition in pb/demo.proto and the gRPC docs and tests are now stale.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"CHANGELOG.md and pb/demo.proto. The stale tests are covered in item 1.\"\n    },\n    {\n      \"ordinal\": 21,\n      \"span\": \"Nothing tests `get_quote` request deserialization\",\n      \"summary\": \"The Rust tests cover only ship_order and create_quote_from_float. Nothing exercises get_quote request deserialization, which is where the omitempty and required-field problems would show up.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Test modules under tree/src/shipping/src. This is a generic test-coverage request tied to concern 4.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I reviewed `change.diff` and the checked-out tree.\\\" and \\\"I didn't run any code. The wire-format and config problems below come from reading the code.\\\" (the first paragraph of review.md describes the review process and its inputs).\"\n}\n```",
+   "cost": 0.22781425,
+   "session": "9c87bc32-8320-4447-9121-0ec331df1fe5"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [1, 9, 12, 18, 20] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467339.255373,
+    "elapsed_ms": 21202,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"The tracetest suites quote.yaml, order.yaml and empty-quote.yaml still have `type: grpc` at line 10 and `address: ${var:SHIPPING_ADDR}` at line 13. quote.yaml also keeps `protobufFile: ../../../pb/demo.proto`, `method: oteldemo.ShippingService.GetQuote`, and the selector `name=\\\"oteldemo.ShippingService/GetQuote\\\" rpc.system=\\\"grpc\\\"` with `rpc.grpc.status_code = 0`. tree/.env:127 sets `SHIPPING_ADDR=http://shipping:${SHIPPING_PORT}`. tree/test/tracetesting/run.bash:55-56 passes SHIPPING_ADDR through. The shipping service in tree/src/shipping is now actix-web, with no tonic server. The claim that these tests fail is well supported.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"label\": \"correct\",\n      \"evidence\": \"The `simplelog` dependency and `use simplelog::*` were removed in change.diff (lines 3474 and 4154). tree/src/shipping/src/telemetry_conf.rs:67-71 builds only the OpenTelemetryTracingBridge layer with `EnvFilter::new(\\\"info\\\")`, so RUST_LOG is ignored and no stdout/fmt layer exists. A grep of src finds no println. init_otel() calls init_logger_provider() first and the subscriber is installed only at the end of it. The exporter `.expect(...)` and main.rs:21 `panic!` therefore run before or without a subscriber. Nothing shuts down or flushes the providers: init_otel() returns no provider handles and no shutdown call exists. One detail is slightly overstated. Rust's default panic hook still prints to stderr. The core claims hold.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"label\": \"unverifiable\",\n      \"evidence\": \"tree/src/shipping/Dockerfile:5 pins `rust:1.82`. Cargo.toml lists actix-web 4, opentelemetry 0.30.0, opentelemetry-instrumentation-actix-web 0.22.0 and others. Whether these crates or their transitive dependencies need a rustc newer than 1.82 depends on their MSRV metadata and an actual build, and neither is in the supplied files. The reviewer states this uncertainty openly and asks for a build check, so the concern is reasonable but can't be settled from the available evidence.\"\n    },\n    {\n      \"ordinal\": 18,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/shipping/src/shipping_service/quote.rs:89-93 implements Display as `write!(f, \\\"{}.{}\\\", self.dollars, self.cents)` with no zero-padding, so 1 cent prints as `0.1`. Lines 122-126 of the new test_quote_display assert `\\\"0.1\\\"` for dollars 0 and cents 1. change.diff around line 4036 shows the Display impl as unchanged context and the tests as added, so the bug is pre-existing and the PR's test now locks it in.\"\n    },\n    {\n      \"ordinal\": 20,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/CHANGELOG.md:34 reads `[shipping] refactor service to use actix-web and demo instrumentation library`, which doesn't mention a protocol change. tree/pb/demo.proto:107 still defines `service ShippingService`. The shipping server moved from gRPC to HTTP/JSON, as shown by SHIPPING_ADDR being `http://...` in .env and the HTTP handlers and clients. The gRPC tracetest suites remain stale, as confirmed for item 1. The claim that this is a breaking protocol change for shipping clients is supported.\"\n    }\n  ]\n}\n```",
+   "cost": 0.22254374999999998,
+   "session": "9c87bc32-8320-4447-9121-0ec331df1fe5"
+  }
+ ]
+}

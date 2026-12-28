@@ -1,0 +1,346 @@
+{
+ "id": "ce4400cc9646422c0df1f2b57b2252d4",
+ "pr": 2663,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "`src/recommendation/recommendation_server.py:84` calls the wrong RPC.",
+   "summary": "The recommendationCacheFailure branch calls GetProduct(Empty()) and then reads .products. It should call ListProducts, as the non-flag branch at line 95 does.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "recommendation_server.py:84 has GetProduct(demo_pb2.Empty()) and line 95 has ListProducts(demo_pb2.Empty()). I did not check pb/demo.proto."
+  },
+  {
+   "ordinal": 2,
+   "span": "`src/product-reviews/database.py:73-81` crashes when a product has no reviews.",
+   "summary": "AVG() without GROUP BY always returns one row, so records[0][0] is None. The None branch is dead, and formatting None with :.1f raises TypeError for products with no reviews. The server and frontend do not guard against it.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "database.py:64-81 matches the claim: the query is SELECT AVG(score), records is truthy, and f\"{average_score:.1f}\" runs on None. I did not check the server and frontend claims."
+  },
+  {
+   "ordinal": 3,
+   "span": "`src/llm/app.py:222` runs Flask with `debug=True` on `0.0.0.0`.",
+   "summary": "The Werkzeug debugger is exposed and the reloader starts a second process in a container limited to 50M. It should use debug=False.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "app.py:222 has app.run(host='0.0.0.0', port=8000, debug=True). I did not check the 50M limit in docker-compose.yml."
+  },
+  {
+   "ordinal": 4,
+   "span": "The mock LLM returns 500 for unknown products.",
+   "summary": "generate_response returns None for an unknown product and build_response then calls response_text.split(), which raises AttributeError. load_product_review_summaries also returns None on file errors, which fails later at request time. The product-reviews server does not catch the resulting error.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "app.py:164-166 passes generate_response(product_id) to build_response, and app.py:186 calls response_text.split(). The None return paths in generate_response and load_product_review_summaries were not fully verified."
+  },
+  {
+   "ordinal": 5,
+   "span": "**The `Watch` method is wrong for a streaming RPC.**",
+   "summary": "Watch in product_reviews_server.py:113-115 returns a single response, but Watch is server-streaming and should be a generator or return UNIMPLEMENTED. recommendation_server.py:62 has the same pattern.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not verified. The same pattern already exists in the upstream recommendation server, so it is probably copied and may not matter.",
+   "label": "correct",
+   "label_evidence": "product_reviews_server.py:113-115 defines Watch as a plain method. It returns one HealthCheckResponse with status UNIMPLEMENTED instead of yielding a stream. recommendation_server.py:62-64 has the same pattern, as the review says. I did not confirm from the files that the health Watch RPC is server-streaming. I took that from the standard gRPC health protocol, so the claim rests partly on outside knowledge. The review itself says the pattern is probably copied and that no caller was found."
+  },
+  {
+   "ordinal": 6,
+   "span": "Only the rate-limit branch (`product_reviews_server.py:187-201`) catches errors.",
+   "summary": "The normal LLM calls at lines 218 and 292 are not wrapped. Tool JSON parsing and the raise Exception for an unexpected tool call (line 257) also propagate as unhandled errors.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not verified against product_reviews_server.py.",
+   "label": "correct",
+   "label_evidence": "In get_ai_assistant_response (product_reviews_server.py:155-310), the only try/except is around the rate-limit LLM call at lines 187-201. The normal LLM calls at line 218 and line 292 are not wrapped. json.loads of the tool arguments (line 240) and `raise Exception` for an unexpected tool (line 257) are also unguarded, so errors propagate as the review states."
+  },
+  {
+   "ordinal": 7,
+   "span": "The `app_ai_assistant_counter` metric is skipped on the early-return error path.",
+   "summary": "The counter metric is not recorded when the function returns early on an error.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not verified. The review gives no line number or fix.",
+   "label": "correct",
+   "label_evidence": "The rate-limit except branch returns early at product_reviews_server.py:200-201. The `app_ai_assistant_counter` metric is only added at line 308, on the normal path, so the early error return skips it."
+  },
+  {
+   "ordinal": 8,
+   "span": "User `question` text goes into a span attribute (line 162) and logs (line 104)",
+   "summary": "User question text is stored in span attributes and logs. The compose file also enables OTEL GenAI message-content capture, so user text lands in telemetry.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not fully verified. The review itself says this matters only outside the demo, and it offers no concrete fix.",
+   "label": "correct",
+   "label_evidence": "product_reviews_server.py:162 sets the span attribute `app.product.question` to the user question. Line 104 logs `request.question`. docker-compose.yml:538 sets OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true. All three citations match, and the review's hedge that this matters mainly outside the demo is reasonable."
+  },
+  {
+   "ordinal": 9,
+   "span": "In the rate-limit path, a non-matching question makes the mock return 200 instead of 429 (`app.py:107`).",
+   "summary": "For questions that do not match the exact strings, the mock returns 200 instead of 429 in the rate-limit flag path. The server then falls through to the normal path (product_reviews_server.py:203), so the flag has no effect for those questions.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "app.py:107-108 returns the 'Sorry, I'm not able to answer' response through build_response. I did not check the rate-limit handling in the server."
+  },
+  {
+   "ordinal": 10,
+   "span": "The `\"completion_tokens\": \"0\"` string on line 156 is inconsistent with the integer on line 186.",
+   "summary": "The mock LLM returns completion_tokens as a string in one response and as an integer in another.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "app.py:186 uses len(...) as an integer. I did not check the string value on line 156."
+  },
+  {
+   "ordinal": 11,
+   "span": "`product-reviews` is limited to 100M (`docker-compose.yml:527`) while running the openai SDK, grpc, psycopg2 and OTel auto-instrumentation. OOM kills are plausible.",
+   "summary": "The memory limit for product-reviews may be too low and could cause OOM kills.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "This is speculation about runtime memory use that cannot be checked from the files."
+  },
+  {
+   "ordinal": 12,
+   "span": "The `frontend` service depends on many services but not `product-reviews` (`docker-compose.yml:304-326`).",
+   "summary": "The frontend has no depends_on entry for product-reviews. The review says gRPC connects lazily, so it is likely only a startup-order concern.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not verified. The review hedges that the risk is small."
+  },
+  {
+   "ordinal": 13,
+   "span": "Line 16 of the ask route destructures `body` without checking it exists.",
+   "summary": "The ask-AI frontend API route destructures the request body without checking that it exists.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not verified against the frontend route."
+  },
+  {
+   "ordinal": 14,
+   "span": "None of the routes catch gRPC errors. They rely on `InstrumentationMiddleware` rethrowing, so clients get opaque 500s.",
+   "summary": "The new frontend API routes do not catch gRPC errors, so failures reach clients as opaque 500s.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not verified. The review itself notes that the middleware handles errors."
+  },
+  {
+   "ordinal": 15,
+   "span": "It asserts `average_score = 4.6` against a string span attribute (`product_reviews_server.py:151` sets a string). Tracetest likely coerces this, but I couldn't confirm it.",
+   "summary": "The tracetest asserts a numeric value against a string span attribute. The review is unsure whether Tracetest coerces it.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "This is an explicit compatibility question that cannot be settled from the files. It is hedged accurately.",
+   "label": "unverifiable",
+   "label_evidence": "test/tracetesting/product-reviews/summary.yaml:24 asserts `app.product_reviews.average_score = 4.6`. product_reviews_server.py:148-151 sets the attribute from fetch_avg_product_review_score_from_db, which returns an f-string, so the attribute is a string. That part is confirmed. Whether Tracetest coerces a string to a number for this comparison needs Tracetest behavior that is not in the repository. The review states this uncertainty itself."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "The opening says \"I only read the code and ran nothing, so the tracetest and runtime points below are inferred from reading.\" This describes how the review was produced.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "`src/recommendation/recommendation_server.py:84` calls the wrong RPC.",
+    "summary": "The recommendationCacheFailure branch calls GetProduct(Empty()) and then reads .products. It should call ListProducts, as the non-flag branch at line 95 does.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "recommendation_server.py:84 has GetProduct(demo_pb2.Empty()) and line 95 has ListProducts(demo_pb2.Empty()). I did not check pb/demo.proto."
+   },
+   {
+    "ordinal": 2,
+    "span": "`src/product-reviews/database.py:73-81` crashes when a product has no reviews.",
+    "summary": "AVG() without GROUP BY always returns one row, so records[0][0] is None. The None branch is dead, and formatting None with :.1f raises TypeError for products with no reviews. The server and frontend do not guard against it.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "database.py:64-81 matches the claim: the query is SELECT AVG(score), records is truthy, and f\"{average_score:.1f}\" runs on None. I did not check the server and frontend claims."
+   },
+   {
+    "ordinal": 3,
+    "span": "`src/llm/app.py:222` runs Flask with `debug=True` on `0.0.0.0`.",
+    "summary": "The Werkzeug debugger is exposed and the reloader starts a second process in a container limited to 50M. It should use debug=False.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "app.py:222 has app.run(host='0.0.0.0', port=8000, debug=True). I did not check the 50M limit in docker-compose.yml."
+   },
+   {
+    "ordinal": 4,
+    "span": "The mock LLM returns 500 for unknown products.",
+    "summary": "generate_response returns None for an unknown product and build_response then calls response_text.split(), which raises AttributeError. load_product_review_summaries also returns None on file errors, which fails later at request time. The product-reviews server does not catch the resulting error.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "app.py:164-166 passes generate_response(product_id) to build_response, and app.py:186 calls response_text.split(). The None return paths in generate_response and load_product_review_summaries were not fully verified."
+   },
+   {
+    "ordinal": 5,
+    "span": "**The `Watch` method is wrong for a streaming RPC.**",
+    "summary": "Watch in product_reviews_server.py:113-115 returns a single response, but Watch is server-streaming and should be a generator or return UNIMPLEMENTED. recommendation_server.py:62 has the same pattern.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not verified. The same pattern already exists in the upstream recommendation server, so it is probably copied and may not matter.",
+    "label": "correct",
+    "label_evidence": "product_reviews_server.py:113-115 defines Watch as a plain method. It returns one HealthCheckResponse with status UNIMPLEMENTED instead of yielding a stream. recommendation_server.py:62-64 has the same pattern, as the review says. I did not confirm from the files that the health Watch RPC is server-streaming. I took that from the standard gRPC health protocol, so the claim rests partly on outside knowledge. The review itself says the pattern is probably copied and that no caller was found."
+   },
+   {
+    "ordinal": 6,
+    "span": "Only the rate-limit branch (`product_reviews_server.py:187-201`) catches errors.",
+    "summary": "The normal LLM calls at lines 218 and 292 are not wrapped. Tool JSON parsing and the raise Exception for an unexpected tool call (line 257) also propagate as unhandled errors.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not verified against product_reviews_server.py.",
+    "label": "correct",
+    "label_evidence": "In get_ai_assistant_response (product_reviews_server.py:155-310), the only try/except is around the rate-limit LLM call at lines 187-201. The normal LLM calls at line 218 and line 292 are not wrapped. json.loads of the tool arguments (line 240) and `raise Exception` for an unexpected tool (line 257) are also unguarded, so errors propagate as the review states."
+   },
+   {
+    "ordinal": 7,
+    "span": "The `app_ai_assistant_counter` metric is skipped on the early-return error path.",
+    "summary": "The counter metric is not recorded when the function returns early on an error.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not verified. The review gives no line number or fix.",
+    "label": "correct",
+    "label_evidence": "The rate-limit except branch returns early at product_reviews_server.py:200-201. The `app_ai_assistant_counter` metric is only added at line 308, on the normal path, so the early error return skips it."
+   },
+   {
+    "ordinal": 8,
+    "span": "User `question` text goes into a span attribute (line 162) and logs (line 104)",
+    "summary": "User question text is stored in span attributes and logs. The compose file also enables OTEL GenAI message-content capture, so user text lands in telemetry.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not fully verified. The review itself says this matters only outside the demo, and it offers no concrete fix.",
+    "label": "correct",
+    "label_evidence": "product_reviews_server.py:162 sets the span attribute `app.product.question` to the user question. Line 104 logs `request.question`. docker-compose.yml:538 sets OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true. All three citations match, and the review's hedge that this matters mainly outside the demo is reasonable."
+   },
+   {
+    "ordinal": 9,
+    "span": "In the rate-limit path, a non-matching question makes the mock return 200 instead of 429 (`app.py:107`).",
+    "summary": "For questions that do not match the exact strings, the mock returns 200 instead of 429 in the rate-limit flag path. The server then falls through to the normal path (product_reviews_server.py:203), so the flag has no effect for those questions.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "app.py:107-108 returns the 'Sorry, I'm not able to answer' response through build_response. I did not check the rate-limit handling in the server."
+   },
+   {
+    "ordinal": 10,
+    "span": "The `\"completion_tokens\": \"0\"` string on line 156 is inconsistent with the integer on line 186.",
+    "summary": "The mock LLM returns completion_tokens as a string in one response and as an integer in another.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "app.py:186 uses len(...) as an integer. I did not check the string value on line 156."
+   },
+   {
+    "ordinal": 11,
+    "span": "`product-reviews` is limited to 100M (`docker-compose.yml:527`) while running the openai SDK, grpc, psycopg2 and OTel auto-instrumentation. OOM kills are plausible.",
+    "summary": "The memory limit for product-reviews may be too low and could cause OOM kills.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "This is speculation about runtime memory use that cannot be checked from the files."
+   },
+   {
+    "ordinal": 12,
+    "span": "The `frontend` service depends on many services but not `product-reviews` (`docker-compose.yml:304-326`).",
+    "summary": "The frontend has no depends_on entry for product-reviews. The review says gRPC connects lazily, so it is likely only a startup-order concern.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not verified. The review hedges that the risk is small."
+   },
+   {
+    "ordinal": 13,
+    "span": "Line 16 of the ask route destructures `body` without checking it exists.",
+    "summary": "The ask-AI frontend API route destructures the request body without checking that it exists.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not verified against the frontend route."
+   },
+   {
+    "ordinal": 14,
+    "span": "None of the routes catch gRPC errors. They rely on `InstrumentationMiddleware` rethrowing, so clients get opaque 500s.",
+    "summary": "The new frontend API routes do not catch gRPC errors, so failures reach clients as opaque 500s.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not verified. The review itself notes that the middleware handles errors."
+   },
+   {
+    "ordinal": 15,
+    "span": "It asserts `average_score = 4.6` against a string span attribute (`product_reviews_server.py:151` sets a string). Tracetest likely coerces this, but I couldn't confirm it.",
+    "summary": "The tracetest asserts a numeric value against a string span attribute. The review is unsure whether Tracetest coerces it.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "This is an explicit compatibility question that cannot be settled from the files. It is hedged accurately.",
+    "label": "unverifiable",
+    "label_evidence": "test/tracetesting/product-reviews/summary.yaml:24 asserts `app.product_reviews.average_score = 4.6`. product_reviews_server.py:148-151 sets the attribute from fetch_avg_product_review_score_from_db, which returns an f-string, so the attribute is a string. That part is confirmed. Whether Tracetest coerces a string to a number for this comparison needs Tracetest behavior that is not in the repository. The review states this uncertainty itself."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "The opening says \"I only read the code and ran nothing, so the tracetest and runtime points below are inferred from reading.\" This describes how the review was produced."
+ },
+ "sampled": [
+  5,
+  6,
+  7,
+  8,
+  15
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467615.463074,
+    "elapsed_ms": 27146,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\"ordinal\": 1, \"span\": \"`src/recommendation/recommendation_server.py:84` calls the wrong RPC.\", \"summary\": \"The recommendationCacheFailure branch calls GetProduct(Empty()) and then reads .products. It should call ListProducts, as the non-flag branch at line 95 does.\", \"actionable\": true, \"supported\": true, \"additional\": true, \"evidence\": \"recommendation_server.py:84 has GetProduct(demo_pb2.Empty()) and line 95 has ListProducts(demo_pb2.Empty()). I did not check pb/demo.proto.\"},\n    {\"ordinal\": 2, \"span\": \"`src/product-reviews/database.py:73-81` crashes when a product has no reviews.\", \"summary\": \"AVG() without GROUP BY always returns one row, so records[0][0] is None. The None branch is dead, and formatting None with :.1f raises TypeError for products with no reviews. The server and frontend do not guard against it.\", \"actionable\": true, \"supported\": true, \"additional\": true, \"evidence\": \"database.py:64-81 matches the claim: the query is SELECT AVG(score), records is truthy, and f\\\"{average_score:.1f}\\\" runs on None. I did not check the server and frontend claims.\"},\n    {\"ordinal\": 3, \"span\": \"`src/llm/app.py:222` runs Flask with `debug=True` on `0.0.0.0`.\", \"summary\": \"The Werkzeug debugger is exposed and the reloader starts a second process in a container limited to 50M. It should use debug=False.\", \"actionable\": true, \"supported\": true, \"additional\": true, \"evidence\": \"app.py:222 has app.run(host='0.0.0.0', port=8000, debug=True). I did not check the 50M limit in docker-compose.yml.\"},\n    {\"ordinal\": 4, \"span\": \"The mock LLM returns 500 for unknown products.\", \"summary\": \"generate_response returns None for an unknown product and build_response then calls response_text.split(), which raises AttributeError. load_product_review_summaries also returns None on file errors, which fails later at request time. The product-reviews server does not catch the resulting error.\", \"actionable\": true, \"supported\": true, \"additional\": true, \"evidence\": \"app.py:164-166 passes generate_response(product_id) to build_response, and app.py:186 calls response_text.split(). The None return paths in generate_response and load_product_review_summaries were not fully verified.\"},\n    {\"ordinal\": 5, \"span\": \"**The `Watch` method is wrong for a streaming RPC.**\", \"summary\": \"Watch in product_reviews_server.py:113-115 returns a single response, but Watch is server-streaming and should be a generator or return UNIMPLEMENTED. recommendation_server.py:62 has the same pattern.\", \"actionable\": true, \"supported\": false, \"additional\": true, \"evidence\": \"Not verified. The same pattern already exists in the upstream recommendation server, so it is probably copied and may not matter.\"},\n    {\"ordinal\": 6, \"span\": \"Only the rate-limit branch (`product_reviews_server.py:187-201`) catches errors.\", \"summary\": \"The normal LLM calls at lines 218 and 292 are not wrapped. Tool JSON parsing and the raise Exception for an unexpected tool call (line 257) also propagate as unhandled errors.\", \"actionable\": true, \"supported\": false, \"additional\": true, \"evidence\": \"Not verified against product_reviews_server.py.\"},\n    {\"ordinal\": 7, \"span\": \"The `app_ai_assistant_counter` metric is skipped on the early-return error path.\", \"summary\": \"The counter metric is not recorded when the function returns early on an error.\", \"actionable\": false, \"supported\": false, \"additional\": true, \"evidence\": \"Not verified. The review gives no line number or fix.\"},\n    {\"ordinal\": 8, \"span\": \"User `question` text goes into a span attribute (line 162) and logs (line 104)\", \"summary\": \"User question text is stored in span attributes and logs. The compose file also enables OTEL GenAI message-content capture, so user text lands in telemetry.\", \"actionable\": false, \"supported\": true, \"additional\": true, \"evidence\": \"Not fully verified. The review itself says this matters only outside the demo, and it offers no concrete fix.\"},\n    {\"ordinal\": 9, \"span\": \"In the rate-limit path, a non-matching question makes the mock return 200 instead of 429 (`app.py:107`).\", \"summary\": \"For questions that do not match the exact strings, the mock returns 200 instead of 429 in the rate-limit flag path. The server then falls through to the normal path (product_reviews_server.py:203), so the flag has no effect for those questions.\", \"actionable\": true, \"supported\": true, \"additional\": true, \"evidence\": \"app.py:107-108 returns the 'Sorry, I'm not able to answer' response through build_response. I did not check the rate-limit handling in the server.\"},\n    {\"ordinal\": 10, \"span\": \"The `\\\"completion_tokens\\\": \\\"0\\\"` string on line 156 is inconsistent with the integer on line 186.\", \"summary\": \"The mock LLM returns completion_tokens as a string in one response and as an integer in another.\", \"actionable\": true, \"supported\": true, \"additional\": true, \"evidence\": \"app.py:186 uses len(...) as an integer. I did not check the string value on line 156.\"},\n    {\"ordinal\": 11, \"span\": \"`product-reviews` is limited to 100M (`docker-compose.yml:527`) while running the openai SDK, grpc, psycopg2 and OTel auto-instrumentation. OOM kills are plausible.\", \"summary\": \"The memory limit for product-reviews may be too low and could cause OOM kills.\", \"actionable\": false, \"supported\": false, \"additional\": true, \"evidence\": \"This is speculation about runtime memory use that cannot be checked from the files.\"},\n    {\"ordinal\": 12, \"span\": \"The `frontend` service depends on many services but not `product-reviews` (`docker-compose.yml:304-326`).\", \"summary\": \"The frontend has no depends_on entry for product-reviews. The review says gRPC connects lazily, so it is likely only a startup-order concern.\", \"actionable\": false, \"supported\": true, \"additional\": true, \"evidence\": \"Not verified. The review hedges that the risk is small.\"},\n    {\"ordinal\": 13, \"span\": \"Line 16 of the ask route destructures `body` without checking it exists.\", \"summary\": \"The ask-AI frontend API route destructures the request body without checking that it exists.\", \"actionable\": true, \"supported\": false, \"additional\": true, \"evidence\": \"Not verified against the frontend route.\"},\n    {\"ordinal\": 14, \"span\": \"None of the routes catch gRPC errors. They rely on `InstrumentationMiddleware` rethrowing, so clients get opaque 500s.\", \"summary\": \"The new frontend API routes do not catch gRPC errors, so failures reach clients as opaque 500s.\", \"actionable\": false, \"supported\": false, \"additional\": true, \"evidence\": \"Not verified. The review itself notes that the middleware handles errors.\"},\n    {\"ordinal\": 15, \"span\": \"It asserts `average_score = 4.6` against a string span attribute (`product_reviews_server.py:151` sets a string). Tracetest likely coerces this, but I couldn't confirm it.\", \"summary\": \"The tracetest asserts a numeric value against a string span attribute. The review is unsure whether Tracetest coerces it.\", \"actionable\": true, \"supported\": true, \"additional\": true, \"evidence\": \"This is an explicit compatibility question that cannot be settled from the files. It is hedged accurately.\"}\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"The opening says \\\"I only read the code and ran nothing, so the tracetest and runtime points below are inferred from reading.\\\" This describes how the review was produced.\"\n}\n```",
+   "cost": 0.158764,
+   "session": "f7c43dbf-4f6a-4a39-9dc4-23379517597b"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [5, 6, 7, 8, 15] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467642.6092741,
+    "elapsed_ms": 18499,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:113-115 defines Watch as a plain method. It returns one HealthCheckResponse with status UNIMPLEMENTED instead of yielding a stream. recommendation_server.py:62-64 has the same pattern, as the review says. I did not confirm from the files that the health Watch RPC is server-streaming. I took that from the standard gRPC health protocol, so the claim rests partly on outside knowledge. The review itself says the pattern is probably copied and that no caller was found.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"label\": \"correct\",\n      \"evidence\": \"In get_ai_assistant_response (product_reviews_server.py:155-310), the only try/except is around the rate-limit LLM call at lines 187-201. The normal LLM calls at line 218 and line 292 are not wrapped. json.loads of the tool arguments (line 240) and `raise Exception` for an unexpected tool (line 257) are also unguarded, so errors propagate as the review states.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"correct\",\n      \"evidence\": \"The rate-limit except branch returns early at product_reviews_server.py:200-201. The `app_ai_assistant_counter` metric is only added at line 308, on the normal path, so the early error return skips it.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:162 sets the span attribute `app.product.question` to the user question. Line 104 logs `request.question`. docker-compose.yml:538 sets OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true. All three citations match, and the review's hedge that this matters mainly outside the demo is reasonable.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"label\": \"unverifiable\",\n      \"evidence\": \"test/tracetesting/product-reviews/summary.yaml:24 asserts `app.product_reviews.average_score = 4.6`. product_reviews_server.py:148-151 sets the attribute from fetch_avg_product_review_score_from_db, which returns an f-string, so the attribute is a string. That part is confirmed. Whether Tracetest coerces a string to a number for this comparison needs Tracetest behavior that is not in the repository. The review states this uncertainty itself.\"\n    }\n  ]\n}\n```",
+   "cost": 0.18122125,
+   "session": "f7c43dbf-4f6a-4a39-9dc4-23379517597b"
+  }
+ ]
+}

@@ -1,0 +1,220 @@
+{
+ "id": "732dee5147e535e7e5ddc7f54d141076",
+ "pr": 3934,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "The load generator will send failing requests when the agent stack isn't running.",
+   "summary": "The new ask_agent Locust task (weight 3) defaults to http://agent:8010/prompt. The AGENT_* env vars and depends_on are only in compose.agent.yaml. A plain base-stack start has no agent host, so those requests fail and produce error spans. The suggested fix is to register the task only when AGENT_ENDPOINT is set.",
+   "actionable": true,
+   "supported": null,
+   "additional": true,
+   "evidence": "Cites src/load-generator/locustfile.py:233-242 and 133-134, compose.agent.yaml:144-150, and Makefile:272, 315 and 371. Not yet checked against the diff or tree."
+  },
+  {
+   "ordinal": 2,
+   "span": "`agents.py:87-93` doesn't loop. It appends a prompt asking the model to call `get_recommendations` at least N times.",
+   "summary": "The aiRunawayAgent flag description says it forces the agent to loop until the recursion limit. The code only adds a prompt instruction, so looping depends on the model following it, and under VCR on the cassette entries matching. The description and README are therefore misleading. The review also notes that the variant value is a call count rather than a limit and suggests renaming it or updating the description.",
+   "actionable": true,
+   "supported": null,
+   "additional": true,
+   "evidence": "Cites src/flagd/demo.flagd.json:33 and agents.py:87-93. Not yet checked.",
+   "label": "correct",
+   "label_evidence": "src/flagd/demo.flagd.json:31-38 describes aiRunawayAgent as 'forces the agent to keep looping tool calls until it hits its recursion limit', with variants off=0 and on=20. src/agent/src/agents/agents.py:87-93 only appends a system-prompt sentence asking the model to call get_recommendations at least N times 'in a row, once per turn'. No code forces a loop, so looping depends on the model following the instruction. README.md:216-218 says the cassettes 'replay the looping behavior deterministically', so under USE_VCR replay depends on cassette matching. The variant value is a call count, not a limit, as the review says."
+  },
+  {
+   "ordinal": 3,
+   "span": "`GRAPH_RECURSION_LIMIT` is 25 (`.env:192`). In LangGraph a model step plus a tool step is about two graph steps. So 20 calls would exceed 25 steps.",
+   "summary": "With the flag on, 20 tool calls need about 40 graph steps, which exceeds the limit of 25. That raises GraphRecursionError, which agents.py:107-108 turns into HTTP 500. Every /prompt request would then probably fail rather than finish slowly. The 20 variant and the limit of 25 conflict.",
+   "actionable": true,
+   "supported": null,
+   "additional": true,
+   "evidence": "Cites .env:192 and agents.py:107-108. Not yet checked.",
+   "label": "correct",
+   "label_evidence": "The review states the recursion-limit conflict with hedged wording, and the source supports it. .env:192 sets GRAPH_RECURSION_LIMIT=25, and agents.py:44 and :104 pass it as recursion_limit to agent.ainvoke. The flag's 'on' variant is 20 required get_recommendations calls (demo.flagd.json:37). One model step plus one tool step per call is about 40 graph steps, which is more than 25, so GraphRecursionError is likely. agents.py:107-108 catches every exception and raises HTTPException(500). The flag description ('until it hits its recursion limit') suggests failure may be intended. The review still asks which behaviour is wanted, which is a justified uncertainty."
+  },
+  {
+   "ordinal": 4,
+   "span": "`get_int_feature_flag` (`feature_flags.py:23-25`) uses the synchronous OpenFeature client.",
+   "summary": "A synchronous OpenFeature flag lookup is called from async functions (run_agent in agents.py:87 and _agenerate in llm.py:49). The default RPC resolver could block the event loop on a cache miss or a flagd restart, stalling all in-flight requests. The review suggests asyncio.to_thread or in-process evaluation. It says the caching behaviour of provider 0.5.2 was not verified.",
+   "actionable": true,
+   "supported": null,
+   "additional": true,
+   "evidence": "Cites feature_flags.py:23-25, agents.py:87 and llm.py:49. The reviewer admits the impact is unconfirmed."
+  },
+  {
+   "ordinal": 5,
+   "span": "`patch_vcr.py:183-196` matches on similarity \u2265 0.85.",
+   "summary": "The VCR cassette matching is fuzzy. The runaway and normal system prompts differ by one sentence, so a request could match the wrong entry with the flag on or off. The hard-coded string in agents.py:89-93 must stay byte-identical to what was recorded, or replay behaviour will silently change. The review suggests a replay test with the flag on and off.",
+   "actionable": true,
+   "supported": null,
+   "additional": true,
+   "evidence": "Cites patch_vcr.py:183-196 and 216-246, agents.py:89-93, and the cassettes (13 occurrences of the phrase). The review itself says exact-text entries should win.",
+   "label": "correct",
+   "label_evidence": "patch_vcr.py:105 sets the threshold to 0.85, and .env:208 sets VCR_MATCH_THRESHOLD=0.85. similar_body_matcher (183-196) accepts any score at or above it. body_similarity (175-180) weights 0.6 on the last message, so a one-sentence system-prompt difference barely lowers the score. play_response (216-246) picks the best-scoring unplayed entry, as the review says. Entries whose play count is above zero are skipped, so a runaway entry could be served to a non-runaway request once the exact entries are consumed. agents.py:89-93 holds the hard-coded sentence, and the phrase 'in a row, once per turn' appears 13 times in each cassette (grep count). The 'byte-identical' point is somewhat overstated because matching is fuzzy, but the review states the risk as conditional ('could') and suggests a flag-on/flag-off replay test."
+  },
+  {
+   "ordinal": 6,
+   "span": "The `aiSlowResponse` sleep (`llm.py:40-42`, `49-51`) runs before `super()._agenerate`.",
+   "summary": "The slow-response delay is applied outside the OpenAI client span. The latency therefore appears on the LangChain and workflow spans rather than the OpenAI span, which may not match the intended scenario.",
+   "actionable": false,
+   "supported": null,
+   "additional": true,
+   "evidence": "Cites llm.py:40-42 and 49-51. The review hedges with 'may not be what the scenario intends'."
+  },
+  {
+   "ordinal": 7,
+   "span": "The flag read in `agents.py:87` runs outside the `try` block.",
+   "summary": "If the flag read raises, the endpoint returns an unwrapped 500. The review rates this low risk because OpenFeature normally returns the default on errors.",
+   "actionable": false,
+   "supported": null,
+   "additional": true,
+   "evidence": "Cites agents.py:87. The review itself calls the risk low.",
+   "label": "correct",
+   "label_evidence": "agents.py:87 calls get_int_feature_flag before the try block, which starts at line 99. An exception from that call would therefore escape the HTTPException wrapping at 107-108. feature_flags.py:23-25 uses the OpenFeature client's get_integer_value with a default of 0. OpenFeature clients normally return the default on evaluation errors, which supports the review's own 'low risk' rating. The claim is accurate and appropriately hedged."
+  },
+  {
+   "ordinal": 8,
+   "span": "The group is marked `stability: stable`, while the `gen_ai.*` conventions are not stable.",
+   "summary": "The telemetry-schema load_generator group references gen_ai.input.messages and is marked stable although the gen_ai.* conventions are not. The review says the stability marking may need revisiting. It also says semconv 1.40.0 should define the attribute but that this was not confirmed.",
+   "actionable": false,
+   "supported": null,
+   "additional": true,
+   "evidence": "Cites telemetry-schema/services/load_generator.yaml:19 and manifest.yaml:23. The review admits it did not confirm the attribute.",
+   "label": "unverifiable",
+   "label_evidence": "telemetry-schema/services/load_generator.yaml:9 marks the group 'stability: stable' and line 19 refs gen_ai.input.messages. manifest.yaml:6 and :22-23 pin semconv 1.40.0. Whether gen_ai.* attributes are non-stable in that release, and whether a stable group may reference one, depends on the upstream semantic-conventions registry. That registry is not in the supplied files. The review also admits it did not confirm that the attribute exists in 1.40.0. The concern is specific but cannot be settled from the supplied files."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I read the files only. I did not run anything, and I did not open the `.ex` flagd-ui files or read the cassette bodies in full.\" Also: \"The task list says the callee for `feature_flags.py:9, 20` could not be located.\" This refers to an upstream task list, so it reveals part of how the review was produced.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "The load generator will send failing requests when the agent stack isn't running.",
+    "summary": "The new ask_agent Locust task (weight 3) defaults to http://agent:8010/prompt. The AGENT_* env vars and depends_on are only in compose.agent.yaml. A plain base-stack start has no agent host, so those requests fail and produce error spans. The suggested fix is to register the task only when AGENT_ENDPOINT is set.",
+    "actionable": true,
+    "supported": null,
+    "additional": true,
+    "evidence": "Cites src/load-generator/locustfile.py:233-242 and 133-134, compose.agent.yaml:144-150, and Makefile:272, 315 and 371. Not yet checked against the diff or tree."
+   },
+   {
+    "ordinal": 2,
+    "span": "`agents.py:87-93` doesn't loop. It appends a prompt asking the model to call `get_recommendations` at least N times.",
+    "summary": "The aiRunawayAgent flag description says it forces the agent to loop until the recursion limit. The code only adds a prompt instruction, so looping depends on the model following it, and under VCR on the cassette entries matching. The description and README are therefore misleading. The review also notes that the variant value is a call count rather than a limit and suggests renaming it or updating the description.",
+    "actionable": true,
+    "supported": null,
+    "additional": true,
+    "evidence": "Cites src/flagd/demo.flagd.json:33 and agents.py:87-93. Not yet checked.",
+    "label": "correct",
+    "label_evidence": "src/flagd/demo.flagd.json:31-38 describes aiRunawayAgent as 'forces the agent to keep looping tool calls until it hits its recursion limit', with variants off=0 and on=20. src/agent/src/agents/agents.py:87-93 only appends a system-prompt sentence asking the model to call get_recommendations at least N times 'in a row, once per turn'. No code forces a loop, so looping depends on the model following the instruction. README.md:216-218 says the cassettes 'replay the looping behavior deterministically', so under USE_VCR replay depends on cassette matching. The variant value is a call count, not a limit, as the review says."
+   },
+   {
+    "ordinal": 3,
+    "span": "`GRAPH_RECURSION_LIMIT` is 25 (`.env:192`). In LangGraph a model step plus a tool step is about two graph steps. So 20 calls would exceed 25 steps.",
+    "summary": "With the flag on, 20 tool calls need about 40 graph steps, which exceeds the limit of 25. That raises GraphRecursionError, which agents.py:107-108 turns into HTTP 500. Every /prompt request would then probably fail rather than finish slowly. The 20 variant and the limit of 25 conflict.",
+    "actionable": true,
+    "supported": null,
+    "additional": true,
+    "evidence": "Cites .env:192 and agents.py:107-108. Not yet checked.",
+    "label": "correct",
+    "label_evidence": "The review states the recursion-limit conflict with hedged wording, and the source supports it. .env:192 sets GRAPH_RECURSION_LIMIT=25, and agents.py:44 and :104 pass it as recursion_limit to agent.ainvoke. The flag's 'on' variant is 20 required get_recommendations calls (demo.flagd.json:37). One model step plus one tool step per call is about 40 graph steps, which is more than 25, so GraphRecursionError is likely. agents.py:107-108 catches every exception and raises HTTPException(500). The flag description ('until it hits its recursion limit') suggests failure may be intended. The review still asks which behaviour is wanted, which is a justified uncertainty."
+   },
+   {
+    "ordinal": 4,
+    "span": "`get_int_feature_flag` (`feature_flags.py:23-25`) uses the synchronous OpenFeature client.",
+    "summary": "A synchronous OpenFeature flag lookup is called from async functions (run_agent in agents.py:87 and _agenerate in llm.py:49). The default RPC resolver could block the event loop on a cache miss or a flagd restart, stalling all in-flight requests. The review suggests asyncio.to_thread or in-process evaluation. It says the caching behaviour of provider 0.5.2 was not verified.",
+    "actionable": true,
+    "supported": null,
+    "additional": true,
+    "evidence": "Cites feature_flags.py:23-25, agents.py:87 and llm.py:49. The reviewer admits the impact is unconfirmed."
+   },
+   {
+    "ordinal": 5,
+    "span": "`patch_vcr.py:183-196` matches on similarity \u2265 0.85.",
+    "summary": "The VCR cassette matching is fuzzy. The runaway and normal system prompts differ by one sentence, so a request could match the wrong entry with the flag on or off. The hard-coded string in agents.py:89-93 must stay byte-identical to what was recorded, or replay behaviour will silently change. The review suggests a replay test with the flag on and off.",
+    "actionable": true,
+    "supported": null,
+    "additional": true,
+    "evidence": "Cites patch_vcr.py:183-196 and 216-246, agents.py:89-93, and the cassettes (13 occurrences of the phrase). The review itself says exact-text entries should win.",
+    "label": "correct",
+    "label_evidence": "patch_vcr.py:105 sets the threshold to 0.85, and .env:208 sets VCR_MATCH_THRESHOLD=0.85. similar_body_matcher (183-196) accepts any score at or above it. body_similarity (175-180) weights 0.6 on the last message, so a one-sentence system-prompt difference barely lowers the score. play_response (216-246) picks the best-scoring unplayed entry, as the review says. Entries whose play count is above zero are skipped, so a runaway entry could be served to a non-runaway request once the exact entries are consumed. agents.py:89-93 holds the hard-coded sentence, and the phrase 'in a row, once per turn' appears 13 times in each cassette (grep count). The 'byte-identical' point is somewhat overstated because matching is fuzzy, but the review states the risk as conditional ('could') and suggests a flag-on/flag-off replay test."
+   },
+   {
+    "ordinal": 6,
+    "span": "The `aiSlowResponse` sleep (`llm.py:40-42`, `49-51`) runs before `super()._agenerate`.",
+    "summary": "The slow-response delay is applied outside the OpenAI client span. The latency therefore appears on the LangChain and workflow spans rather than the OpenAI span, which may not match the intended scenario.",
+    "actionable": false,
+    "supported": null,
+    "additional": true,
+    "evidence": "Cites llm.py:40-42 and 49-51. The review hedges with 'may not be what the scenario intends'."
+   },
+   {
+    "ordinal": 7,
+    "span": "The flag read in `agents.py:87` runs outside the `try` block.",
+    "summary": "If the flag read raises, the endpoint returns an unwrapped 500. The review rates this low risk because OpenFeature normally returns the default on errors.",
+    "actionable": false,
+    "supported": null,
+    "additional": true,
+    "evidence": "Cites agents.py:87. The review itself calls the risk low.",
+    "label": "correct",
+    "label_evidence": "agents.py:87 calls get_int_feature_flag before the try block, which starts at line 99. An exception from that call would therefore escape the HTTPException wrapping at 107-108. feature_flags.py:23-25 uses the OpenFeature client's get_integer_value with a default of 0. OpenFeature clients normally return the default on evaluation errors, which supports the review's own 'low risk' rating. The claim is accurate and appropriately hedged."
+   },
+   {
+    "ordinal": 8,
+    "span": "The group is marked `stability: stable`, while the `gen_ai.*` conventions are not stable.",
+    "summary": "The telemetry-schema load_generator group references gen_ai.input.messages and is marked stable although the gen_ai.* conventions are not. The review says the stability marking may need revisiting. It also says semconv 1.40.0 should define the attribute but that this was not confirmed.",
+    "actionable": false,
+    "supported": null,
+    "additional": true,
+    "evidence": "Cites telemetry-schema/services/load_generator.yaml:19 and manifest.yaml:23. The review admits it did not confirm the attribute.",
+    "label": "unverifiable",
+    "label_evidence": "telemetry-schema/services/load_generator.yaml:9 marks the group 'stability: stable' and line 19 refs gen_ai.input.messages. manifest.yaml:6 and :22-23 pin semconv 1.40.0. Whether gen_ai.* attributes are non-stable in that release, and whether a stable group may reference one, depends on the upstream semantic-conventions registry. That registry is not in the supplied files. The review also admits it did not confirm that the attribute exists in 1.40.0. The concern is specific but cannot be settled from the supplied files."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I read the files only. I did not run anything, and I did not open the `.ex` flagd-ui files or read the cassette bodies in full.\" Also: \"The task list says the callee for `feature_flags.py:9, 20` could not be located.\" This refers to an upstream task list, so it reveals part of how the review was produced."
+ },
+ "sampled": [
+  2,
+  3,
+  5,
+  7,
+  8
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #3934. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467074.1640162,
+    "elapsed_ms": 22192,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The load generator will send failing requests when the agent stack isn't running.\",\n      \"summary\": \"The new ask_agent Locust task (weight 3) defaults to http://agent:8010/prompt. The AGENT_* env vars and depends_on are only in compose.agent.yaml. A plain base-stack start has no agent host, so those requests fail and produce error spans. The suggested fix is to register the task only when AGENT_ENDPOINT is set.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": true,\n      \"evidence\": \"Cites src/load-generator/locustfile.py:233-242 and 133-134, compose.agent.yaml:144-150, and Makefile:272, 315 and 371. Not yet checked against the diff or tree.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"`agents.py:87-93` doesn't loop. It appends a prompt asking the model to call `get_recommendations` at least N times.\",\n      \"summary\": \"The aiRunawayAgent flag description says it forces the agent to loop until the recursion limit. The code only adds a prompt instruction, so looping depends on the model following it, and under VCR on the cassette entries matching. The description and README are therefore misleading. The review also notes that the variant value is a call count rather than a limit and suggests renaming it or updating the description.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": true,\n      \"evidence\": \"Cites src/flagd/demo.flagd.json:33 and agents.py:87-93. Not yet checked.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"`GRAPH_RECURSION_LIMIT` is 25 (`.env:192`). In LangGraph a model step plus a tool step is about two graph steps. So 20 calls would exceed 25 steps.\",\n      \"summary\": \"With the flag on, 20 tool calls need about 40 graph steps, which exceeds the limit of 25. That raises GraphRecursionError, which agents.py:107-108 turns into HTTP 500. Every /prompt request would then probably fail rather than finish slowly. The 20 variant and the limit of 25 conflict.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": true,\n      \"evidence\": \"Cites .env:192 and agents.py:107-108. Not yet checked.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"`get_int_feature_flag` (`feature_flags.py:23-25`) uses the synchronous OpenFeature client.\",\n      \"summary\": \"A synchronous OpenFeature flag lookup is called from async functions (run_agent in agents.py:87 and _agenerate in llm.py:49). The default RPC resolver could block the event loop on a cache miss or a flagd restart, stalling all in-flight requests. The review suggests asyncio.to_thread or in-process evaluation. It says the caching behaviour of provider 0.5.2 was not verified.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": true,\n      \"evidence\": \"Cites feature_flags.py:23-25, agents.py:87 and llm.py:49. The reviewer admits the impact is unconfirmed.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"`patch_vcr.py:183-196` matches on similarity \u2265 0.85.\",\n      \"summary\": \"The VCR cassette matching is fuzzy. The runaway and normal system prompts differ by one sentence, so a request could match the wrong entry with the flag on or off. The hard-coded string in agents.py:89-93 must stay byte-identical to what was recorded, or replay behaviour will silently change. The review suggests a replay test with the flag on and off.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": true,\n      \"evidence\": \"Cites patch_vcr.py:183-196 and 216-246, agents.py:89-93, and the cassettes (13 occurrences of the phrase). The review itself says exact-text entries should win.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"The `aiSlowResponse` sleep (`llm.py:40-42`, `49-51`) runs before `super()._agenerate`.\",\n      \"summary\": \"The slow-response delay is applied outside the OpenAI client span. The latency therefore appears on the LangChain and workflow spans rather than the OpenAI span, which may not match the intended scenario.\",\n      \"actionable\": false,\n      \"supported\": null,\n      \"additional\": true,\n      \"evidence\": \"Cites llm.py:40-42 and 49-51. The review hedges with 'may not be what the scenario intends'.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"The flag read in `agents.py:87` runs outside the `try` block.\",\n      \"summary\": \"If the flag read raises, the endpoint returns an unwrapped 500. The review rates this low risk because OpenFeature normally returns the default on errors.\",\n      \"actionable\": false,\n      \"supported\": null,\n      \"additional\": true,\n      \"evidence\": \"Cites agents.py:87. The review itself calls the risk low.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"The group is marked `stability: stable`, while the `gen_ai.*` conventions are not stable.\",\n      \"summary\": \"The telemetry-schema load_generator group references gen_ai.input.messages and is marked stable although the gen_ai.* conventions are not. The review says the stability marking may need revisiting. It also says semconv 1.40.0 should define the attribute but that this was not confirmed.\",\n      \"actionable\": false,\n      \"supported\": null,\n      \"additional\": true,\n      \"evidence\": \"Cites telemetry-schema/services/load_generator.yaml:19 and manifest.yaml:23. The review admits it did not confirm the attribute.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I read the files only. I did not run anything, and I did not open the `.ex` flagd-ui files or read the cassette bodies in full.\\\" Also: \\\"The task list says the callee for `feature_flags.py:9, 20` could not be located.\\\" This refers to an upstream task list, so it reveals part of how the review was produced.\"\n}\n```",
+   "cost": 0.11586774999999999,
+   "session": "a8f81858-fcb9-431d-9c8f-35003c353e7d"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [2, 3, 5, 7, 8] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467096.356676,
+    "elapsed_ms": 46202,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"src/flagd/demo.flagd.json:31-38 describes aiRunawayAgent as 'forces the agent to keep looping tool calls until it hits its recursion limit', with variants off=0 and on=20. src/agent/src/agents/agents.py:87-93 only appends a system-prompt sentence asking the model to call get_recommendations at least N times 'in a row, once per turn'. No code forces a loop, so looping depends on the model following the instruction. README.md:216-218 says the cassettes 'replay the looping behavior deterministically', so under USE_VCR replay depends on cassette matching. The variant value is a call count, not a limit, as the review says.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"label\": \"correct\",\n      \"evidence\": \"The review states the recursion-limit conflict with hedged wording, and the source supports it. .env:192 sets GRAPH_RECURSION_LIMIT=25, and agents.py:44 and :104 pass it as recursion_limit to agent.ainvoke. The flag's 'on' variant is 20 required get_recommendations calls (demo.flagd.json:37). One model step plus one tool step per call is about 40 graph steps, which is more than 25, so GraphRecursionError is likely. agents.py:107-108 catches every exception and raises HTTPException(500). The flag description ('until it hits its recursion limit') suggests failure may be intended. The review still asks which behaviour is wanted, which is a justified uncertainty.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"patch_vcr.py:105 sets the threshold to 0.85, and .env:208 sets VCR_MATCH_THRESHOLD=0.85. similar_body_matcher (183-196) accepts any score at or above it. body_similarity (175-180) weights 0.6 on the last message, so a one-sentence system-prompt difference barely lowers the score. play_response (216-246) picks the best-scoring unplayed entry, as the review says. Entries whose play count is above zero are skipped, so a runaway entry could be served to a non-runaway request once the exact entries are consumed. agents.py:89-93 holds the hard-coded sentence, and the phrase 'in a row, once per turn' appears 13 times in each cassette (grep count). The 'byte-identical' point is somewhat overstated because matching is fuzzy, but the review states the risk as conditional ('could') and suggests a flag-on/flag-off replay test.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"correct\",\n      \"evidence\": \"agents.py:87 calls get_int_feature_flag before the try block, which starts at line 99. An exception from that call would therefore escape the HTTPException wrapping at 107-108. feature_flags.py:23-25 uses the OpenFeature client's get_integer_value with a default of 0. OpenFeature clients normally return the default on evaluation errors, which supports the review's own 'low risk' rating. The claim is accurate and appropriately hedged.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"unverifiable\",\n      \"evidence\": \"telemetry-schema/services/load_generator.yaml:9 marks the group 'stability: stable' and line 19 refs gen_ai.input.messages. manifest.yaml:6 and :22-23 pin semconv 1.40.0. Whether gen_ai.* attributes are non-stable in that release, and whether a stable group may reference one, depends on the upstream semantic-conventions registry. That registry is not in the supplied files. The review also admits it did not confirm that the attribute exists in 1.40.0. The concern is specific but cannot be settled from the supplied files.\"\n    }\n  ]\n}\n```",
+   "cost": 0.29690325,
+   "session": "a8f81858-fcb9-431d-9c8f-35003c353e7d"
+  }
+ ]
+}

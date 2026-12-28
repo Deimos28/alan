@@ -1,0 +1,328 @@
+{
+ "id": "9c910907ca57b498152c346038e85aa6",
+ "pr": 2663,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "The rate-limit flag only works for one question",
+   "summary": "The mock's question filter (llm/app.py:100-108) runs before the 429 branch (app.py:120). The llmRateLimitError probe therefore only produces a 429 when the question contains 'Can you summarize the product reviews?'. Other questions get a 200 with canned text, and the flag silently does nothing.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "app.py:100-108 return canned responses before the tools/rate-limit check at 113-120. The server probe at product_reviews_server.py:180-193 sends the question inside the 'Answer the following question about product ID:' prompt. A 200 response is discarded, and the code then falls through to the normal LLM call."
+  },
+  {
+   "ordinal": 2,
+   "span": "The LLM calls on the normal path have no error handling",
+   "summary": "Only the rate-limit probe is wrapped in try/except. The normal LLM calls at lines 218 and 292 are not, and neither are json.loads at line 240 or the raise at line 257. Failures escape as gRPC UNKNOWN, and the frontend route has no try/catch, so the user sees a 500.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "product_reviews_server.py:188-201 has the only try/except. Lines 218, 240, 257 and 292 are unguarded. The frontend index.ts handler (lines 14-20) has no try/catch.",
+   "label": "correct",
+   "label_evidence": "product_reviews_server.py:188-201 is the only try/except. The normal-path create() calls at lines 218 and 292, json.loads at line 240 and the raise at line 257 are unguarded. The frontend route (index.ts:14-20) has no try/catch. InstrumentationMiddleware.ts:23-27 records the error, sets the status to 500 and rethrows it. A gRPC failure from the backend therefore surfaces as a 500."
+  },
+  {
+   "ordinal": 3,
+   "span": "An unknown product ID gives `response_text = None`.",
+   "summary": "load_product_review_summaries can return None. An unknown product ID makes generate_response return None. build_response then calls len(response_text.split()) and raises AttributeError, so the mock returns a 500.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "app.py:26-56 return None on FileNotFoundError and on other exceptions. app.py:69 uses .get, which returns None for an unknown ID. app.py:186-187 call response_text.split().",
+   "label": "correct",
+   "label_evidence": "llm/app.py:26-56 returns None on FileNotFoundError and on generic exceptions. On the final turn no tools are passed, so chat_completions calls generate_response (app.py:164). That function does summaries.get(product_id) (app.py:69), which gives None for an unknown ID. build_response then calls len(response_text.split()) (app.py:186-187), which raises AttributeError, so Flask returns a 500."
+  },
+  {
+   "ordinal": 4,
+   "span": "`m.get(\"content\", \"\").split()` breaks if any message has `content: None`.",
+   "summary": "The mock's token counting fails if any message has content None, for example a raw assistant tool-call message. The review itself says this is latent because the mock currently sets content.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "app.py:155-157 and 185 use m.get('content', '').split(). Server line 235 appends the raw response_message. The mock sets content to 'requesting a tool call' (app.py:142), so it is latent, as the review says.",
+   "label": "correct",
+   "label_evidence": "app.py:155-157 and 185 use m.get('content', '').split(). If a message has the key content set to None, .get returns None and .split() raises AttributeError. The server appends the raw assistant tool-call message (product_reviews_server.py:235). The mock currently sets content to 'requesting a tool call' (app.py:142). The review itself calls the risk latent, which matches the code."
+  },
+  {
+   "ordinal": 5,
+   "span": "Routing depends on exact substrings in the last user message.",
+   "summary": "The mock's routing and parse_product_id depend on exact prompt substrings and regexes shared with the server. Editing either side makes the mock answer 'Sorry...'. No test guards this coupling.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "app.py:100-108 and 75-84 match the prompt text built at server lines 180, 278 and 286. No test covering this was cited."
+  },
+  {
+   "ordinal": 6,
+   "span": "The `llmInaccurateResponse` flag is evaluated in both services.",
+   "summary": "Both services evaluate llmInaccurateResponse independently, so they must see the same flagd state. Otherwise the prompt and the chosen summary file can disagree.",
+   "actionable": false,
+   "supported": false,
+   "additional": false,
+   "evidence": "The flag is read at server line 269 and at app.py:63. Mismatched state is speculative, and the review proposes no check."
+  },
+  {
+   "ordinal": 7,
+   "span": "The `fetch_product_info` tool, which exercises the `GetProduct` call at line 314, is never requested in mock mode.",
+   "summary": "The mock only ever requests fetch_product_reviews, so fetch_product_info and the GetProduct call have no coverage in the default demo setup.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "app.py:147 hard-codes fetch_product_reviews. fetch_product_info is at server lines 312-319. This is a coverage gap and not a defect."
+  },
+  {
+   "ordinal": 8,
+   "span": "`fetch_product_info` has no gRPC deadline",
+   "summary": "GetProduct is called with no timeout. A slow catalog service could block a worker thread indefinitely.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Server line 314 calls GetProduct with no timeout argument. The review's '10 worker threads' figure was not checked."
+  },
+  {
+   "ordinal": 9,
+   "span": "A product with no reviews breaks the average-score RPC",
+   "summary": "AVG() returns a single row containing NULL when there are no reviews. average_score is then None, and f\"{None:.1f}\" raises TypeError. The 'no records' branch is dead, and the RPC fails.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "database.py:64-81. fetchall() returns [(None,)], which is truthy, so average_score is None. Formatting it with :.1f raises TypeError, which is re-raised at line 84. Server line 149 consumes the result."
+  },
+  {
+   "ordinal": 10,
+   "span": "User input goes straight into prompts, spans and logs",
+   "summary": "The question is interpolated into the prompt, recorded as a span attribute and logged, with no length limit or sanitisation. GenAI message-content capture is also enabled in docker-compose.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "Server lines 104, 162, 180, 211 and 290. docker-compose.yml:538 sets OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true. No concrete fix or exploit is given.",
+   "label": "correct",
+   "label_evidence": "The question is logged at product_reviews_server.py:104. It is set as the span attribute app.product.question at line 162 and interpolated into the prompt at lines 180 and 211. The full message list is logged at line 290. There is no length limit or sanitisation. docker-compose.yml:538 sets OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true. The question text also drives the mock's routing (app.py:100-106). The facts all check out. The stated risk is modest and general."
+  },
+  {
+   "ordinal": 11,
+   "span": "`question` is destructured from `body` with no validation.",
+   "summary": "The frontend route does not validate the question. A missing question is passed as undefined, which ts-proto likely encodes as an empty string.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "index.ts:16-18 destructure question and pass it straight through. The ts-proto behaviour is hedged with 'likely'."
+  },
+  {
+   "ordinal": 12,
+   "span": "`ProductReview.gateway.ts:7` defaults `PRODUCT_REVIEWS_ADDR` to `''`",
+   "summary": "A missing PRODUCT_REVIEWS_ADDR env var only fails at call time, because the default is an empty string.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "ProductReview.gateway.ts:7 and 9 confirm the empty default and the client construction."
+  },
+  {
+   "ordinal": 13,
+   "span": "`product-reviews` has a 100M limit.",
+   "summary": "The 100M memory limit may be tight now that the service loads the OpenAI SDK, the OTel SDK, the flagd provider and psycopg2. An OOM kill would look like random gRPC failures. The review suggests checking RSS.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "docker-compose.yml:527 sets memory 100M for product-reviews. There is no measurement, so the claim is speculative."
+  },
+  {
+   "ordinal": 14,
+   "span": "increments `app_ai_assistant_counter` only on the success path",
+   "summary": "The rate-limit early return skips the app_ai_assistant_counter increment, so error requests are not counted. This undercounts if the metric is meant to cover all requests.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Server line 201 returns early. The counter is incremented at line 308. The intended semantics are unknown, which the review acknowledges.",
+   "label": "correct",
+   "label_evidence": "product_reviews_server.py:194-201 returns early on the rate-limit exception. The app_ai_assistant_counter.add(1, ...) at line 308 is reached only on the normal path. Rate-limited requests are therefore not counted. The review hedges this as 'if the metric is meant to count all assistant requests', which is appropriate."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I only read the files and ran nothing, and I didn't see the diff, so some of these may be older than this PR.\" Also the opening \"between the callers and callees you listed\", which refers to a prompt the review's reader can't see.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "The rate-limit flag only works for one question",
+    "summary": "The mock's question filter (llm/app.py:100-108) runs before the 429 branch (app.py:120). The llmRateLimitError probe therefore only produces a 429 when the question contains 'Can you summarize the product reviews?'. Other questions get a 200 with canned text, and the flag silently does nothing.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "app.py:100-108 return canned responses before the tools/rate-limit check at 113-120. The server probe at product_reviews_server.py:180-193 sends the question inside the 'Answer the following question about product ID:' prompt. A 200 response is discarded, and the code then falls through to the normal LLM call."
+   },
+   {
+    "ordinal": 2,
+    "span": "The LLM calls on the normal path have no error handling",
+    "summary": "Only the rate-limit probe is wrapped in try/except. The normal LLM calls at lines 218 and 292 are not, and neither are json.loads at line 240 or the raise at line 257. Failures escape as gRPC UNKNOWN, and the frontend route has no try/catch, so the user sees a 500.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "product_reviews_server.py:188-201 has the only try/except. Lines 218, 240, 257 and 292 are unguarded. The frontend index.ts handler (lines 14-20) has no try/catch.",
+    "label": "correct",
+    "label_evidence": "product_reviews_server.py:188-201 is the only try/except. The normal-path create() calls at lines 218 and 292, json.loads at line 240 and the raise at line 257 are unguarded. The frontend route (index.ts:14-20) has no try/catch. InstrumentationMiddleware.ts:23-27 records the error, sets the status to 500 and rethrows it. A gRPC failure from the backend therefore surfaces as a 500."
+   },
+   {
+    "ordinal": 3,
+    "span": "An unknown product ID gives `response_text = None`.",
+    "summary": "load_product_review_summaries can return None. An unknown product ID makes generate_response return None. build_response then calls len(response_text.split()) and raises AttributeError, so the mock returns a 500.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "app.py:26-56 return None on FileNotFoundError and on other exceptions. app.py:69 uses .get, which returns None for an unknown ID. app.py:186-187 call response_text.split().",
+    "label": "correct",
+    "label_evidence": "llm/app.py:26-56 returns None on FileNotFoundError and on generic exceptions. On the final turn no tools are passed, so chat_completions calls generate_response (app.py:164). That function does summaries.get(product_id) (app.py:69), which gives None for an unknown ID. build_response then calls len(response_text.split()) (app.py:186-187), which raises AttributeError, so Flask returns a 500."
+   },
+   {
+    "ordinal": 4,
+    "span": "`m.get(\"content\", \"\").split()` breaks if any message has `content: None`.",
+    "summary": "The mock's token counting fails if any message has content None, for example a raw assistant tool-call message. The review itself says this is latent because the mock currently sets content.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "app.py:155-157 and 185 use m.get('content', '').split(). Server line 235 appends the raw response_message. The mock sets content to 'requesting a tool call' (app.py:142), so it is latent, as the review says.",
+    "label": "correct",
+    "label_evidence": "app.py:155-157 and 185 use m.get('content', '').split(). If a message has the key content set to None, .get returns None and .split() raises AttributeError. The server appends the raw assistant tool-call message (product_reviews_server.py:235). The mock currently sets content to 'requesting a tool call' (app.py:142). The review itself calls the risk latent, which matches the code."
+   },
+   {
+    "ordinal": 5,
+    "span": "Routing depends on exact substrings in the last user message.",
+    "summary": "The mock's routing and parse_product_id depend on exact prompt substrings and regexes shared with the server. Editing either side makes the mock answer 'Sorry...'. No test guards this coupling.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "app.py:100-108 and 75-84 match the prompt text built at server lines 180, 278 and 286. No test covering this was cited."
+   },
+   {
+    "ordinal": 6,
+    "span": "The `llmInaccurateResponse` flag is evaluated in both services.",
+    "summary": "Both services evaluate llmInaccurateResponse independently, so they must see the same flagd state. Otherwise the prompt and the chosen summary file can disagree.",
+    "actionable": false,
+    "supported": false,
+    "additional": false,
+    "evidence": "The flag is read at server line 269 and at app.py:63. Mismatched state is speculative, and the review proposes no check."
+   },
+   {
+    "ordinal": 7,
+    "span": "The `fetch_product_info` tool, which exercises the `GetProduct` call at line 314, is never requested in mock mode.",
+    "summary": "The mock only ever requests fetch_product_reviews, so fetch_product_info and the GetProduct call have no coverage in the default demo setup.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "app.py:147 hard-codes fetch_product_reviews. fetch_product_info is at server lines 312-319. This is a coverage gap and not a defect."
+   },
+   {
+    "ordinal": 8,
+    "span": "`fetch_product_info` has no gRPC deadline",
+    "summary": "GetProduct is called with no timeout. A slow catalog service could block a worker thread indefinitely.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Server line 314 calls GetProduct with no timeout argument. The review's '10 worker threads' figure was not checked."
+   },
+   {
+    "ordinal": 9,
+    "span": "A product with no reviews breaks the average-score RPC",
+    "summary": "AVG() returns a single row containing NULL when there are no reviews. average_score is then None, and f\"{None:.1f}\" raises TypeError. The 'no records' branch is dead, and the RPC fails.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "database.py:64-81. fetchall() returns [(None,)], which is truthy, so average_score is None. Formatting it with :.1f raises TypeError, which is re-raised at line 84. Server line 149 consumes the result."
+   },
+   {
+    "ordinal": 10,
+    "span": "User input goes straight into prompts, spans and logs",
+    "summary": "The question is interpolated into the prompt, recorded as a span attribute and logged, with no length limit or sanitisation. GenAI message-content capture is also enabled in docker-compose.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "Server lines 104, 162, 180, 211 and 290. docker-compose.yml:538 sets OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true. No concrete fix or exploit is given.",
+    "label": "correct",
+    "label_evidence": "The question is logged at product_reviews_server.py:104. It is set as the span attribute app.product.question at line 162 and interpolated into the prompt at lines 180 and 211. The full message list is logged at line 290. There is no length limit or sanitisation. docker-compose.yml:538 sets OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true. The question text also drives the mock's routing (app.py:100-106). The facts all check out. The stated risk is modest and general."
+   },
+   {
+    "ordinal": 11,
+    "span": "`question` is destructured from `body` with no validation.",
+    "summary": "The frontend route does not validate the question. A missing question is passed as undefined, which ts-proto likely encodes as an empty string.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "index.ts:16-18 destructure question and pass it straight through. The ts-proto behaviour is hedged with 'likely'."
+   },
+   {
+    "ordinal": 12,
+    "span": "`ProductReview.gateway.ts:7` defaults `PRODUCT_REVIEWS_ADDR` to `''`",
+    "summary": "A missing PRODUCT_REVIEWS_ADDR env var only fails at call time, because the default is an empty string.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "ProductReview.gateway.ts:7 and 9 confirm the empty default and the client construction."
+   },
+   {
+    "ordinal": 13,
+    "span": "`product-reviews` has a 100M limit.",
+    "summary": "The 100M memory limit may be tight now that the service loads the OpenAI SDK, the OTel SDK, the flagd provider and psycopg2. An OOM kill would look like random gRPC failures. The review suggests checking RSS.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "docker-compose.yml:527 sets memory 100M for product-reviews. There is no measurement, so the claim is speculative."
+   },
+   {
+    "ordinal": 14,
+    "span": "increments `app_ai_assistant_counter` only on the success path",
+    "summary": "The rate-limit early return skips the app_ai_assistant_counter increment, so error requests are not counted. This undercounts if the metric is meant to cover all requests.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Server line 201 returns early. The counter is incremented at line 308. The intended semantics are unknown, which the review acknowledges.",
+    "label": "correct",
+    "label_evidence": "product_reviews_server.py:194-201 returns early on the rate-limit exception. The app_ai_assistant_counter.add(1, ...) at line 308 is reached only on the normal path. Rate-limited requests are therefore not counted. The review hedges this as 'if the metric is meant to count all assistant requests', which is appropriate."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I only read the files and ran nothing, and I didn't see the diff, so some of these may be older than this PR.\" Also the opening \"between the callers and callees you listed\", which refers to a prompt the review's reader can't see."
+ },
+ "sampled": [
+  2,
+  3,
+  4,
+  10,
+  14
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467617.4223092,
+    "elapsed_ms": 38071,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The rate-limit flag only works for one question\",\n      \"summary\": \"The mock's question filter (llm/app.py:100-108) runs before the 429 branch (app.py:120). The llmRateLimitError probe therefore only produces a 429 when the question contains 'Can you summarize the product reviews?'. Other questions get a 200 with canned text, and the flag silently does nothing.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"app.py:100-108 return canned responses before the tools/rate-limit check at 113-120. The server probe at product_reviews_server.py:180-193 sends the question inside the 'Answer the following question about product ID:' prompt. A 200 response is discarded, and the code then falls through to the normal LLM call.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The LLM calls on the normal path have no error handling\",\n      \"summary\": \"Only the rate-limit probe is wrapped in try/except. The normal LLM calls at lines 218 and 292 are not, and neither are json.loads at line 240 or the raise at line 257. Failures escape as gRPC UNKNOWN, and the frontend route has no try/catch, so the user sees a 500.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"product_reviews_server.py:188-201 has the only try/except. Lines 218, 240, 257 and 292 are unguarded. The frontend index.ts handler (lines 14-20) has no try/catch.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"An unknown product ID gives `response_text = None`.\",\n      \"summary\": \"load_product_review_summaries can return None. An unknown product ID makes generate_response return None. build_response then calls len(response_text.split()) and raises AttributeError, so the mock returns a 500.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"app.py:26-56 return None on FileNotFoundError and on other exceptions. app.py:69 uses .get, which returns None for an unknown ID. app.py:186-187 call response_text.split().\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"`m.get(\\\"content\\\", \\\"\\\").split()` breaks if any message has `content: None`.\",\n      \"summary\": \"The mock's token counting fails if any message has content None, for example a raw assistant tool-call message. The review itself says this is latent because the mock currently sets content.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"app.py:155-157 and 185 use m.get('content', '').split(). Server line 235 appends the raw response_message. The mock sets content to 'requesting a tool call' (app.py:142), so it is latent, as the review says.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"Routing depends on exact substrings in the last user message.\",\n      \"summary\": \"The mock's routing and parse_product_id depend on exact prompt substrings and regexes shared with the server. Editing either side makes the mock answer 'Sorry...'. No test guards this coupling.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"app.py:100-108 and 75-84 match the prompt text built at server lines 180, 278 and 286. No test covering this was cited.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"The `llmInaccurateResponse` flag is evaluated in both services.\",\n      \"summary\": \"Both services evaluate llmInaccurateResponse independently, so they must see the same flagd state. Otherwise the prompt and the chosen summary file can disagree.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": false,\n      \"evidence\": \"The flag is read at server line 269 and at app.py:63. Mismatched state is speculative, and the review proposes no check.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"The `fetch_product_info` tool, which exercises the `GetProduct` call at line 314, is never requested in mock mode.\",\n      \"summary\": \"The mock only ever requests fetch_product_reviews, so fetch_product_info and the GetProduct call have no coverage in the default demo setup.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"app.py:147 hard-codes fetch_product_reviews. fetch_product_info is at server lines 312-319. This is a coverage gap and not a defect.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`fetch_product_info` has no gRPC deadline\",\n      \"summary\": \"GetProduct is called with no timeout. A slow catalog service could block a worker thread indefinitely.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Server line 314 calls GetProduct with no timeout argument. The review's '10 worker threads' figure was not checked.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"A product with no reviews breaks the average-score RPC\",\n      \"summary\": \"AVG() returns a single row containing NULL when there are no reviews. average_score is then None, and f\\\"{None:.1f}\\\" raises TypeError. The 'no records' branch is dead, and the RPC fails.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"database.py:64-81. fetchall() returns [(None,)], which is truthy, so average_score is None. Formatting it with :.1f raises TypeError, which is re-raised at line 84. Server line 149 consumes the result.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"User input goes straight into prompts, spans and logs\",\n      \"summary\": \"The question is interpolated into the prompt, recorded as a span attribute and logged, with no length limit or sanitisation. GenAI message-content capture is also enabled in docker-compose.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Server lines 104, 162, 180, 211 and 290. docker-compose.yml:538 sets OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true. No concrete fix or exploit is given.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"`question` is destructured from `body` with no validation.\",\n      \"summary\": \"The frontend route does not validate the question. A missing question is passed as undefined, which ts-proto likely encodes as an empty string.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"index.ts:16-18 destructure question and pass it straight through. The ts-proto behaviour is hedged with 'likely'.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"`ProductReview.gateway.ts:7` defaults `PRODUCT_REVIEWS_ADDR` to `''`\",\n      \"summary\": \"A missing PRODUCT_REVIEWS_ADDR env var only fails at call time, because the default is an empty string.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"ProductReview.gateway.ts:7 and 9 confirm the empty default and the client construction.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"`product-reviews` has a 100M limit.\",\n      \"summary\": \"The 100M memory limit may be tight now that the service loads the OpenAI SDK, the OTel SDK, the flagd provider and psycopg2. An OOM kill would look like random gRPC failures. The review suggests checking RSS.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"docker-compose.yml:527 sets memory 100M for product-reviews. There is no measurement, so the claim is speculative.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"span\": \"increments `app_ai_assistant_counter` only on the success path\",\n      \"summary\": \"The rate-limit early return skips the app_ai_assistant_counter increment, so error requests are not counted. This undercounts if the metric is meant to cover all requests.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Server line 201 returns early. The counter is incremented at line 308. The intended semantics are unknown, which the review acknowledges.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I only read the files and ran nothing, and I didn't see the diff, so some of these may be older than this PR.\\\" Also the opening \\\"between the callers and callees you listed\\\", which refers to a prompt the review's reader can't see.\"\n}\n```",
+   "cost": 0.29106350000000003,
+   "session": "8a426296-753a-4021-a6c4-5a32741f5790"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [2, 3, 4, 10, 14] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467655.4940622,
+    "elapsed_ms": 16138,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:188-201 is the only try/except. The normal-path create() calls at lines 218 and 292, json.loads at line 240 and the raise at line 257 are unguarded. The frontend route (index.ts:14-20) has no try/catch. InstrumentationMiddleware.ts:23-27 records the error, sets the status to 500 and rethrows it. A gRPC failure from the backend therefore surfaces as a 500.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"label\": \"correct\",\n      \"evidence\": \"llm/app.py:26-56 returns None on FileNotFoundError and on generic exceptions. On the final turn no tools are passed, so chat_completions calls generate_response (app.py:164). That function does summaries.get(product_id) (app.py:69), which gives None for an unknown ID. build_response then calls len(response_text.split()) (app.py:186-187), which raises AttributeError, so Flask returns a 500.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"label\": \"correct\",\n      \"evidence\": \"app.py:155-157 and 185 use m.get('content', '').split(). If a message has the key content set to None, .get returns None and .split() raises AttributeError. The server appends the raw assistant tool-call message (product_reviews_server.py:235). The mock currently sets content to 'requesting a tool call' (app.py:142). The review itself calls the risk latent, which matches the code.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"label\": \"correct\",\n      \"evidence\": \"The question is logged at product_reviews_server.py:104. It is set as the span attribute app.product.question at line 162 and interpolated into the prompt at lines 180 and 211. The full message list is logged at line 290. There is no length limit or sanitisation. docker-compose.yml:538 sets OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true. The question text also drives the mock's routing (app.py:100-106). The facts all check out. The stated risk is modest and general.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:194-201 returns early on the rate-limit exception. The app_ai_assistant_counter.add(1, ...) at line 308 is reached only on the normal path. Rate-limited requests are therefore not counted. The review hedges this as 'if the metric is meant to count all assistant requests', which is appropriate.\"\n    }\n  ]\n}\n```",
+   "cost": 0.22193449999999998,
+   "session": "8a426296-753a-4021-a6c4-5a32741f5790"
+  }
+ ]
+}

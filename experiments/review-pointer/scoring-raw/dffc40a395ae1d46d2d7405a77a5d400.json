@@ -1,0 +1,220 @@
+{
+ "id": "dffc40a395ae1d46d2d7405a77a5d400",
+ "pr": 3934,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "The `aiRunawayAgent` replay only covers one of the three locust prompts.",
+   "summary": "The VCR cassettes record the runaway system prompt only with \"Show all available products\". For the other two locust prompts, fuzzy best-match playback may return a normal recorded answer, or the request falls through to local-llm.com. The flag would then silently do nothing for about two-thirds of load-generator traffic, and the README's claim of deterministic replay would hold for one prompt only.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites locustfile.py:128-132, the cassette interaction counts, README.md:216-218, agents.py:87-93, patch_vcr.py:145-244, and .env:201/208. The reviewer says the 0.86 similarity score is an estimate from string lengths and not measured, so the certainty is stated honestly. I confirmed locustfile.py:127 and README.md:218. I did not recount the cassette entries.",
+   "label": "correct",
+   "label_evidence": "locustfile.py:128-132 has three prompts. In azure_gpt-5.5_cassette.yaml, 13 entries contain \"at least 20 times\". All 13 pair with \"Show all available\", and none pair with \"What currencies\" or \"promotions\". agents.py:87-93 changes the system prompt under the flag. patch_vcr.py:180 uses 0.4*full + 0.6*last, patch_vcr.py:105 sets the 0.85 threshold, and patch_vcr.py:220-244 raises UnhandledHTTPRequestError if nothing clears the threshold. locustfile.py:125-127 and README.md:216-218 claim replay works for the prompts. The reviewer labels the 0.86 score as an unmeasured estimate. So the coverage gap is confirmed and the remaining uncertainty is stated honestly."
+  },
+  {
+   "ordinal": 2,
+   "span": "`ask_agent` runs even when no agent is deployed.",
+   "summary": "The `ask_agent` task is an unconditional @task(3) with default host `agent` and port 8010. In deployments without the agent overlay, about 9% of tasks fail with DNS or connection errors. The reviewer suggests gating it on AGENT_ENDPOINT or an enable flag, as the browser traffic is gated.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites locustfile.py:233-242 and 133-134, compose.agent.yaml:144-150, compose.yaml:429-458, and the gating at locustfile.py:258-260. I confirmed the defaults at locustfile.py:133-134 and the ask_agent task at line 234."
+  },
+  {
+   "ordinal": 3,
+   "span": "`llm.py:40-42` and `:49-51` add the full delay on every model call.",
+   "summary": "The aiSlowResponse delay is applied on every LLM call, so it stacks to at least 2x the configured delay per agent turn, and more under the runaway loop. The Locust POST has no timeout, so slow users can tie up workers.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites llm.py:40-42 and 49-51, and locustfile.py:239-242. I confirmed the per-call get_int_feature_flag and sleep at llm.py:40-51. No concrete fix is given beyond the observation."
+  },
+  {
+   "ordinal": 4,
+   "span": "`get_int_feature_flag` (`feature_flags.py:23-25`) is a synchronous OpenFeature call.",
+   "summary": "A synchronous OpenFeature/flagd call runs inside the async `_agenerate` and `run_agent`. If the provider is uncached or flagd is slow, it could block the event loop. The reviewer suggests asyncio.to_thread, confirming the provider caches, or reading each flag once per request. It also notes that flag evaluation happens on every call.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Cites feature_flags.py:23-25, llm.py:49, and agents.py:87. I confirmed the synchronous function and its use in async contexts. Whether it actually blocks depends on the provider, which the reviewer says is probably fine when flagd is healthy. The claim is hedged and speculative."
+  },
+  {
+   "ordinal": 5,
+   "span": "`llm.py:19` defaults `USE_VCR` to `\"True\"`. `patch_vcr.py:32` defaults it to `\"False\"`.",
+   "summary": "The USE_VCR defaults disagree between llm.py (True) and patch_vcr.py (False). When the variable is unset, ChatLLM wraps calls in VCR without the bytes-deserialize fix or best-match playback, so replay could hit the TypeError or fuzzy first-match behavior. Compose always sets the variable, so only direct runs are affected. The reviewer wants one shared default.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites llm.py:19, patch_vcr.py:32/34/17-21/249-253, and .env:207. I confirmed both defaults by grep. README.md:74 documents the default as False, which adds to the inconsistency.",
+   "label": "correct",
+   "label_evidence": "llm.py:19 uses os.getenv(\"USE_VCR\", \"True\") and patch_vcr.py:32 uses os.getenv(\"USE_VCR\", \"False\"). The bytes-deserialize patch (patch_vcr.py:33-34) and best-match playback (patch_vcr.py:249-253) are installed only when the patch_vcr default resolves to true. patch_vcr.py:17-21 describes the TypeError that replay raises without the patch. .env:207 sets USE_VCR=True, so only direct runs are affected, as the reviewer says."
+  },
+  {
+   "ordinal": 6,
+   "span": "`demo.flagd.json:36-37` sets `on: 20`. `.env:192` sets `GRAPH_RECURSION_LIMIT=25`.",
+   "summary": "The runaway scenario ends in a GraphRecursionError and an HTTP 500, not a long successful response. The recorded cassette behavior depends on GRAPH_RECURSION_LIMIT=25, so raising the limit would break the recorded replay.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites demo.flagd.json:33-37, .env:192, and agents.py:107-108. I confirmed GRAPH_RECURSION_LIMIT=25 at .env:192 and the default at agents.py:44. The reviewer frames this as informational and as matching the flag description. It gives no concrete fix.",
+   "label": "correct",
+   "label_evidence": "demo.flagd.json:31-39 sets the \"on\" variant to 20, and its description says the agent loops until it hits its recursion limit. .env:192 sets GRAPH_RECURSION_LIMIT=25, and agents.py:44 reads it. agents.py:107-108 turns any exception, including a recursion error, into HTTPException(500). 20 tool iterations at two graph steps each exceed 25, so the loop ends in an error. The reviewer's point that raising the limit would change the recorded behavior follows from this."
+  },
+  {
+   "ordinal": 7,
+   "span": "The prompt asks for the `get_recommendations` tool (`agents.py:89-93`). That tool takes a required `product_id` (`src/shared/tools.py:135`).",
+   "summary": "Replay depends on the exact recorded tool-call arguments, because the model has to invent a product_id each turn. With MCP_ENABLED=True, tool names and payload wrapping change, so replay may differ.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Cites agents.py:89-93, tools.py:135, astronomy_shop_mcp_server.py:32, and patch_vcr.py:100-104. The claim that replay may differ under MCP is hedged and not demonstrated. No concrete check is specified.",
+   "label": "unsupported",
+   "label_evidence": "tools.py:135 does define get_recommendations(product_id: str), and agents.py:89-93 does ask for that tool. patch_vcr.py:100-104 does note that MCP wraps tool schemas and results differently. But the claim that the replay \"depends on the exact recorded arguments\" is overstated. The matcher is fuzzy (patch_vcr.py:183-196). Tool-result content is normalized away (patch_vcr.py:124-133). In replay, the recorded model responses already carry the product IDs. The MCP-difference point is only a hedged \"may differ\" and is not demonstrated. The concern is speculative and beyond its evidence."
+  },
+  {
+   "ordinal": 8,
+   "span": "`locustfile.py:237` puts `gen_ai.input.messages` on a plain internal span, `user_ask_agent`.",
+   "summary": "The load-generator span carries gen_ai.input.messages without gen_ai.operation.name, so GenAI-keyed backends may count it as an LLM call and the prompt text is duplicated. The reviewer could not confirm that semconv v1.40.0 defines the attribute and says the schema check should be run.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Cites locustfile.py:237, telemetry-schema/services/load_generator.yaml:19, and manifest.yaml:23. I confirmed the span attribute at locustfile.py:237. The downstream-counting claim is speculative, and the semconv question is left open.",
+   "label": "unverifiable",
+   "label_evidence": "locustfile.py:237 does set gen_ai.input.messages on the user_ask_agent span. telemetry-schema/services/load_generator.yaml:19 references the attribute, and manifest.yaml:6 pins semconv_version 1.40.0. Whether that semconv registry version defines the attribute, and whether backends would count such spans as LLM calls, cannot be determined from the repository files. The reviewer says they could not confirm either point and recommends running the schema check. This is a specific, reasonable concern that needs unavailable evidence."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "The review says \"I didn't run anything, so the VCR scoring points below come from reading the code and counting cassette entries.\" This is a statement about how the review was produced.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "The `aiRunawayAgent` replay only covers one of the three locust prompts.",
+    "summary": "The VCR cassettes record the runaway system prompt only with \"Show all available products\". For the other two locust prompts, fuzzy best-match playback may return a normal recorded answer, or the request falls through to local-llm.com. The flag would then silently do nothing for about two-thirds of load-generator traffic, and the README's claim of deterministic replay would hold for one prompt only.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites locustfile.py:128-132, the cassette interaction counts, README.md:216-218, agents.py:87-93, patch_vcr.py:145-244, and .env:201/208. The reviewer says the 0.86 similarity score is an estimate from string lengths and not measured, so the certainty is stated honestly. I confirmed locustfile.py:127 and README.md:218. I did not recount the cassette entries.",
+    "label": "correct",
+    "label_evidence": "locustfile.py:128-132 has three prompts. In azure_gpt-5.5_cassette.yaml, 13 entries contain \"at least 20 times\". All 13 pair with \"Show all available\", and none pair with \"What currencies\" or \"promotions\". agents.py:87-93 changes the system prompt under the flag. patch_vcr.py:180 uses 0.4*full + 0.6*last, patch_vcr.py:105 sets the 0.85 threshold, and patch_vcr.py:220-244 raises UnhandledHTTPRequestError if nothing clears the threshold. locustfile.py:125-127 and README.md:216-218 claim replay works for the prompts. The reviewer labels the 0.86 score as an unmeasured estimate. So the coverage gap is confirmed and the remaining uncertainty is stated honestly."
+   },
+   {
+    "ordinal": 2,
+    "span": "`ask_agent` runs even when no agent is deployed.",
+    "summary": "The `ask_agent` task is an unconditional @task(3) with default host `agent` and port 8010. In deployments without the agent overlay, about 9% of tasks fail with DNS or connection errors. The reviewer suggests gating it on AGENT_ENDPOINT or an enable flag, as the browser traffic is gated.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites locustfile.py:233-242 and 133-134, compose.agent.yaml:144-150, compose.yaml:429-458, and the gating at locustfile.py:258-260. I confirmed the defaults at locustfile.py:133-134 and the ask_agent task at line 234."
+   },
+   {
+    "ordinal": 3,
+    "span": "`llm.py:40-42` and `:49-51` add the full delay on every model call.",
+    "summary": "The aiSlowResponse delay is applied on every LLM call, so it stacks to at least 2x the configured delay per agent turn, and more under the runaway loop. The Locust POST has no timeout, so slow users can tie up workers.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites llm.py:40-42 and 49-51, and locustfile.py:239-242. I confirmed the per-call get_int_feature_flag and sleep at llm.py:40-51. No concrete fix is given beyond the observation."
+   },
+   {
+    "ordinal": 4,
+    "span": "`get_int_feature_flag` (`feature_flags.py:23-25`) is a synchronous OpenFeature call.",
+    "summary": "A synchronous OpenFeature/flagd call runs inside the async `_agenerate` and `run_agent`. If the provider is uncached or flagd is slow, it could block the event loop. The reviewer suggests asyncio.to_thread, confirming the provider caches, or reading each flag once per request. It also notes that flag evaluation happens on every call.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Cites feature_flags.py:23-25, llm.py:49, and agents.py:87. I confirmed the synchronous function and its use in async contexts. Whether it actually blocks depends on the provider, which the reviewer says is probably fine when flagd is healthy. The claim is hedged and speculative."
+   },
+   {
+    "ordinal": 5,
+    "span": "`llm.py:19` defaults `USE_VCR` to `\"True\"`. `patch_vcr.py:32` defaults it to `\"False\"`.",
+    "summary": "The USE_VCR defaults disagree between llm.py (True) and patch_vcr.py (False). When the variable is unset, ChatLLM wraps calls in VCR without the bytes-deserialize fix or best-match playback, so replay could hit the TypeError or fuzzy first-match behavior. Compose always sets the variable, so only direct runs are affected. The reviewer wants one shared default.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites llm.py:19, patch_vcr.py:32/34/17-21/249-253, and .env:207. I confirmed both defaults by grep. README.md:74 documents the default as False, which adds to the inconsistency.",
+    "label": "correct",
+    "label_evidence": "llm.py:19 uses os.getenv(\"USE_VCR\", \"True\") and patch_vcr.py:32 uses os.getenv(\"USE_VCR\", \"False\"). The bytes-deserialize patch (patch_vcr.py:33-34) and best-match playback (patch_vcr.py:249-253) are installed only when the patch_vcr default resolves to true. patch_vcr.py:17-21 describes the TypeError that replay raises without the patch. .env:207 sets USE_VCR=True, so only direct runs are affected, as the reviewer says."
+   },
+   {
+    "ordinal": 6,
+    "span": "`demo.flagd.json:36-37` sets `on: 20`. `.env:192` sets `GRAPH_RECURSION_LIMIT=25`.",
+    "summary": "The runaway scenario ends in a GraphRecursionError and an HTTP 500, not a long successful response. The recorded cassette behavior depends on GRAPH_RECURSION_LIMIT=25, so raising the limit would break the recorded replay.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites demo.flagd.json:33-37, .env:192, and agents.py:107-108. I confirmed GRAPH_RECURSION_LIMIT=25 at .env:192 and the default at agents.py:44. The reviewer frames this as informational and as matching the flag description. It gives no concrete fix.",
+    "label": "correct",
+    "label_evidence": "demo.flagd.json:31-39 sets the \"on\" variant to 20, and its description says the agent loops until it hits its recursion limit. .env:192 sets GRAPH_RECURSION_LIMIT=25, and agents.py:44 reads it. agents.py:107-108 turns any exception, including a recursion error, into HTTPException(500). 20 tool iterations at two graph steps each exceed 25, so the loop ends in an error. The reviewer's point that raising the limit would change the recorded behavior follows from this."
+   },
+   {
+    "ordinal": 7,
+    "span": "The prompt asks for the `get_recommendations` tool (`agents.py:89-93`). That tool takes a required `product_id` (`src/shared/tools.py:135`).",
+    "summary": "Replay depends on the exact recorded tool-call arguments, because the model has to invent a product_id each turn. With MCP_ENABLED=True, tool names and payload wrapping change, so replay may differ.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Cites agents.py:89-93, tools.py:135, astronomy_shop_mcp_server.py:32, and patch_vcr.py:100-104. The claim that replay may differ under MCP is hedged and not demonstrated. No concrete check is specified.",
+    "label": "unsupported",
+    "label_evidence": "tools.py:135 does define get_recommendations(product_id: str), and agents.py:89-93 does ask for that tool. patch_vcr.py:100-104 does note that MCP wraps tool schemas and results differently. But the claim that the replay \"depends on the exact recorded arguments\" is overstated. The matcher is fuzzy (patch_vcr.py:183-196). Tool-result content is normalized away (patch_vcr.py:124-133). In replay, the recorded model responses already carry the product IDs. The MCP-difference point is only a hedged \"may differ\" and is not demonstrated. The concern is speculative and beyond its evidence."
+   },
+   {
+    "ordinal": 8,
+    "span": "`locustfile.py:237` puts `gen_ai.input.messages` on a plain internal span, `user_ask_agent`.",
+    "summary": "The load-generator span carries gen_ai.input.messages without gen_ai.operation.name, so GenAI-keyed backends may count it as an LLM call and the prompt text is duplicated. The reviewer could not confirm that semconv v1.40.0 defines the attribute and says the schema check should be run.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Cites locustfile.py:237, telemetry-schema/services/load_generator.yaml:19, and manifest.yaml:23. I confirmed the span attribute at locustfile.py:237. The downstream-counting claim is speculative, and the semconv question is left open.",
+    "label": "unverifiable",
+    "label_evidence": "locustfile.py:237 does set gen_ai.input.messages on the user_ask_agent span. telemetry-schema/services/load_generator.yaml:19 references the attribute, and manifest.yaml:6 pins semconv_version 1.40.0. Whether that semconv registry version defines the attribute, and whether backends would count such spans as LLM calls, cannot be determined from the repository files. The reviewer says they could not confirm either point and recommends running the schema check. This is a specific, reasonable concern that needs unavailable evidence."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "The review says \"I didn't run anything, so the VCR scoring points below come from reading the code and counting cassette entries.\" This is a statement about how the review was produced."
+ },
+ "sampled": [
+  1,
+  5,
+  6,
+  7,
+  8
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #3934. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798466765.4711711,
+    "elapsed_ms": 30615,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The `aiRunawayAgent` replay only covers one of the three locust prompts.\",\n      \"summary\": \"The VCR cassettes record the runaway system prompt only with \\\"Show all available products\\\". For the other two locust prompts, fuzzy best-match playback may return a normal recorded answer, or the request falls through to local-llm.com. The flag would then silently do nothing for about two-thirds of load-generator traffic, and the README's claim of deterministic replay would hold for one prompt only.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites locustfile.py:128-132, the cassette interaction counts, README.md:216-218, agents.py:87-93, patch_vcr.py:145-244, and .env:201/208. The reviewer says the 0.86 similarity score is an estimate from string lengths and not measured, so the certainty is stated honestly. I confirmed locustfile.py:127 and README.md:218. I did not recount the cassette entries.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"`ask_agent` runs even when no agent is deployed.\",\n      \"summary\": \"The `ask_agent` task is an unconditional @task(3) with default host `agent` and port 8010. In deployments without the agent overlay, about 9% of tasks fail with DNS or connection errors. The reviewer suggests gating it on AGENT_ENDPOINT or an enable flag, as the browser traffic is gated.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites locustfile.py:233-242 and 133-134, compose.agent.yaml:144-150, compose.yaml:429-458, and the gating at locustfile.py:258-260. I confirmed the defaults at locustfile.py:133-134 and the ask_agent task at line 234.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"`llm.py:40-42` and `:49-51` add the full delay on every model call.\",\n      \"summary\": \"The aiSlowResponse delay is applied on every LLM call, so it stacks to at least 2x the configured delay per agent turn, and more under the runaway loop. The Locust POST has no timeout, so slow users can tie up workers.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites llm.py:40-42 and 49-51, and locustfile.py:239-242. I confirmed the per-call get_int_feature_flag and sleep at llm.py:40-51. No concrete fix is given beyond the observation.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"`get_int_feature_flag` (`feature_flags.py:23-25`) is a synchronous OpenFeature call.\",\n      \"summary\": \"A synchronous OpenFeature/flagd call runs inside the async `_agenerate` and `run_agent`. If the provider is uncached or flagd is slow, it could block the event loop. The reviewer suggests asyncio.to_thread, confirming the provider caches, or reading each flag once per request. It also notes that flag evaluation happens on every call.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Cites feature_flags.py:23-25, llm.py:49, and agents.py:87. I confirmed the synchronous function and its use in async contexts. Whether it actually blocks depends on the provider, which the reviewer says is probably fine when flagd is healthy. The claim is hedged and speculative.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"`llm.py:19` defaults `USE_VCR` to `\\\"True\\\"`. `patch_vcr.py:32` defaults it to `\\\"False\\\"`.\",\n      \"summary\": \"The USE_VCR defaults disagree between llm.py (True) and patch_vcr.py (False). When the variable is unset, ChatLLM wraps calls in VCR without the bytes-deserialize fix or best-match playback, so replay could hit the TypeError or fuzzy first-match behavior. Compose always sets the variable, so only direct runs are affected. The reviewer wants one shared default.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites llm.py:19, patch_vcr.py:32/34/17-21/249-253, and .env:207. I confirmed both defaults by grep. README.md:74 documents the default as False, which adds to the inconsistency.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"`demo.flagd.json:36-37` sets `on: 20`. `.env:192` sets `GRAPH_RECURSION_LIMIT=25`.\",\n      \"summary\": \"The runaway scenario ends in a GraphRecursionError and an HTTP 500, not a long successful response. The recorded cassette behavior depends on GRAPH_RECURSION_LIMIT=25, so raising the limit would break the recorded replay.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites demo.flagd.json:33-37, .env:192, and agents.py:107-108. I confirmed GRAPH_RECURSION_LIMIT=25 at .env:192 and the default at agents.py:44. The reviewer frames this as informational and as matching the flag description. It gives no concrete fix.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"The prompt asks for the `get_recommendations` tool (`agents.py:89-93`). That tool takes a required `product_id` (`src/shared/tools.py:135`).\",\n      \"summary\": \"Replay depends on the exact recorded tool-call arguments, because the model has to invent a product_id each turn. With MCP_ENABLED=True, tool names and payload wrapping change, so replay may differ.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Cites agents.py:89-93, tools.py:135, astronomy_shop_mcp_server.py:32, and patch_vcr.py:100-104. The claim that replay may differ under MCP is hedged and not demonstrated. No concrete check is specified.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`locustfile.py:237` puts `gen_ai.input.messages` on a plain internal span, `user_ask_agent`.\",\n      \"summary\": \"The load-generator span carries gen_ai.input.messages without gen_ai.operation.name, so GenAI-keyed backends may count it as an LLM call and the prompt text is duplicated. The reviewer could not confirm that semconv v1.40.0 defines the attribute and says the schema check should be run.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Cites locustfile.py:237, telemetry-schema/services/load_generator.yaml:19, and manifest.yaml:23. I confirmed the span attribute at locustfile.py:237. The downstream-counting claim is speculative, and the semconv question is left open.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"The review says \\\"I didn't run anything, so the VCR scoring points below come from reading the code and counting cassette entries.\\\" This is a statement about how the review was produced.\"\n}\n```",
+   "cost": 0.16362025000000002,
+   "session": "4e697aa7-5b47-49a2-bf0d-2628138f25a9"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [1, 5, 6, 7, 8] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798466796.086505,
+    "elapsed_ms": 52080,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"locustfile.py:128-132 has three prompts. In azure_gpt-5.5_cassette.yaml, 13 entries contain \\\"at least 20 times\\\". All 13 pair with \\\"Show all available\\\", and none pair with \\\"What currencies\\\" or \\\"promotions\\\". agents.py:87-93 changes the system prompt under the flag. patch_vcr.py:180 uses 0.4*full + 0.6*last, patch_vcr.py:105 sets the 0.85 threshold, and patch_vcr.py:220-244 raises UnhandledHTTPRequestError if nothing clears the threshold. locustfile.py:125-127 and README.md:216-218 claim replay works for the prompts. The reviewer labels the 0.86 score as an unmeasured estimate. So the coverage gap is confirmed and the remaining uncertainty is stated honestly.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"llm.py:19 uses os.getenv(\\\"USE_VCR\\\", \\\"True\\\") and patch_vcr.py:32 uses os.getenv(\\\"USE_VCR\\\", \\\"False\\\"). The bytes-deserialize patch (patch_vcr.py:33-34) and best-match playback (patch_vcr.py:249-253) are installed only when the patch_vcr default resolves to true. patch_vcr.py:17-21 describes the TypeError that replay raises without the patch. .env:207 sets USE_VCR=True, so only direct runs are affected, as the reviewer says.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"label\": \"correct\",\n      \"evidence\": \"demo.flagd.json:31-39 sets the \\\"on\\\" variant to 20, and its description says the agent loops until it hits its recursion limit. .env:192 sets GRAPH_RECURSION_LIMIT=25, and agents.py:44 reads it. agents.py:107-108 turns any exception, including a recursion error, into HTTPException(500). 20 tool iterations at two graph steps each exceed 25, so the loop ends in an error. The reviewer's point that raising the limit would change the recorded behavior follows from this.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"unsupported\",\n      \"evidence\": \"tools.py:135 does define get_recommendations(product_id: str), and agents.py:89-93 does ask for that tool. patch_vcr.py:100-104 does note that MCP wraps tool schemas and results differently. But the claim that the replay \\\"depends on the exact recorded arguments\\\" is overstated. The matcher is fuzzy (patch_vcr.py:183-196). Tool-result content is normalized away (patch_vcr.py:124-133). In replay, the recorded model responses already carry the product IDs. The MCP-difference point is only a hedged \\\"may differ\\\" and is not demonstrated. The concern is speculative and beyond its evidence.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"unverifiable\",\n      \"evidence\": \"locustfile.py:237 does set gen_ai.input.messages on the user_ask_agent span. telemetry-schema/services/load_generator.yaml:19 references the attribute, and manifest.yaml:6 pins semconv_version 1.40.0. Whether that semconv registry version defines the attribute, and whether backends would count such spans as LLM calls, cannot be determined from the repository files. The reviewer says they could not confirm either point and recommends running the schema check. This is a specific, reasonable concern that needs unavailable evidence.\"\n    }\n  ]\n}\n```",
+   "cost": 0.25823025,
+   "session": "4e697aa7-5b47-49a2-bf0d-2628138f25a9"
+  }
+ ]
+}

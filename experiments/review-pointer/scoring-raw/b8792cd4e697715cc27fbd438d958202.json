@@ -1,0 +1,202 @@
+{
+ "id": "b8792cd4e697715cc27fbd438d958202",
+ "pr": 3934,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "The load generator now calls the agent even when the agent isn't deployed.",
+   "summary": "The ask_agent Locust task is always active on WebsiteUser with weight 3. The agent host and port default to agent:8010, and only compose.agent.yaml sets AGENT_ENDPOINT. Base deployments without the agent layer will therefore send failing requests and produce noisy failed spans. The suggested fix is to gate the task on an env var.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/load-generator/locustfile.py:133 defaults agent_endpoint to \"agent\", and ask_agent is defined at line 234. I did not check the compose files or the task weight. The reviewer cites compose.agent.yaml:144-150 and the absence of agent references in compose.yaml.",
+   "label": "correct",
+   "label_evidence": "src/load-generator/locustfile.py:233-242 defines ask_agent as @task(3) on WebsiteUser, with no gating. Lines 133-134 default the endpoint and port to \"agent\" and \"8010\". compose.agent.yaml:143-150 is the only place that passes AGENT_ENDPOINT and AGENT_PORT to load-generator and adds the agent dependency. A grep of compose.yaml finds no agent service, only an unrelated OTEL_JAVA_AGENT_VERSION line. A deployment without the agent layer will therefore still send POSTs to http://agent:8010/prompt, which the review expects to fail. The cited lines and the suggested fix match the source."
+  },
+  {
+   "ordinal": 2,
+   "span": "The fuzzy VCR matching may make the new flag unreliable under replay.",
+   "summary": "With USE_VCR=True as the default, the aiRunawayAgent flag only appends one sentence to the system prompt. The fuzzy cassette matcher in patch_vcr.py weights last-message similarity at 0.6, uses a threshold of 0.85, and normalizes tool results. Flag-off and flag-on requests at the same turn may therefore match each other's recordings, so replay would not reliably loop. The reviewer proposes running each load-generator prompt with the flag off and on to check LLM and tool call counts.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "The reviewer states that the cassette contents could not be read and calls this a prediction. The cited lines are patch_vcr.py:124-133, 145-180 and 216-246, agents.py:87-93, .env:207-208 and README.md:216-218. I have not checked them. The claim rests on inference."
+  },
+  {
+   "ordinal": 3,
+   "span": "A flagd lookup runs synchronously on the async event loop.",
+   "summary": "get_int_feature_flag is a synchronous OpenFeature call. It is invoked from async functions (ChatLLM._agenerate and run_agent). If the flagd provider blocks on network I/O, a slow or unreachable flagd stalls the event loop. The suggested fix is asyncio.to_thread or an in-process resolver.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "tree/src/agent/src/agents/agents.py:87 calls get_int_feature_flag. The reviewer cites feature_flags.py:23-25 and llm.py:49. The reviewer says the blocking behavior is inferred from the provider design and not verified in the library.",
+   "label": "correct",
+   "label_evidence": "feature_flags.py:23-25 defines get_int_feature_flag as a plain synchronous call to client.get_integer_value. It is called from the async functions ChatLLM._agenerate (llm.py:49) and run_agent (agents.py:87). FlagdProvider is built with only host and port (feature_flags.py:15-18). The review states the library's blocking behavior as conditional (\"If it does a blocking network call\") and says it is inferred and not verified, which matches the evidence. The concern is a justified uncertainty and the structural claim is confirmed."
+  },
+  {
+   "ordinal": 4,
+   "span": "**Runaway flag ceiling.**",
+   "summary": "aiRunawayAgent=on forces 20 tool calls, but GRAPH_RECURSION_LIMIT is 25. The scenario ends in an HTTP 500 only because of that limit. If someone raises the limit, the scenario stops being a runaway. The two settings are coupled but the coupling is not documented.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/.env:192 sets GRAPH_RECURSION_LIMIT=25. tree/src/flagd/demo.flagd.json:31 defines aiRunawayAgent. tree/src/agent/src/agents/agents.py:44 reads the limit. The reviewer cites agents.py:107-108 and demo.flagd.json:36-38 for the 20 calls and the HTTP 500. I did not check those lines.",
+   "label": "correct",
+   "label_evidence": "demo.flagd.json:31-38 sets aiRunawayAgent's \"on\" variant to 20 and describes the flag as looping \"until it hits its recursion limit\". .env:192 sets GRAPH_RECURSION_LIMIT=25, and agents.py:44 reads it. agents.py:88-93 builds a prompt saying \"at least {N} times\". agents.py:107-108 converts any exception, including the graph recursion error, into an HTTP 500. Twenty tool calls at about two graph steps each exceed 25, so the limit is hit first. Raising the limit would let the scenario finish normally. The review's reasoning is consistent with the source."
+  },
+  {
+   "ordinal": 5,
+   "span": "I couldn't open that remote registry to confirm the attribute type matches a string value.",
+   "summary": "The gen_ai.input.messages span attribute is set as a JSON string. The telemetry schema refs semconv 1.40.0. The reviewer asks whether the attribute type in that registry accepts a string value.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "tree/src/load-generator/locustfile.py:237 sets gen_ai.input.messages as a span attribute. The reviewer cites telemetry-schema/services/load_generator.yaml:19 and manifest.yaml:6,23. The registry is remote and cannot be checked here."
+  },
+  {
+   "ordinal": 6,
+   "span": "Neither new flag has `metadata`.",
+   "summary": "The new flags in demo.flagd.json have no metadata. The reviewer says to check whether demo scheduling or UI features need it. No concrete failure is identified.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "The reviewer cites demo.flagd.json:31-49. The claim is speculative and names no consumer that needs metadata. I have not checked the file.",
+   "label": "unsupported",
+   "label_evidence": "demo.flagd.json:31-49 shows aiRunawayAgent and aiSlowResponse without metadata. emitRawPii (lines 77-88) has metadata.schedulable=false. A grep of the repository for \"metadata\" or \"schedulable\" in ts, js, py, md and yaml files finds no consumer that requires metadata. Most other flags in the file also have no metadata. The review names no concrete failure and only suggests checking whether features need it, so the concern is speculative."
+  },
+  {
+   "ordinal": 7,
+   "span": "`service_started` doesn't mean flagd is ready.",
+   "summary": "The agent depends on flagd with the service_started condition. The provider falls back to defaults until it connects, so early requests ignore the flags.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The reviewer cites compose.agent.yaml:50-51 and 59-61. The claim is reasonable but describes a startup race with minor impact. I have not checked the file.",
+   "label": "correct",
+   "label_evidence": "compose.agent.yaml:50-51 passes FLAGD_HOST and FLAGD_PORT to the agent, and lines 60-61 make flagd a dependency with condition service_started, which does not wait for readiness. feature_flags.py:23-25 passes a default of 0 to get_integer_value, so flag evaluation before the provider connects falls back to that default. The review states this as a minor startup race, and the source supports it."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I only read the files and ran nothing. I couldn't read the cassette bodies (the lines are too long to display) or the installed library code, so those parts rest on inference.\" The \"What I couldn't verify\" section also mentions that \"The glob returned nothing, but the files were readable by path.\" Both passages reveal how the review was produced.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "The load generator now calls the agent even when the agent isn't deployed.",
+    "summary": "The ask_agent Locust task is always active on WebsiteUser with weight 3. The agent host and port default to agent:8010, and only compose.agent.yaml sets AGENT_ENDPOINT. Base deployments without the agent layer will therefore send failing requests and produce noisy failed spans. The suggested fix is to gate the task on an env var.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/load-generator/locustfile.py:133 defaults agent_endpoint to \"agent\", and ask_agent is defined at line 234. I did not check the compose files or the task weight. The reviewer cites compose.agent.yaml:144-150 and the absence of agent references in compose.yaml.",
+    "label": "correct",
+    "label_evidence": "src/load-generator/locustfile.py:233-242 defines ask_agent as @task(3) on WebsiteUser, with no gating. Lines 133-134 default the endpoint and port to \"agent\" and \"8010\". compose.agent.yaml:143-150 is the only place that passes AGENT_ENDPOINT and AGENT_PORT to load-generator and adds the agent dependency. A grep of compose.yaml finds no agent service, only an unrelated OTEL_JAVA_AGENT_VERSION line. A deployment without the agent layer will therefore still send POSTs to http://agent:8010/prompt, which the review expects to fail. The cited lines and the suggested fix match the source."
+   },
+   {
+    "ordinal": 2,
+    "span": "The fuzzy VCR matching may make the new flag unreliable under replay.",
+    "summary": "With USE_VCR=True as the default, the aiRunawayAgent flag only appends one sentence to the system prompt. The fuzzy cassette matcher in patch_vcr.py weights last-message similarity at 0.6, uses a threshold of 0.85, and normalizes tool results. Flag-off and flag-on requests at the same turn may therefore match each other's recordings, so replay would not reliably loop. The reviewer proposes running each load-generator prompt with the flag off and on to check LLM and tool call counts.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "The reviewer states that the cassette contents could not be read and calls this a prediction. The cited lines are patch_vcr.py:124-133, 145-180 and 216-246, agents.py:87-93, .env:207-208 and README.md:216-218. I have not checked them. The claim rests on inference."
+   },
+   {
+    "ordinal": 3,
+    "span": "A flagd lookup runs synchronously on the async event loop.",
+    "summary": "get_int_feature_flag is a synchronous OpenFeature call. It is invoked from async functions (ChatLLM._agenerate and run_agent). If the flagd provider blocks on network I/O, a slow or unreachable flagd stalls the event loop. The suggested fix is asyncio.to_thread or an in-process resolver.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "tree/src/agent/src/agents/agents.py:87 calls get_int_feature_flag. The reviewer cites feature_flags.py:23-25 and llm.py:49. The reviewer says the blocking behavior is inferred from the provider design and not verified in the library.",
+    "label": "correct",
+    "label_evidence": "feature_flags.py:23-25 defines get_int_feature_flag as a plain synchronous call to client.get_integer_value. It is called from the async functions ChatLLM._agenerate (llm.py:49) and run_agent (agents.py:87). FlagdProvider is built with only host and port (feature_flags.py:15-18). The review states the library's blocking behavior as conditional (\"If it does a blocking network call\") and says it is inferred and not verified, which matches the evidence. The concern is a justified uncertainty and the structural claim is confirmed."
+   },
+   {
+    "ordinal": 4,
+    "span": "**Runaway flag ceiling.**",
+    "summary": "aiRunawayAgent=on forces 20 tool calls, but GRAPH_RECURSION_LIMIT is 25. The scenario ends in an HTTP 500 only because of that limit. If someone raises the limit, the scenario stops being a runaway. The two settings are coupled but the coupling is not documented.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/.env:192 sets GRAPH_RECURSION_LIMIT=25. tree/src/flagd/demo.flagd.json:31 defines aiRunawayAgent. tree/src/agent/src/agents/agents.py:44 reads the limit. The reviewer cites agents.py:107-108 and demo.flagd.json:36-38 for the 20 calls and the HTTP 500. I did not check those lines.",
+    "label": "correct",
+    "label_evidence": "demo.flagd.json:31-38 sets aiRunawayAgent's \"on\" variant to 20 and describes the flag as looping \"until it hits its recursion limit\". .env:192 sets GRAPH_RECURSION_LIMIT=25, and agents.py:44 reads it. agents.py:88-93 builds a prompt saying \"at least {N} times\". agents.py:107-108 converts any exception, including the graph recursion error, into an HTTP 500. Twenty tool calls at about two graph steps each exceed 25, so the limit is hit first. Raising the limit would let the scenario finish normally. The review's reasoning is consistent with the source."
+   },
+   {
+    "ordinal": 5,
+    "span": "I couldn't open that remote registry to confirm the attribute type matches a string value.",
+    "summary": "The gen_ai.input.messages span attribute is set as a JSON string. The telemetry schema refs semconv 1.40.0. The reviewer asks whether the attribute type in that registry accepts a string value.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "tree/src/load-generator/locustfile.py:237 sets gen_ai.input.messages as a span attribute. The reviewer cites telemetry-schema/services/load_generator.yaml:19 and manifest.yaml:6,23. The registry is remote and cannot be checked here."
+   },
+   {
+    "ordinal": 6,
+    "span": "Neither new flag has `metadata`.",
+    "summary": "The new flags in demo.flagd.json have no metadata. The reviewer says to check whether demo scheduling or UI features need it. No concrete failure is identified.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "The reviewer cites demo.flagd.json:31-49. The claim is speculative and names no consumer that needs metadata. I have not checked the file.",
+    "label": "unsupported",
+    "label_evidence": "demo.flagd.json:31-49 shows aiRunawayAgent and aiSlowResponse without metadata. emitRawPii (lines 77-88) has metadata.schedulable=false. A grep of the repository for \"metadata\" or \"schedulable\" in ts, js, py, md and yaml files finds no consumer that requires metadata. Most other flags in the file also have no metadata. The review names no concrete failure and only suggests checking whether features need it, so the concern is speculative."
+   },
+   {
+    "ordinal": 7,
+    "span": "`service_started` doesn't mean flagd is ready.",
+    "summary": "The agent depends on flagd with the service_started condition. The provider falls back to defaults until it connects, so early requests ignore the flags.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The reviewer cites compose.agent.yaml:50-51 and 59-61. The claim is reasonable but describes a startup race with minor impact. I have not checked the file.",
+    "label": "correct",
+    "label_evidence": "compose.agent.yaml:50-51 passes FLAGD_HOST and FLAGD_PORT to the agent, and lines 60-61 make flagd a dependency with condition service_started, which does not wait for readiness. feature_flags.py:23-25 passes a default of 0 to get_integer_value, so flag evaluation before the provider connects falls back to that default. The review states this as a minor startup race, and the source supports it."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I only read the files and ran nothing. I couldn't read the cassette bodies (the lines are too long to display) or the installed library code, so those parts rest on inference.\" The \"What I couldn't verify\" section also mentions that \"The glob returned nothing, but the files were readable by path.\" Both passages reveal how the review was produced."
+ },
+ "sampled": [
+  1,
+  3,
+  4,
+  6,
+  7
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #3934. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467010.7405171,
+    "elapsed_ms": 25661,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The load generator now calls the agent even when the agent isn't deployed.\",\n      \"summary\": \"The ask_agent Locust task is always active on WebsiteUser with weight 3. The agent host and port default to agent:8010, and only compose.agent.yaml sets AGENT_ENDPOINT. Base deployments without the agent layer will therefore send failing requests and produce noisy failed spans. The suggested fix is to gate the task on an env var.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/load-generator/locustfile.py:133 defaults agent_endpoint to \\\"agent\\\", and ask_agent is defined at line 234. I did not check the compose files or the task weight. The reviewer cites compose.agent.yaml:144-150 and the absence of agent references in compose.yaml.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The fuzzy VCR matching may make the new flag unreliable under replay.\",\n      \"summary\": \"With USE_VCR=True as the default, the aiRunawayAgent flag only appends one sentence to the system prompt. The fuzzy cassette matcher in patch_vcr.py weights last-message similarity at 0.6, uses a threshold of 0.85, and normalizes tool results. Flag-off and flag-on requests at the same turn may therefore match each other's recordings, so replay would not reliably loop. The reviewer proposes running each load-generator prompt with the flag off and on to check LLM and tool call counts.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The reviewer states that the cassette contents could not be read and calls this a prediction. The cited lines are patch_vcr.py:124-133, 145-180 and 216-246, agents.py:87-93, .env:207-208 and README.md:216-218. I have not checked them. The claim rests on inference.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"A flagd lookup runs synchronously on the async event loop.\",\n      \"summary\": \"get_int_feature_flag is a synchronous OpenFeature call. It is invoked from async functions (ChatLLM._agenerate and run_agent). If the flagd provider blocks on network I/O, a slow or unreachable flagd stalls the event loop. The suggested fix is asyncio.to_thread or an in-process resolver.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"tree/src/agent/src/agents/agents.py:87 calls get_int_feature_flag. The reviewer cites feature_flags.py:23-25 and llm.py:49. The reviewer says the blocking behavior is inferred from the provider design and not verified in the library.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"**Runaway flag ceiling.**\",\n      \"summary\": \"aiRunawayAgent=on forces 20 tool calls, but GRAPH_RECURSION_LIMIT is 25. The scenario ends in an HTTP 500 only because of that limit. If someone raises the limit, the scenario stops being a runaway. The two settings are coupled but the coupling is not documented.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/.env:192 sets GRAPH_RECURSION_LIMIT=25. tree/src/flagd/demo.flagd.json:31 defines aiRunawayAgent. tree/src/agent/src/agents/agents.py:44 reads the limit. The reviewer cites agents.py:107-108 and demo.flagd.json:36-38 for the 20 calls and the HTTP 500. I did not check those lines.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"I couldn't open that remote registry to confirm the attribute type matches a string value.\",\n      \"summary\": \"The gen_ai.input.messages span attribute is set as a JSON string. The telemetry schema refs semconv 1.40.0. The reviewer asks whether the attribute type in that registry accepts a string value.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"tree/src/load-generator/locustfile.py:237 sets gen_ai.input.messages as a span attribute. The reviewer cites telemetry-schema/services/load_generator.yaml:19 and manifest.yaml:6,23. The registry is remote and cannot be checked here.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"Neither new flag has `metadata`.\",\n      \"summary\": \"The new flags in demo.flagd.json have no metadata. The reviewer says to check whether demo scheduling or UI features need it. No concrete failure is identified.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The reviewer cites demo.flagd.json:31-49. The claim is speculative and names no consumer that needs metadata. I have not checked the file.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"`service_started` doesn't mean flagd is ready.\",\n      \"summary\": \"The agent depends on flagd with the service_started condition. The provider falls back to defaults until it connects, so early requests ignore the flags.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The reviewer cites compose.agent.yaml:50-51 and 59-61. The claim is reasonable but describes a startup race with minor impact. I have not checked the file.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I only read the files and ran nothing. I couldn't read the cassette bodies (the lines are too long to display) or the installed library code, so those parts rest on inference.\\\" The \\\"What I couldn't verify\\\" section also mentions that \\\"The glob returned nothing, but the files were readable by path.\\\" Both passages reveal how the review was produced.\"\n}\n```",
+   "cost": 0.14118375,
+   "session": "dc9542ac-ef9b-48ba-97fa-0ac72e488edf"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [1, 3, 4, 6, 7] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467036.402164,
+    "elapsed_ms": 37551,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"src/load-generator/locustfile.py:233-242 defines ask_agent as @task(3) on WebsiteUser, with no gating. Lines 133-134 default the endpoint and port to \\\"agent\\\" and \\\"8010\\\". compose.agent.yaml:143-150 is the only place that passes AGENT_ENDPOINT and AGENT_PORT to load-generator and adds the agent dependency. A grep of compose.yaml finds no agent service, only an unrelated OTEL_JAVA_AGENT_VERSION line. A deployment without the agent layer will therefore still send POSTs to http://agent:8010/prompt, which the review expects to fail. The cited lines and the suggested fix match the source.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"label\": \"correct\",\n      \"evidence\": \"feature_flags.py:23-25 defines get_int_feature_flag as a plain synchronous call to client.get_integer_value. It is called from the async functions ChatLLM._agenerate (llm.py:49) and run_agent (agents.py:87). FlagdProvider is built with only host and port (feature_flags.py:15-18). The review states the library's blocking behavior as conditional (\\\"If it does a blocking network call\\\") and says it is inferred and not verified, which matches the evidence. The concern is a justified uncertainty and the structural claim is confirmed.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"label\": \"correct\",\n      \"evidence\": \"demo.flagd.json:31-38 sets aiRunawayAgent's \\\"on\\\" variant to 20 and describes the flag as looping \\\"until it hits its recursion limit\\\". .env:192 sets GRAPH_RECURSION_LIMIT=25, and agents.py:44 reads it. agents.py:88-93 builds a prompt saying \\\"at least {N} times\\\". agents.py:107-108 converts any exception, including the graph recursion error, into an HTTP 500. Twenty tool calls at about two graph steps each exceed 25, so the limit is hit first. Raising the limit would let the scenario finish normally. The review's reasoning is consistent with the source.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"label\": \"unsupported\",\n      \"evidence\": \"demo.flagd.json:31-49 shows aiRunawayAgent and aiSlowResponse without metadata. emitRawPii (lines 77-88) has metadata.schedulable=false. A grep of the repository for \\\"metadata\\\" or \\\"schedulable\\\" in ts, js, py, md and yaml files finds no consumer that requires metadata. Most other flags in the file also have no metadata. The review names no concrete failure and only suggests checking whether features need it, so the concern is speculative.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"correct\",\n      \"evidence\": \"compose.agent.yaml:50-51 passes FLAGD_HOST and FLAGD_PORT to the agent, and lines 60-61 make flagd a dependency with condition service_started, which does not wait for readiness. feature_flags.py:23-25 passes a default of 0 to get_integer_value, so flag evaluation before the provider connects falls back to that default. The review states this as a minor startup race, and the source supports it.\"\n    }\n  ]\n}\n```",
+   "cost": 0.23309725,
+   "session": "dc9542ac-ef9b-48ba-97fa-0ac72e488edf"
+  }
+ ]
+}

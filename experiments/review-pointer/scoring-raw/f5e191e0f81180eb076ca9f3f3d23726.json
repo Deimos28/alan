@@ -1,0 +1,364 @@
+{
+ "id": "f5e191e0f81180eb076ca9f3f3d23726",
+ "pr": 457,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "**1. `Consume` is called once, so the accounting consumer stops after the first rebalance.**",
+   "summary": "ConsumerGroup.Consume is called once with no retry loop. After a rebalance it returns nil, StartConsumerGroup returns, and main blocks on ctx.Done() while consuming nothing.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/accountingservice/kafka/consumer.go:37-41 makes a single Consume call and returns. src/accountingservice/main.go:70-74 calls StartConsumerGroup once, then blocks on <-ctx.Done(). The sarama rebalance behaviour is external knowledge, but the review states it and the code matches the claimed pattern. The review gives a concrete loop fix."
+  },
+  {
+   "ordinal": 2,
+   "span": "The consumer group is also never closed (`consumerGroup.Close()` is missing), so on shutdown the member doesn't leave the group cleanly.",
+   "summary": "The consumer group is never closed, so the member does not leave the group cleanly on shutdown.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:27-41 creates consumerGroup and never calls Close() or defers it. main.go has no other close path.",
+   "label": "correct",
+   "label_evidence": "src/accountingservice/kafka/consumer.go:27-41 creates `consumerGroup` with sarama.NewConsumerGroup and calls Consume. It never calls `consumerGroup.Close()`, by defer or otherwise. main.go:70-74 has no close path either. So the member cannot leave the group cleanly on shutdown, as the review says."
+  },
+  {
+   "ordinal": 3,
+   "span": "**2. A nil-pointer panic when the claim channel closes.**",
+   "summary": "`case message := <-claim.Messages()` does not check whether the channel is closed. A closed channel yields a nil message, and message.Value then panics.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:59-61 receives without the ok check and dereferences message.Value at line 61. The review gives a concrete fix (`message, ok := ...; if !ok { return nil }`). Sarama closing Messages() at session end is external knowledge."
+  },
+  {
+   "ordinal": 4,
+   "span": "**3. The checkout service can block forever after Kafka write failures.**",
+   "summary": "sendToPostProcessor sends to Input() and then waits on <-Successes() with no timeout or context check. If a write fails, the error goes to Errors() and nothing arrives on Successes(), so PlaceOrder hangs after payment, shipping and email are done.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/checkoutservice/main.go:478-479 sends to Input() and then blocks on <-Successes(). sendToPostProcessor is called from PlaceOrder at line 264, before the response at line 266. src/checkoutservice/kafka/producer.go:29-33 only logs from Errors(), and Return.Successes is true at line 18. The review proposes select with ctx.Done() and a timeout, or async handling.",
+   "label": "correct",
+   "label_evidence": "src/checkoutservice/main.go:478-479 does `Input() <- &msg` and then `<-Successes()` with no timeout and no ctx check. sendToPostProcessor is called synchronously from PlaceOrder at line 264, before the response is built at line 266. producer.go:18 sets Return.Successes = true. producer.go:29-33 only logs from `Errors()`. If a write fails, nothing arrives on Successes(), so the RPC blocks. The payment, shipping and email steps run earlier in PlaceOrder, so the order has already gone through when it hangs."
+  },
+  {
+   "ordinal": 5,
+   "span": "`Successes()` is also shared across all requests. With concurrent orders, one request can take another request's success message, so the logged offset can belong to a different request.",
+   "summary": "Successes() is a shared channel, so concurrent requests can consume each other's success messages. The only effect is a wrong offset in the log line.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "main.go:479-480 reads from the single producer-wide Successes() channel and logs successMsg.Offset. The review correctly limits the impact to a log line. It gives no specific fix beyond handling success asynchronously."
+  },
+  {
+   "ordinal": 6,
+   "span": "`Input() <- &msg` can also block if the producer is stuck or closed. There is no `producer.Close()` at shutdown, so in-flight messages can be lost.",
+   "summary": "Sending to Input() can block, and the producer is never closed at shutdown, so in-flight messages can be lost.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "The missing producer.Close() is plausible. producer.go returns the producer and main.go:478 uses it, and I did not confirm a close elsewhere. The blocking claim is speculative ('if the producer is stuck or closed') and gives no concrete location or fix."
+  },
+  {
+   "ordinal": 7,
+   "span": "**4. The accounting consumer exits the session on a bad message.**",
+   "summary": "Returning the proto.Unmarshal error ends the claim without marking the message. A poison message stops consumption, or is redelivered forever once the loop is fixed. The review suggests logging, marking and continuing, or a dead-letter path.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:61-64 returns err on Unmarshal failure before MarkMessage at line 67. The review notes the interaction with finding 1."
+  },
+  {
+   "ordinal": 8,
+   "span": "**5. The fraud detection consumer dies on a bad message.**",
+   "summary": "OrderResult.parseFrom throws InvalidProtocolBufferException inside the fold. Nothing catches it, so the poll loop and the service terminate.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "main.kt:36-38 calls OrderResult.parseFrom(record.value()) inside fold within while(true), with no try/catch. The review gives the location and consequence, and the fix (catch the exception) is implied.",
+   "label": "correct",
+   "label_evidence": "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:36-38 calls `OrderResult.parseFrom(record.value())` inside `fold`. The fold sits inside `while (true)` at line 33 and has no try/catch. A malformed payload makes parseFrom throw InvalidProtocolBufferException, which ends the loop and the service."
+  },
+  {
+   "ordinal": 9,
+   "span": "It also has no shutdown hook, so SIGTERM never calls `consumer.close()`. The group only notices after the session timeout, which delays rebalancing.",
+   "summary": "The Kotlin consumer has no shutdown hook, so SIGTERM does not close the consumer and rebalancing is delayed until the session times out.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "main.kt:32-43 uses consumer.use around an infinite loop and registers no shutdown hook or wakeup(). Closing only happens if the loop exits via an exception.",
+   "label": "correct",
+   "label_evidence": "main.kt:32-43 wraps an infinite loop in `consumer.use`. The file has no Runtime shutdown hook, no `wakeup()` call and no signal handling. On SIGTERM the JVM exits without leaving the loop, so the `use` block's close() does not run. The consumer then leaves the group only after the session timeout."
+  },
+  {
+   "ordinal": 10,
+   "span": "**6. Both consumers start from the latest offset.**",
+   "summary": "Neither consumer sets an initial offset policy. Sarama defaults to OffsetNewest and Kafka's auto.offset.reset defaults to latest, so orders published before the group first joins are skipped. The review says this should be a deliberate choice.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:22-25 sets no Consumer.Offsets.Initial. main.kt:16-26 sets no AUTO_OFFSET_RESET_CONFIG. The review hedges that it depends on intent, and the defaults are external knowledge. It names no concrete fix."
+  },
+  {
+   "ordinal": 11,
+   "span": "**Wrong logger in `consumer.go:66`.**",
+   "summary": "consumer.go uses the stdlib log.Printf instead of the injected logrus logger, so JSON logging is bypassed. groupHandler.log is unused, and the `log` parameter shadows the imported package.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "consumer.go:5 imports stdlib log. The parameter `log *logrus.Logger` at line 21 shadows it, and g.log is never used. Line 66 calls log.Printf, which inside ConsumeClaim resolves to the package."
+  },
+  {
+   "ordinal": 12,
+   "span": "`accountingservice/go.mod` pins `otelsarama` v0.36.3 and logrus v1.9.0. `checkoutservice/go.mod` uses v0.36.2 and v1.8.1.",
+   "summary": "Dependency versions differ between the accounting and checkout services (otelsarama and logrus).",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "accountingservice/go.mod:7-8 has logrus v1.9.0 and otelsarama v0.36.3. checkoutservice/go.mod:8-9 has logrus v1.8.1 and otelsarama v0.36.2. The versions are confirmed, but the review shows no concrete risk or fix."
+  },
+  {
+   "ordinal": 13,
+   "span": "`accountingservice/go.mod` lists `google.golang.org/protobuf` as `// indirect`, but `consumer.go:12` imports it directly.",
+   "summary": "go.mod marks google.golang.org/protobuf as indirect even though it is imported directly, so `go mod tidy` would change it. The build still works.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "accountingservice/go.mod:48 has `google.golang.org/protobuf v1.28.0 // indirect`. consumer.go:12 imports google.golang.org/protobuf/proto."
+  },
+  {
+   "ordinal": 14,
+   "span": "`frauddetectionservice/build.gradle.kts` mixes `protobuf-java` 3.21.7 with `protobuf-kotlin` 3.21.8, and it has an unused `protobufVersion = \"3.16.1\"`.",
+   "summary": "The Gradle build mixes protobuf-java 3.21.7 with protobuf-kotlin 3.21.8 and declares an unused protobufVersion of 3.16.1.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "build.gradle.kts:18 sets protobufVersion = \"3.16.1\". Line 29 has protobuf-java:3.21.7, line 43 has protobuf-kotlin:3.21.8, and line 62 uses protoc 3.21.7. I saw no use of the variable in the grep output."
+  },
+  {
+   "ordinal": 15,
+   "span": "**No tracing in the fraud detection consumer.**",
+   "summary": "The producer injects trace context and the accounting consumer wraps its handler with otelsarama, but the Kotlin consumer does neither, so traces break at that hop. The review says this may be intentional.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "checkoutservice/main.go:476 injects the propagator. consumer.go:35 uses otelsarama.WrapConsumerGroupHandler. main.kt has no tracing code.",
+   "label": "wrong",
+   "label_evidence": "The review says the Kotlin consumer has no tracing, so traces break at that hop. src/frauddetectionservice/Dockerfile:18-19 downloads opentelemetry-javaagent.jar and sets `JAVA_TOOL_OPTIONS=-javaagent:/app/opentelemetry-javaagent.jar`. docker-compose.yml:250-255 sets the OTEL_* exporter variables and OTEL_SERVICE_NAME=frauddetectionservice for this service. The Java agent auto-instruments Kafka clients, which is why main.kt needs no tracing code. The Dockerfile and compose file therefore contradict the claim that the consumer has no tracing. The review's remark that the gap 'may be intentional' does not change that. The checkout producer injecting context at main.go:476 and the accounting consumer's otelsarama wrapper are accurate but do not support the claim."
+  },
+  {
+   "ordinal": 16,
+   "span": "**Hard-coded topic name.** `\"orders\"` is duplicated in three services",
+   "summary": "The topic name \"orders\" is hard-coded in three services, so renaming it in one place silently breaks the others.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "producer.go:10, consumer.go:16 and main.kt:12 each hard-code \"orders\"."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"The three \\\"callee not located\\\" interfaces are external library calls... Their source isn't in the repo, so I judged them from how the code uses them, not from their implementations. I did not run or build anything.\" This refers to tool-generated \"callee not located\" output and describes how the review was produced.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "**1. `Consume` is called once, so the accounting consumer stops after the first rebalance.**",
+    "summary": "ConsumerGroup.Consume is called once with no retry loop. After a rebalance it returns nil, StartConsumerGroup returns, and main blocks on ctx.Done() while consuming nothing.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/accountingservice/kafka/consumer.go:37-41 makes a single Consume call and returns. src/accountingservice/main.go:70-74 calls StartConsumerGroup once, then blocks on <-ctx.Done(). The sarama rebalance behaviour is external knowledge, but the review states it and the code matches the claimed pattern. The review gives a concrete loop fix."
+   },
+   {
+    "ordinal": 2,
+    "span": "The consumer group is also never closed (`consumerGroup.Close()` is missing), so on shutdown the member doesn't leave the group cleanly.",
+    "summary": "The consumer group is never closed, so the member does not leave the group cleanly on shutdown.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:27-41 creates consumerGroup and never calls Close() or defers it. main.go has no other close path.",
+    "label": "correct",
+    "label_evidence": "src/accountingservice/kafka/consumer.go:27-41 creates `consumerGroup` with sarama.NewConsumerGroup and calls Consume. It never calls `consumerGroup.Close()`, by defer or otherwise. main.go:70-74 has no close path either. So the member cannot leave the group cleanly on shutdown, as the review says."
+   },
+   {
+    "ordinal": 3,
+    "span": "**2. A nil-pointer panic when the claim channel closes.**",
+    "summary": "`case message := <-claim.Messages()` does not check whether the channel is closed. A closed channel yields a nil message, and message.Value then panics.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:59-61 receives without the ok check and dereferences message.Value at line 61. The review gives a concrete fix (`message, ok := ...; if !ok { return nil }`). Sarama closing Messages() at session end is external knowledge."
+   },
+   {
+    "ordinal": 4,
+    "span": "**3. The checkout service can block forever after Kafka write failures.**",
+    "summary": "sendToPostProcessor sends to Input() and then waits on <-Successes() with no timeout or context check. If a write fails, the error goes to Errors() and nothing arrives on Successes(), so PlaceOrder hangs after payment, shipping and email are done.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/checkoutservice/main.go:478-479 sends to Input() and then blocks on <-Successes(). sendToPostProcessor is called from PlaceOrder at line 264, before the response at line 266. src/checkoutservice/kafka/producer.go:29-33 only logs from Errors(), and Return.Successes is true at line 18. The review proposes select with ctx.Done() and a timeout, or async handling.",
+    "label": "correct",
+    "label_evidence": "src/checkoutservice/main.go:478-479 does `Input() <- &msg` and then `<-Successes()` with no timeout and no ctx check. sendToPostProcessor is called synchronously from PlaceOrder at line 264, before the response is built at line 266. producer.go:18 sets Return.Successes = true. producer.go:29-33 only logs from `Errors()`. If a write fails, nothing arrives on Successes(), so the RPC blocks. The payment, shipping and email steps run earlier in PlaceOrder, so the order has already gone through when it hangs."
+   },
+   {
+    "ordinal": 5,
+    "span": "`Successes()` is also shared across all requests. With concurrent orders, one request can take another request's success message, so the logged offset can belong to a different request.",
+    "summary": "Successes() is a shared channel, so concurrent requests can consume each other's success messages. The only effect is a wrong offset in the log line.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "main.go:479-480 reads from the single producer-wide Successes() channel and logs successMsg.Offset. The review correctly limits the impact to a log line. It gives no specific fix beyond handling success asynchronously."
+   },
+   {
+    "ordinal": 6,
+    "span": "`Input() <- &msg` can also block if the producer is stuck or closed. There is no `producer.Close()` at shutdown, so in-flight messages can be lost.",
+    "summary": "Sending to Input() can block, and the producer is never closed at shutdown, so in-flight messages can be lost.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "The missing producer.Close() is plausible. producer.go returns the producer and main.go:478 uses it, and I did not confirm a close elsewhere. The blocking claim is speculative ('if the producer is stuck or closed') and gives no concrete location or fix."
+   },
+   {
+    "ordinal": 7,
+    "span": "**4. The accounting consumer exits the session on a bad message.**",
+    "summary": "Returning the proto.Unmarshal error ends the claim without marking the message. A poison message stops consumption, or is redelivered forever once the loop is fixed. The review suggests logging, marking and continuing, or a dead-letter path.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:61-64 returns err on Unmarshal failure before MarkMessage at line 67. The review notes the interaction with finding 1."
+   },
+   {
+    "ordinal": 8,
+    "span": "**5. The fraud detection consumer dies on a bad message.**",
+    "summary": "OrderResult.parseFrom throws InvalidProtocolBufferException inside the fold. Nothing catches it, so the poll loop and the service terminate.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "main.kt:36-38 calls OrderResult.parseFrom(record.value()) inside fold within while(true), with no try/catch. The review gives the location and consequence, and the fix (catch the exception) is implied.",
+    "label": "correct",
+    "label_evidence": "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:36-38 calls `OrderResult.parseFrom(record.value())` inside `fold`. The fold sits inside `while (true)` at line 33 and has no try/catch. A malformed payload makes parseFrom throw InvalidProtocolBufferException, which ends the loop and the service."
+   },
+   {
+    "ordinal": 9,
+    "span": "It also has no shutdown hook, so SIGTERM never calls `consumer.close()`. The group only notices after the session timeout, which delays rebalancing.",
+    "summary": "The Kotlin consumer has no shutdown hook, so SIGTERM does not close the consumer and rebalancing is delayed until the session times out.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "main.kt:32-43 uses consumer.use around an infinite loop and registers no shutdown hook or wakeup(). Closing only happens if the loop exits via an exception.",
+    "label": "correct",
+    "label_evidence": "main.kt:32-43 wraps an infinite loop in `consumer.use`. The file has no Runtime shutdown hook, no `wakeup()` call and no signal handling. On SIGTERM the JVM exits without leaving the loop, so the `use` block's close() does not run. The consumer then leaves the group only after the session timeout."
+   },
+   {
+    "ordinal": 10,
+    "span": "**6. Both consumers start from the latest offset.**",
+    "summary": "Neither consumer sets an initial offset policy. Sarama defaults to OffsetNewest and Kafka's auto.offset.reset defaults to latest, so orders published before the group first joins are skipped. The review says this should be a deliberate choice.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:22-25 sets no Consumer.Offsets.Initial. main.kt:16-26 sets no AUTO_OFFSET_RESET_CONFIG. The review hedges that it depends on intent, and the defaults are external knowledge. It names no concrete fix."
+   },
+   {
+    "ordinal": 11,
+    "span": "**Wrong logger in `consumer.go:66`.**",
+    "summary": "consumer.go uses the stdlib log.Printf instead of the injected logrus logger, so JSON logging is bypassed. groupHandler.log is unused, and the `log` parameter shadows the imported package.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "consumer.go:5 imports stdlib log. The parameter `log *logrus.Logger` at line 21 shadows it, and g.log is never used. Line 66 calls log.Printf, which inside ConsumeClaim resolves to the package."
+   },
+   {
+    "ordinal": 12,
+    "span": "`accountingservice/go.mod` pins `otelsarama` v0.36.3 and logrus v1.9.0. `checkoutservice/go.mod` uses v0.36.2 and v1.8.1.",
+    "summary": "Dependency versions differ between the accounting and checkout services (otelsarama and logrus).",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "accountingservice/go.mod:7-8 has logrus v1.9.0 and otelsarama v0.36.3. checkoutservice/go.mod:8-9 has logrus v1.8.1 and otelsarama v0.36.2. The versions are confirmed, but the review shows no concrete risk or fix."
+   },
+   {
+    "ordinal": 13,
+    "span": "`accountingservice/go.mod` lists `google.golang.org/protobuf` as `// indirect`, but `consumer.go:12` imports it directly.",
+    "summary": "go.mod marks google.golang.org/protobuf as indirect even though it is imported directly, so `go mod tidy` would change it. The build still works.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "accountingservice/go.mod:48 has `google.golang.org/protobuf v1.28.0 // indirect`. consumer.go:12 imports google.golang.org/protobuf/proto."
+   },
+   {
+    "ordinal": 14,
+    "span": "`frauddetectionservice/build.gradle.kts` mixes `protobuf-java` 3.21.7 with `protobuf-kotlin` 3.21.8, and it has an unused `protobufVersion = \"3.16.1\"`.",
+    "summary": "The Gradle build mixes protobuf-java 3.21.7 with protobuf-kotlin 3.21.8 and declares an unused protobufVersion of 3.16.1.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "build.gradle.kts:18 sets protobufVersion = \"3.16.1\". Line 29 has protobuf-java:3.21.7, line 43 has protobuf-kotlin:3.21.8, and line 62 uses protoc 3.21.7. I saw no use of the variable in the grep output."
+   },
+   {
+    "ordinal": 15,
+    "span": "**No tracing in the fraud detection consumer.**",
+    "summary": "The producer injects trace context and the accounting consumer wraps its handler with otelsarama, but the Kotlin consumer does neither, so traces break at that hop. The review says this may be intentional.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "checkoutservice/main.go:476 injects the propagator. consumer.go:35 uses otelsarama.WrapConsumerGroupHandler. main.kt has no tracing code.",
+    "label": "wrong",
+    "label_evidence": "The review says the Kotlin consumer has no tracing, so traces break at that hop. src/frauddetectionservice/Dockerfile:18-19 downloads opentelemetry-javaagent.jar and sets `JAVA_TOOL_OPTIONS=-javaagent:/app/opentelemetry-javaagent.jar`. docker-compose.yml:250-255 sets the OTEL_* exporter variables and OTEL_SERVICE_NAME=frauddetectionservice for this service. The Java agent auto-instruments Kafka clients, which is why main.kt needs no tracing code. The Dockerfile and compose file therefore contradict the claim that the consumer has no tracing. The review's remark that the gap 'may be intentional' does not change that. The checkout producer injecting context at main.go:476 and the accounting consumer's otelsarama wrapper are accurate but do not support the claim."
+   },
+   {
+    "ordinal": 16,
+    "span": "**Hard-coded topic name.** `\"orders\"` is duplicated in three services",
+    "summary": "The topic name \"orders\" is hard-coded in three services, so renaming it in one place silently breaks the others.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "producer.go:10, consumer.go:16 and main.kt:12 each hard-code \"orders\"."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"The three \\\"callee not located\\\" interfaces are external library calls... Their source isn't in the repo, so I judged them from how the code uses them, not from their implementations. I did not run or build anything.\" This refers to tool-generated \"callee not located\" output and describes how the review was produced."
+ },
+ "sampled": [
+  2,
+  4,
+  8,
+  9,
+  15
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #457. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467671.807661,
+    "elapsed_ms": 56032,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"**1. `Consume` is called once, so the accounting consumer stops after the first rebalance.**\",\n      \"summary\": \"ConsumerGroup.Consume is called once with no retry loop. After a rebalance it returns nil, StartConsumerGroup returns, and main blocks on ctx.Done() while consuming nothing.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/accountingservice/kafka/consumer.go:37-41 makes a single Consume call and returns. src/accountingservice/main.go:70-74 calls StartConsumerGroup once, then blocks on <-ctx.Done(). The sarama rebalance behaviour is external knowledge, but the review states it and the code matches the claimed pattern. The review gives a concrete loop fix.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The consumer group is also never closed (`consumerGroup.Close()` is missing), so on shutdown the member doesn't leave the group cleanly.\",\n      \"summary\": \"The consumer group is never closed, so the member does not leave the group cleanly on shutdown.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:27-41 creates consumerGroup and never calls Close() or defers it. main.go has no other close path.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"**2. A nil-pointer panic when the claim channel closes.**\",\n      \"summary\": \"`case message := <-claim.Messages()` does not check whether the channel is closed. A closed channel yields a nil message, and message.Value then panics.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:59-61 receives without the ok check and dereferences message.Value at line 61. The review gives a concrete fix (`message, ok := ...; if !ok { return nil }`). Sarama closing Messages() at session end is external knowledge.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"**3. The checkout service can block forever after Kafka write failures.**\",\n      \"summary\": \"sendToPostProcessor sends to Input() and then waits on <-Successes() with no timeout or context check. If a write fails, the error goes to Errors() and nothing arrives on Successes(), so PlaceOrder hangs after payment, shipping and email are done.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/checkoutservice/main.go:478-479 sends to Input() and then blocks on <-Successes(). sendToPostProcessor is called from PlaceOrder at line 264, before the response at line 266. src/checkoutservice/kafka/producer.go:29-33 only logs from Errors(), and Return.Successes is true at line 18. The review proposes select with ctx.Done() and a timeout, or async handling.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"`Successes()` is also shared across all requests. With concurrent orders, one request can take another request's success message, so the logged offset can belong to a different request.\",\n      \"summary\": \"Successes() is a shared channel, so concurrent requests can consume each other's success messages. The only effect is a wrong offset in the log line.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"main.go:479-480 reads from the single producer-wide Successes() channel and logs successMsg.Offset. The review correctly limits the impact to a log line. It gives no specific fix beyond handling success asynchronously.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"`Input() <- &msg` can also block if the producer is stuck or closed. There is no `producer.Close()` at shutdown, so in-flight messages can be lost.\",\n      \"summary\": \"Sending to Input() can block, and the producer is never closed at shutdown, so in-flight messages can be lost.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The missing producer.Close() is plausible. producer.go returns the producer and main.go:478 uses it, and I did not confirm a close elsewhere. The blocking claim is speculative ('if the producer is stuck or closed') and gives no concrete location or fix.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"**4. The accounting consumer exits the session on a bad message.**\",\n      \"summary\": \"Returning the proto.Unmarshal error ends the claim without marking the message. A poison message stops consumption, or is redelivered forever once the loop is fixed. The review suggests logging, marking and continuing, or a dead-letter path.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:61-64 returns err on Unmarshal failure before MarkMessage at line 67. The review notes the interaction with finding 1.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"**5. The fraud detection consumer dies on a bad message.**\",\n      \"summary\": \"OrderResult.parseFrom throws InvalidProtocolBufferException inside the fold. Nothing catches it, so the poll loop and the service terminate.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"main.kt:36-38 calls OrderResult.parseFrom(record.value()) inside fold within while(true), with no try/catch. The review gives the location and consequence, and the fix (catch the exception) is implied.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"It also has no shutdown hook, so SIGTERM never calls `consumer.close()`. The group only notices after the session timeout, which delays rebalancing.\",\n      \"summary\": \"The Kotlin consumer has no shutdown hook, so SIGTERM does not close the consumer and rebalancing is delayed until the session times out.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"main.kt:32-43 uses consumer.use around an infinite loop and registers no shutdown hook or wakeup(). Closing only happens if the loop exits via an exception.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"**6. Both consumers start from the latest offset.**\",\n      \"summary\": \"Neither consumer sets an initial offset policy. Sarama defaults to OffsetNewest and Kafka's auto.offset.reset defaults to latest, so orders published before the group first joins are skipped. The review says this should be a deliberate choice.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:22-25 sets no Consumer.Offsets.Initial. main.kt:16-26 sets no AUTO_OFFSET_RESET_CONFIG. The review hedges that it depends on intent, and the defaults are external knowledge. It names no concrete fix.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"**Wrong logger in `consumer.go:66`.**\",\n      \"summary\": \"consumer.go uses the stdlib log.Printf instead of the injected logrus logger, so JSON logging is bypassed. groupHandler.log is unused, and the `log` parameter shadows the imported package.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"consumer.go:5 imports stdlib log. The parameter `log *logrus.Logger` at line 21 shadows it, and g.log is never used. Line 66 calls log.Printf, which inside ConsumeClaim resolves to the package.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"`accountingservice/go.mod` pins `otelsarama` v0.36.3 and logrus v1.9.0. `checkoutservice/go.mod` uses v0.36.2 and v1.8.1.\",\n      \"summary\": \"Dependency versions differ between the accounting and checkout services (otelsarama and logrus).\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"accountingservice/go.mod:7-8 has logrus v1.9.0 and otelsarama v0.36.3. checkoutservice/go.mod:8-9 has logrus v1.8.1 and otelsarama v0.36.2. The versions are confirmed, but the review shows no concrete risk or fix.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"`accountingservice/go.mod` lists `google.golang.org/protobuf` as `// indirect`, but `consumer.go:12` imports it directly.\",\n      \"summary\": \"go.mod marks google.golang.org/protobuf as indirect even though it is imported directly, so `go mod tidy` would change it. The build still works.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"accountingservice/go.mod:48 has `google.golang.org/protobuf v1.28.0 // indirect`. consumer.go:12 imports google.golang.org/protobuf/proto.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"span\": \"`frauddetectionservice/build.gradle.kts` mixes `protobuf-java` 3.21.7 with `protobuf-kotlin` 3.21.8, and it has an unused `protobufVersion = \\\"3.16.1\\\"`.\",\n      \"summary\": \"The Gradle build mixes protobuf-java 3.21.7 with protobuf-kotlin 3.21.8 and declares an unused protobufVersion of 3.16.1.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"build.gradle.kts:18 sets protobufVersion = \\\"3.16.1\\\". Line 29 has protobuf-java:3.21.7, line 43 has protobuf-kotlin:3.21.8, and line 62 uses protoc 3.21.7. I saw no use of the variable in the grep output.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"span\": \"**No tracing in the fraud detection consumer.**\",\n      \"summary\": \"The producer injects trace context and the accounting consumer wraps its handler with otelsarama, but the Kotlin consumer does neither, so traces break at that hop. The review says this may be intentional.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"checkoutservice/main.go:476 injects the propagator. consumer.go:35 uses otelsarama.WrapConsumerGroupHandler. main.kt has no tracing code.\"\n    },\n    {\n      \"ordinal\": 16,\n      \"span\": \"**Hard-coded topic name.** `\\\"orders\\\"` is duplicated in three services\",\n      \"summary\": \"The topic name \\\"orders\\\" is hard-coded in three services, so renaming it in one place silently breaks the others.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"producer.go:10, consumer.go:16 and main.kt:12 each hard-code \\\"orders\\\".\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"The three \\\\\\\"callee not located\\\\\\\" interfaces are external library calls... Their source isn't in the repo, so I judged them from how the code uses them, not from their implementations. I did not run or build anything.\\\" This refers to tool-generated \\\"callee not located\\\" output and describes how the review was produced.\"\n}\n```",
+   "cost": 0.312776,
+   "session": "4f087298-d44e-448e-9ab7-2db4bfffae00"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [2, 4, 8, 9, 15] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467727.8402188,
+    "elapsed_ms": 18107,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"src/accountingservice/kafka/consumer.go:27-41 creates `consumerGroup` with sarama.NewConsumerGroup and calls Consume. It never calls `consumerGroup.Close()`, by defer or otherwise. main.go:70-74 has no close path either. So the member cannot leave the group cleanly on shutdown, as the review says.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"label\": \"correct\",\n      \"evidence\": \"src/checkoutservice/main.go:478-479 does `Input() <- &msg` and then `<-Successes()` with no timeout and no ctx check. sendToPostProcessor is called synchronously from PlaceOrder at line 264, before the response is built at line 266. producer.go:18 sets Return.Successes = true. producer.go:29-33 only logs from `Errors()`. If a write fails, nothing arrives on Successes(), so the RPC blocks. The payment, shipping and email steps run earlier in PlaceOrder, so the order has already gone through when it hangs.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:36-38 calls `OrderResult.parseFrom(record.value())` inside `fold`. The fold sits inside `while (true)` at line 33 and has no try/catch. A malformed payload makes parseFrom throw InvalidProtocolBufferException, which ends the loop and the service.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"label\": \"correct\",\n      \"evidence\": \"main.kt:32-43 wraps an infinite loop in `consumer.use`. The file has no Runtime shutdown hook, no `wakeup()` call and no signal handling. On SIGTERM the JVM exits without leaving the loop, so the `use` block's close() does not run. The consumer then leaves the group only after the session timeout.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"label\": \"wrong\",\n      \"evidence\": \"The review says the Kotlin consumer has no tracing, so traces break at that hop. src/frauddetectionservice/Dockerfile:18-19 downloads opentelemetry-javaagent.jar and sets `JAVA_TOOL_OPTIONS=-javaagent:/app/opentelemetry-javaagent.jar`. docker-compose.yml:250-255 sets the OTEL_* exporter variables and OTEL_SERVICE_NAME=frauddetectionservice for this service. The Java agent auto-instruments Kafka clients, which is why main.kt needs no tracing code. The Dockerfile and compose file therefore contradict the claim that the consumer has no tracing. The review's remark that the gap 'may be intentional' does not change that. The checkout producer injecting context at main.go:476 and the accounting consumer's otelsarama wrapper are accurate but do not support the claim.\"\n    }\n  ]\n}\n```",
+   "cost": 0.17980225,
+   "session": "4f087298-d44e-448e-9ab7-2db4bfffae00"
+  }
+ ]
+}

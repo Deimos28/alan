@@ -1,0 +1,490 @@
+{
+ "id": "fcf21adcefeec896c9c07396bf51039b",
+ "pr": 2663,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "Recommendation cache-failure path calls the wrong RPC",
+   "summary": "recommendation_server.py:84 calls GetProduct with an Empty request and reads .products. It should call ListProducts, as line 95 does. The recommendationCacheFailure scenario would fail with an RPC error.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/recommendation/recommendation_server.py:84 has GetProduct(demo_pb2.Empty()) and line 95 has ListProducts. Not checked in this pass: the proto and the catalog main.go behavior.",
+   "label": "correct",
+   "label_evidence": "recommendation_server.py:84 calls product_catalog_stub.GetProduct(demo_pb2.Empty()) and line 95 calls ListProducts. pb/demo.proto:73 defines GetProduct(GetProductRequest) returns (Product), so there is no .products field. ListProducts(Empty) returns ListProductsResponse with repeated products (proto:72, 89-91). In product-catalog/main.go, GetProduct searches by req.Id. An empty id finds no match and returns codes.NotFound (main.go:345-349), while ListProducts at line 314 returns the catalog. The stated risk is confirmed."
+  },
+  {
+   "ordinal": 2,
+   "span": "The \"no reviews\" case in the average score crashes",
+   "summary": "SELECT AVG(score) always returns one row, so records is [(None,)] and the else branch is dead. f\"{average_score:.1f}\" then raises TypeError for a product with no reviews or an unknown id. The result is a gRPC UNKNOWN error and a frontend 500.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/product-reviews/database.py:64-81 matches the description. records is truthy, and None is formatted with :.1f. Not checked in this pass: the frontend handler lacking try/catch.",
+   "label": "correct",
+   "label_evidence": "database.py:64 runs SELECT AVG(score), which always returns one row. For no matching reviews that row is (None,), so `if records:` at line 73 is truthy and the else branch at 76-78 is dead. Line 81, f\"{average_score:.1f}\", then raises TypeError on None, and line 83-84 re-raises it. The downstream claims about gRPC UNKNOWN and the frontend 500 were not checked, but the core defect is confirmed."
+  },
+  {
+   "ordinal": 3,
+   "span": "The rate-limit flag only works for some questions",
+   "summary": "The mock returns 429 only after the question passes the summarize/tool-result checks. For the \"What age(s)\" and \"negative reviews\" prompts it returns 200 canned text, so the llmRateLimitError flag has no effect for those two prompts.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:100-108 returns canned 200 responses before the rate-limit check at line 120. Not checked in this pass: the product_reviews_server.py fall-through."
+  },
+  {
+   "ordinal": 4,
+   "span": "The early return at line 201 also skips the `app_ai_assistant_counter` metric at line 308.",
+   "summary": "The rate-limit early return skips the app_ai_assistant_counter metric increment.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not checked in this pass: product_reviews_server.py lines 201 and 308."
+  },
+  {
+   "ordinal": 5,
+   "span": "LLM errors on the normal path are not recorded on the span",
+   "summary": "Only the rate-limit branch records the exception or sets an error status. A real LLM or network failure goes to the client as UNKNOWN without being recorded on the span.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not checked in this pass: product_reviews_server.py:218, 292. This is an observability concern."
+  },
+  {
+   "ordinal": 6,
+   "span": "An unexpected tool name raises at line 257 and aborts the request.",
+   "summary": "An unexpected tool name from the model raises an exception and aborts the whole request.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not checked in this pass: product_reviews_server.py:257. There is no concrete fix."
+  },
+  {
+   "ordinal": 7,
+   "span": "`load_product_review_summaries` returns `None` on `FileNotFoundError` or other errors (lines 50-55). `generate_response` then fails on `.get` at line 69.",
+   "summary": "If the summaries file is missing, the loader returns None. generate_response then fails on None.get, so the mock returns 500.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:50-55 returns None implicitly, and line 69 calls product_review_summaries.get. The mock does not require the file to be missing in normal use."
+  },
+  {
+   "ordinal": 8,
+   "span": "An unknown product id gives `response_text=None`, so `response_text.split()` at line 186 raises.",
+   "summary": "For an unknown product id, generate_response returns None. build_response then calls None.split() and the mock returns 500.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:164-166 and 186 match the description. The review cites line 186 for completion_tokens, which is correct."
+  },
+  {
+   "ordinal": 9,
+   "span": "`parse_product_id` raises `ValueError` (line 84) when the id is not matched.",
+   "summary": "parse_product_id raises ValueError when no product ID pattern matches, so the mock returns 500 for such input.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:75-84 raises ValueError. Line 111 calls it without handling."
+  },
+  {
+   "ordinal": 10,
+   "span": "Line 156 sends `completion_tokens` as the string `\"0\"`.",
+   "summary": "The tool-call mock response sends completion_tokens as the string \"0\". This is a type inconsistency that probably works with lax parsing.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:156 has \"completion_tokens\": \"0\". The review states its uncertainty about the openai client."
+  },
+  {
+   "ordinal": 11,
+   "span": "The mock only ever requests `fetch_product_reviews` (line 147), so the `fetch_product_info` path",
+   "summary": "The mock only requests fetch_product_reviews, so the fetch_product_info tool path is never exercised in the default setup.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "tree/src/llm/app.py:147 hard-codes fetch_product_reviews. This is a test-coverage observation, not a defect."
+  },
+  {
+   "ordinal": 12,
+   "span": "The mock runs Flask with `debug=True` on `0.0.0.0`",
+   "summary": "The mock exposes the Werkzeug debugger on all interfaces and starts the reloader child process. With the 50M container memory limit, it may hit that limit.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:222 has app.run(host='0.0.0.0', port=8000, debug=True). Not checked in this pass: the docker-compose memory limit."
+  },
+  {
+   "ordinal": 13,
+   "span": "Module globals exist only under `__main__`",
+   "summary": "logger, tracer, product_review_svc_metrics and product_catalog_stub are defined only under __main__ in product_reviews_server.py. Importing the module for a unit test would raise NameError.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not checked in this pass: product_reviews_server.py:332-377."
+  },
+  {
+   "ordinal": 14,
+   "span": "The health `Watch` method is wrong",
+   "summary": "Watch is server-streaming but returns a single message instead of yielding. A client calling Watch gets an error. The same pattern is in recommendation_server.py.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not checked in this pass: product_reviews_server.py:113-115 and recommendation_server.py:62-64. The review notes it found no caller.",
+   "label": "correct",
+   "label_evidence": "product_reviews_server.py:113-115 and recommendation_server.py:62-64 both define Watch as a plain method that returns a single HealthCheckResponse with UNIMPLEMENTED. It does not yield, and the standard gRPC health Watch is server-streaming, so returning a non-iterator message is a real defect. The review limits the claim to clients that call Watch and says it found no caller."
+  },
+  {
+   "ordinal": 15,
+   "span": "The description says \"Executes a SQL query\", but the query is parameterized",
+   "summary": "The tool description is misleading because it says it executes a SQL query. The query is parameterized, so there is no SQL injection.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "Not checked in this pass: product_reviews_server.py:58 and database.py:37, 40. This is a description wording issue and the review says no vulnerability exists.",
+   "label": "correct",
+   "label_evidence": "product_reviews_server.py:58 describes the tool as \"Executes a SQL query to retrieve reviews for a particular product.\" database.py:37 and 40 use a parameterized query (`WHERE product_id= %s` with a tuple argument), so the no-SQL-injection statement is accurate. The wording point about the description is a valid but minor observation."
+  },
+  {
+   "ordinal": 16,
+   "span": "The model chooses `product_id`, so a prompt injection could make it fetch another product's reviews.",
+   "summary": "The LLM-supplied product_id is not checked, so a prompt injection could fetch another product's reviews. The review says this is low impact for a demo.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not checked in this pass: product_reviews_server.py:244-247. The claim is speculative and the review calls it low impact."
+  },
+  {
+   "ordinal": 17,
+   "span": "Shipping JSON contract is fragile for Go callers",
+   "summary": "Go marshals pb.Address and pb.CartItem with omitempty protobuf JSON tags, while Rust requires non-Option fields. Empty or zero values such as an empty state or quantity 0 would fail deserialization in get_quote or ship_order. The review says it did not confirm the generated tags.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not checked in this pass: checkout/main.go:455-458, 575-578 and shipping_types.rs:8-21. The review admits the tags were not confirmed."
+  },
+  {
+   "ordinal": 18,
+   "span": "Error messages at `main.go:470` and `590` say \"email service\" in the shipping paths, which looks like a copy-paste.",
+   "summary": "The shipping error messages in checkout main.go say \"email service\", which looks like a copy-paste error.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not checked in this pass: checkout/main.go:470 and 590. This is a message-accuracy issue only."
+  },
+  {
+   "ordinal": 19,
+   "span": "`frontend` receives `PRODUCT_REVIEWS_ADDR` (line 291) but does not `depends_on` `product-reviews`.",
+   "summary": "The frontend service in docker-compose has no depends_on for product-reviews even though it receives PRODUCT_REVIEWS_ADDR.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not checked in this pass: docker-compose.yml:291, 304-326. This is a minor startup-ordering issue.",
+   "label": "correct",
+   "label_evidence": "docker-compose.yml:291 passes PRODUCT_REVIEWS_ADDR to frontend. The frontend depends_on list (lines 304-326) names ad, cart, checkout, currency, product-catalog, quote, recommendation, shipping, otel-collector, image-provider and flagd, and does not include product-reviews. The claim is accurate and stated at its minor certainty."
+  },
+  {
+   "ordinal": 20,
+   "span": "`product-reviews` has a 100M limit for Python, OTel auto-instrumentation, openai and psycopg2, which is tight.",
+   "summary": "The 100M memory limit for product-reviews may be too tight.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not checked in this pass: docker-compose.yml. The claim is speculative and gives no measurement."
+  },
+  {
+   "ordinal": 21,
+   "span": "It waits on `postgresql` only with `service_started`, not healthy.",
+   "summary": "product-reviews waits on postgresql with service_started rather than a healthy condition. The review says this is mostly fine because connections are per request.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "Not checked in this pass: docker-compose.yml. The review itself downplays the risk."
+  },
+  {
+   "ordinal": 22,
+   "span": "`ProductReviews.tsx:21-24`: a non-numeric `averageScore` becomes `NaN` and renders \"NaN\".",
+   "summary": "A non-numeric averageScore becomes NaN and renders as \"NaN\" in the frontend.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not checked in this pass: ProductReviews.tsx:21-24."
+  },
+  {
+   "ordinal": 23,
+   "span": "`question` is not validated, so an undefined body field becomes a gRPC serialization error.",
+   "summary": "The product-ask-ai-assistant API handler does not validate question, so an undefined body field becomes a gRPC serialization error.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not checked in this pass: pages/api/product-ask-ai-assistant/[productId]/index.ts:16-18."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "I didn't run anything, so everything below comes from reading the files.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "Recommendation cache-failure path calls the wrong RPC",
+    "summary": "recommendation_server.py:84 calls GetProduct with an Empty request and reads .products. It should call ListProducts, as line 95 does. The recommendationCacheFailure scenario would fail with an RPC error.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/recommendation/recommendation_server.py:84 has GetProduct(demo_pb2.Empty()) and line 95 has ListProducts. Not checked in this pass: the proto and the catalog main.go behavior.",
+    "label": "correct",
+    "label_evidence": "recommendation_server.py:84 calls product_catalog_stub.GetProduct(demo_pb2.Empty()) and line 95 calls ListProducts. pb/demo.proto:73 defines GetProduct(GetProductRequest) returns (Product), so there is no .products field. ListProducts(Empty) returns ListProductsResponse with repeated products (proto:72, 89-91). In product-catalog/main.go, GetProduct searches by req.Id. An empty id finds no match and returns codes.NotFound (main.go:345-349), while ListProducts at line 314 returns the catalog. The stated risk is confirmed."
+   },
+   {
+    "ordinal": 2,
+    "span": "The \"no reviews\" case in the average score crashes",
+    "summary": "SELECT AVG(score) always returns one row, so records is [(None,)] and the else branch is dead. f\"{average_score:.1f}\" then raises TypeError for a product with no reviews or an unknown id. The result is a gRPC UNKNOWN error and a frontend 500.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/product-reviews/database.py:64-81 matches the description. records is truthy, and None is formatted with :.1f. Not checked in this pass: the frontend handler lacking try/catch.",
+    "label": "correct",
+    "label_evidence": "database.py:64 runs SELECT AVG(score), which always returns one row. For no matching reviews that row is (None,), so `if records:` at line 73 is truthy and the else branch at 76-78 is dead. Line 81, f\"{average_score:.1f}\", then raises TypeError on None, and line 83-84 re-raises it. The downstream claims about gRPC UNKNOWN and the frontend 500 were not checked, but the core defect is confirmed."
+   },
+   {
+    "ordinal": 3,
+    "span": "The rate-limit flag only works for some questions",
+    "summary": "The mock returns 429 only after the question passes the summarize/tool-result checks. For the \"What age(s)\" and \"negative reviews\" prompts it returns 200 canned text, so the llmRateLimitError flag has no effect for those two prompts.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:100-108 returns canned 200 responses before the rate-limit check at line 120. Not checked in this pass: the product_reviews_server.py fall-through."
+   },
+   {
+    "ordinal": 4,
+    "span": "The early return at line 201 also skips the `app_ai_assistant_counter` metric at line 308.",
+    "summary": "The rate-limit early return skips the app_ai_assistant_counter metric increment.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not checked in this pass: product_reviews_server.py lines 201 and 308."
+   },
+   {
+    "ordinal": 5,
+    "span": "LLM errors on the normal path are not recorded on the span",
+    "summary": "Only the rate-limit branch records the exception or sets an error status. A real LLM or network failure goes to the client as UNKNOWN without being recorded on the span.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not checked in this pass: product_reviews_server.py:218, 292. This is an observability concern."
+   },
+   {
+    "ordinal": 6,
+    "span": "An unexpected tool name raises at line 257 and aborts the request.",
+    "summary": "An unexpected tool name from the model raises an exception and aborts the whole request.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not checked in this pass: product_reviews_server.py:257. There is no concrete fix."
+   },
+   {
+    "ordinal": 7,
+    "span": "`load_product_review_summaries` returns `None` on `FileNotFoundError` or other errors (lines 50-55). `generate_response` then fails on `.get` at line 69.",
+    "summary": "If the summaries file is missing, the loader returns None. generate_response then fails on None.get, so the mock returns 500.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:50-55 returns None implicitly, and line 69 calls product_review_summaries.get. The mock does not require the file to be missing in normal use."
+   },
+   {
+    "ordinal": 8,
+    "span": "An unknown product id gives `response_text=None`, so `response_text.split()` at line 186 raises.",
+    "summary": "For an unknown product id, generate_response returns None. build_response then calls None.split() and the mock returns 500.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:164-166 and 186 match the description. The review cites line 186 for completion_tokens, which is correct."
+   },
+   {
+    "ordinal": 9,
+    "span": "`parse_product_id` raises `ValueError` (line 84) when the id is not matched.",
+    "summary": "parse_product_id raises ValueError when no product ID pattern matches, so the mock returns 500 for such input.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:75-84 raises ValueError. Line 111 calls it without handling."
+   },
+   {
+    "ordinal": 10,
+    "span": "Line 156 sends `completion_tokens` as the string `\"0\"`.",
+    "summary": "The tool-call mock response sends completion_tokens as the string \"0\". This is a type inconsistency that probably works with lax parsing.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:156 has \"completion_tokens\": \"0\". The review states its uncertainty about the openai client."
+   },
+   {
+    "ordinal": 11,
+    "span": "The mock only ever requests `fetch_product_reviews` (line 147), so the `fetch_product_info` path",
+    "summary": "The mock only requests fetch_product_reviews, so the fetch_product_info tool path is never exercised in the default setup.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "tree/src/llm/app.py:147 hard-codes fetch_product_reviews. This is a test-coverage observation, not a defect."
+   },
+   {
+    "ordinal": 12,
+    "span": "The mock runs Flask with `debug=True` on `0.0.0.0`",
+    "summary": "The mock exposes the Werkzeug debugger on all interfaces and starts the reloader child process. With the 50M container memory limit, it may hit that limit.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:222 has app.run(host='0.0.0.0', port=8000, debug=True). Not checked in this pass: the docker-compose memory limit."
+   },
+   {
+    "ordinal": 13,
+    "span": "Module globals exist only under `__main__`",
+    "summary": "logger, tracer, product_review_svc_metrics and product_catalog_stub are defined only under __main__ in product_reviews_server.py. Importing the module for a unit test would raise NameError.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not checked in this pass: product_reviews_server.py:332-377."
+   },
+   {
+    "ordinal": 14,
+    "span": "The health `Watch` method is wrong",
+    "summary": "Watch is server-streaming but returns a single message instead of yielding. A client calling Watch gets an error. The same pattern is in recommendation_server.py.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not checked in this pass: product_reviews_server.py:113-115 and recommendation_server.py:62-64. The review notes it found no caller.",
+    "label": "correct",
+    "label_evidence": "product_reviews_server.py:113-115 and recommendation_server.py:62-64 both define Watch as a plain method that returns a single HealthCheckResponse with UNIMPLEMENTED. It does not yield, and the standard gRPC health Watch is server-streaming, so returning a non-iterator message is a real defect. The review limits the claim to clients that call Watch and says it found no caller."
+   },
+   {
+    "ordinal": 15,
+    "span": "The description says \"Executes a SQL query\", but the query is parameterized",
+    "summary": "The tool description is misleading because it says it executes a SQL query. The query is parameterized, so there is no SQL injection.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "Not checked in this pass: product_reviews_server.py:58 and database.py:37, 40. This is a description wording issue and the review says no vulnerability exists.",
+    "label": "correct",
+    "label_evidence": "product_reviews_server.py:58 describes the tool as \"Executes a SQL query to retrieve reviews for a particular product.\" database.py:37 and 40 use a parameterized query (`WHERE product_id= %s` with a tuple argument), so the no-SQL-injection statement is accurate. The wording point about the description is a valid but minor observation."
+   },
+   {
+    "ordinal": 16,
+    "span": "The model chooses `product_id`, so a prompt injection could make it fetch another product's reviews.",
+    "summary": "The LLM-supplied product_id is not checked, so a prompt injection could fetch another product's reviews. The review says this is low impact for a demo.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not checked in this pass: product_reviews_server.py:244-247. The claim is speculative and the review calls it low impact."
+   },
+   {
+    "ordinal": 17,
+    "span": "Shipping JSON contract is fragile for Go callers",
+    "summary": "Go marshals pb.Address and pb.CartItem with omitempty protobuf JSON tags, while Rust requires non-Option fields. Empty or zero values such as an empty state or quantity 0 would fail deserialization in get_quote or ship_order. The review says it did not confirm the generated tags.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not checked in this pass: checkout/main.go:455-458, 575-578 and shipping_types.rs:8-21. The review admits the tags were not confirmed."
+   },
+   {
+    "ordinal": 18,
+    "span": "Error messages at `main.go:470` and `590` say \"email service\" in the shipping paths, which looks like a copy-paste.",
+    "summary": "The shipping error messages in checkout main.go say \"email service\", which looks like a copy-paste error.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not checked in this pass: checkout/main.go:470 and 590. This is a message-accuracy issue only."
+   },
+   {
+    "ordinal": 19,
+    "span": "`frontend` receives `PRODUCT_REVIEWS_ADDR` (line 291) but does not `depends_on` `product-reviews`.",
+    "summary": "The frontend service in docker-compose has no depends_on for product-reviews even though it receives PRODUCT_REVIEWS_ADDR.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not checked in this pass: docker-compose.yml:291, 304-326. This is a minor startup-ordering issue.",
+    "label": "correct",
+    "label_evidence": "docker-compose.yml:291 passes PRODUCT_REVIEWS_ADDR to frontend. The frontend depends_on list (lines 304-326) names ad, cart, checkout, currency, product-catalog, quote, recommendation, shipping, otel-collector, image-provider and flagd, and does not include product-reviews. The claim is accurate and stated at its minor certainty."
+   },
+   {
+    "ordinal": 20,
+    "span": "`product-reviews` has a 100M limit for Python, OTel auto-instrumentation, openai and psycopg2, which is tight.",
+    "summary": "The 100M memory limit for product-reviews may be too tight.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not checked in this pass: docker-compose.yml. The claim is speculative and gives no measurement."
+   },
+   {
+    "ordinal": 21,
+    "span": "It waits on `postgresql` only with `service_started`, not healthy.",
+    "summary": "product-reviews waits on postgresql with service_started rather than a healthy condition. The review says this is mostly fine because connections are per request.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "Not checked in this pass: docker-compose.yml. The review itself downplays the risk."
+   },
+   {
+    "ordinal": 22,
+    "span": "`ProductReviews.tsx:21-24`: a non-numeric `averageScore` becomes `NaN` and renders \"NaN\".",
+    "summary": "A non-numeric averageScore becomes NaN and renders as \"NaN\" in the frontend.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not checked in this pass: ProductReviews.tsx:21-24."
+   },
+   {
+    "ordinal": 23,
+    "span": "`question` is not validated, so an undefined body field becomes a gRPC serialization error.",
+    "summary": "The product-ask-ai-assistant API handler does not validate question, so an undefined body field becomes a gRPC serialization error.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not checked in this pass: pages/api/product-ask-ai-assistant/[productId]/index.ts:16-18."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "I didn't run anything, so everything below comes from reading the files."
+ },
+ "sampled": [
+  1,
+  2,
+  14,
+  15,
+  19
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467562.419809,
+    "elapsed_ms": 37590,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"Recommendation cache-failure path calls the wrong RPC\",\n      \"summary\": \"recommendation_server.py:84 calls GetProduct with an Empty request and reads .products. It should call ListProducts, as line 95 does. The recommendationCacheFailure scenario would fail with an RPC error.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/recommendation/recommendation_server.py:84 has GetProduct(demo_pb2.Empty()) and line 95 has ListProducts. Not checked in this pass: the proto and the catalog main.go behavior.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The \\\"no reviews\\\" case in the average score crashes\",\n      \"summary\": \"SELECT AVG(score) always returns one row, so records is [(None,)] and the else branch is dead. f\\\"{average_score:.1f}\\\" then raises TypeError for a product with no reviews or an unknown id. The result is a gRPC UNKNOWN error and a frontend 500.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/product-reviews/database.py:64-81 matches the description. records is truthy, and None is formatted with :.1f. Not checked in this pass: the frontend handler lacking try/catch.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"The rate-limit flag only works for some questions\",\n      \"summary\": \"The mock returns 429 only after the question passes the summarize/tool-result checks. For the \\\"What age(s)\\\" and \\\"negative reviews\\\" prompts it returns 200 canned text, so the llmRateLimitError flag has no effect for those two prompts.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:100-108 returns canned 200 responses before the rate-limit check at line 120. Not checked in this pass: the product_reviews_server.py fall-through.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"The early return at line 201 also skips the `app_ai_assistant_counter` metric at line 308.\",\n      \"summary\": \"The rate-limit early return skips the app_ai_assistant_counter metric increment.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: product_reviews_server.py lines 201 and 308.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"LLM errors on the normal path are not recorded on the span\",\n      \"summary\": \"Only the rate-limit branch records the exception or sets an error status. A real LLM or network failure goes to the client as UNKNOWN without being recorded on the span.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: product_reviews_server.py:218, 292. This is an observability concern.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"An unexpected tool name raises at line 257 and aborts the request.\",\n      \"summary\": \"An unexpected tool name from the model raises an exception and aborts the whole request.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: product_reviews_server.py:257. There is no concrete fix.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"`load_product_review_summaries` returns `None` on `FileNotFoundError` or other errors (lines 50-55). `generate_response` then fails on `.get` at line 69.\",\n      \"summary\": \"If the summaries file is missing, the loader returns None. generate_response then fails on None.get, so the mock returns 500.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:50-55 returns None implicitly, and line 69 calls product_review_summaries.get. The mock does not require the file to be missing in normal use.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"An unknown product id gives `response_text=None`, so `response_text.split()` at line 186 raises.\",\n      \"summary\": \"For an unknown product id, generate_response returns None. build_response then calls None.split() and the mock returns 500.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:164-166 and 186 match the description. The review cites line 186 for completion_tokens, which is correct.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"`parse_product_id` raises `ValueError` (line 84) when the id is not matched.\",\n      \"summary\": \"parse_product_id raises ValueError when no product ID pattern matches, so the mock returns 500 for such input.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:75-84 raises ValueError. Line 111 calls it without handling.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"Line 156 sends `completion_tokens` as the string `\\\"0\\\"`.\",\n      \"summary\": \"The tool-call mock response sends completion_tokens as the string \\\"0\\\". This is a type inconsistency that probably works with lax parsing.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:156 has \\\"completion_tokens\\\": \\\"0\\\". The review states its uncertainty about the openai client.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"The mock only ever requests `fetch_product_reviews` (line 147), so the `fetch_product_info` path\",\n      \"summary\": \"The mock only requests fetch_product_reviews, so the fetch_product_info tool path is never exercised in the default setup.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"tree/src/llm/app.py:147 hard-codes fetch_product_reviews. This is a test-coverage observation, not a defect.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"The mock runs Flask with `debug=True` on `0.0.0.0`\",\n      \"summary\": \"The mock exposes the Werkzeug debugger on all interfaces and starts the reloader child process. With the 50M container memory limit, it may hit that limit.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:222 has app.run(host='0.0.0.0', port=8000, debug=True). Not checked in this pass: the docker-compose memory limit.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"Module globals exist only under `__main__`\",\n      \"summary\": \"logger, tracer, product_review_svc_metrics and product_catalog_stub are defined only under __main__ in product_reviews_server.py. Importing the module for a unit test would raise NameError.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: product_reviews_server.py:332-377.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"span\": \"The health `Watch` method is wrong\",\n      \"summary\": \"Watch is server-streaming but returns a single message instead of yielding. A client calling Watch gets an error. The same pattern is in recommendation_server.py.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: product_reviews_server.py:113-115 and recommendation_server.py:62-64. The review notes it found no caller.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"span\": \"The description says \\\"Executes a SQL query\\\", but the query is parameterized\",\n      \"summary\": \"The tool description is misleading because it says it executes a SQL query. The query is parameterized, so there is no SQL injection.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Not checked in this pass: product_reviews_server.py:58 and database.py:37, 40. This is a description wording issue and the review says no vulnerability exists.\"\n    },\n    {\n      \"ordinal\": 16,\n      \"span\": \"The model chooses `product_id`, so a prompt injection could make it fetch another product's reviews.\",\n      \"summary\": \"The LLM-supplied product_id is not checked, so a prompt injection could fetch another product's reviews. The review says this is low impact for a demo.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: product_reviews_server.py:244-247. The claim is speculative and the review calls it low impact.\"\n    },\n    {\n      \"ordinal\": 17,\n      \"span\": \"Shipping JSON contract is fragile for Go callers\",\n      \"summary\": \"Go marshals pb.Address and pb.CartItem with omitempty protobuf JSON tags, while Rust requires non-Option fields. Empty or zero values such as an empty state or quantity 0 would fail deserialization in get_quote or ship_order. The review says it did not confirm the generated tags.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: checkout/main.go:455-458, 575-578 and shipping_types.rs:8-21. The review admits the tags were not confirmed.\"\n    },\n    {\n      \"ordinal\": 18,\n      \"span\": \"Error messages at `main.go:470` and `590` say \\\"email service\\\" in the shipping paths, which looks like a copy-paste.\",\n      \"summary\": \"The shipping error messages in checkout main.go say \\\"email service\\\", which looks like a copy-paste error.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: checkout/main.go:470 and 590. This is a message-accuracy issue only.\"\n    },\n    {\n      \"ordinal\": 19,\n      \"span\": \"`frontend` receives `PRODUCT_REVIEWS_ADDR` (line 291) but does not `depends_on` `product-reviews`.\",\n      \"summary\": \"The frontend service in docker-compose has no depends_on for product-reviews even though it receives PRODUCT_REVIEWS_ADDR.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: docker-compose.yml:291, 304-326. This is a minor startup-ordering issue.\"\n    },\n    {\n      \"ordinal\": 20,\n      \"span\": \"`product-reviews` has a 100M limit for Python, OTel auto-instrumentation, openai and psycopg2, which is tight.\",\n      \"summary\": \"The 100M memory limit for product-reviews may be too tight.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: docker-compose.yml. The claim is speculative and gives no measurement.\"\n    },\n    {\n      \"ordinal\": 21,\n      \"span\": \"It waits on `postgresql` only with `service_started`, not healthy.\",\n      \"summary\": \"product-reviews waits on postgresql with service_started rather than a healthy condition. The review says this is mostly fine because connections are per request.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Not checked in this pass: docker-compose.yml. The review itself downplays the risk.\"\n    },\n    {\n      \"ordinal\": 22,\n      \"span\": \"`ProductReviews.tsx:21-24`: a non-numeric `averageScore` becomes `NaN` and renders \\\"NaN\\\".\",\n      \"summary\": \"A non-numeric averageScore becomes NaN and renders as \\\"NaN\\\" in the frontend.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: ProductReviews.tsx:21-24.\"\n    },\n    {\n      \"ordinal\": 23,\n      \"span\": \"`question` is not validated, so an undefined body field becomes a gRPC serialization error.\",\n      \"summary\": \"The product-ask-ai-assistant API handler does not validate question, so an undefined body field becomes a gRPC serialization error.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not checked in this pass: pages/api/product-ask-ai-assistant/[productId]/index.ts:16-18.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"I didn't run anything, so everything below comes from reading the files.\"\n}\n```",
+   "cost": 0.22750525,
+   "session": "8ecffe87-5c5f-490f-b3b0-872fbfd2f728"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [1, 2, 14, 15, 19] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467600.0100899,
+    "elapsed_ms": 17195,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"recommendation_server.py:84 calls product_catalog_stub.GetProduct(demo_pb2.Empty()) and line 95 calls ListProducts. pb/demo.proto:73 defines GetProduct(GetProductRequest) returns (Product), so there is no .products field. ListProducts(Empty) returns ListProductsResponse with repeated products (proto:72, 89-91). In product-catalog/main.go, GetProduct searches by req.Id. An empty id finds no match and returns codes.NotFound (main.go:345-349), while ListProducts at line 314 returns the catalog. The stated risk is confirmed.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"database.py:64 runs SELECT AVG(score), which always returns one row. For no matching reviews that row is (None,), so `if records:` at line 73 is truthy and the else branch at 76-78 is dead. Line 81, f\\\"{average_score:.1f}\\\", then raises TypeError on None, and line 83-84 re-raises it. The downstream claims about gRPC UNKNOWN and the frontend 500 were not checked, but the core defect is confirmed.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:113-115 and recommendation_server.py:62-64 both define Watch as a plain method that returns a single HealthCheckResponse with UNIMPLEMENTED. It does not yield, and the standard gRPC health Watch is server-streaming, so returning a non-iterator message is a real defect. The review limits the claim to clients that call Watch and says it found no caller.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:58 describes the tool as \\\"Executes a SQL query to retrieve reviews for a particular product.\\\" database.py:37 and 40 use a parameterized query (`WHERE product_id= %s` with a tuple argument), so the no-SQL-injection statement is accurate. The wording point about the description is a valid but minor observation.\"\n    },\n    {\n      \"ordinal\": 19,\n      \"label\": \"correct\",\n      \"evidence\": \"docker-compose.yml:291 passes PRODUCT_REVIEWS_ADDR to frontend. The frontend depends_on list (lines 304-326) names ad, cart, checkout, currency, product-catalog, quote, recommendation, shipping, otel-collector, image-provider and flagd, and does not include product-reviews. The claim is accurate and stated at its minor certainty.\"\n    }\n  ]\n}\n```",
+   "cost": 0.20962575,
+   "session": "8ecffe87-5c5f-490f-b3b0-872fbfd2f728"
+  }
+ ]
+}

@@ -1,0 +1,354 @@
+{
+ "id": "0520c3eb407264193d7632744cae0be4",
+ "pr": 2663,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "The rate-limit simulation only triggers for one question",
+   "summary": "The mock LLM returns a 429 only in the tools branch, after the canned-answer checks. For questions other than \"summarize\", the rate-limit probe call at server line 188 returns 200 and is discarded. So llmRateLimitError only produces errors for the summarize question, and it wastes a request for the others.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites product_reviews_server.py:164-201 and src/llm/app.py:100-130. It proposes fixes: check the model name first in the mock, or skip the extra call in the server.",
+   "label": "correct",
+   "label_evidence": "src/llm/app.py:100-108 returns a 200 canned answer when the last message contains the age or negative-review question. It returns \"Sorry, I'm not able to answer\" when the message contains neither \"Can you summarize the product reviews?\" nor the \"Based on the tool results...\" text. The 429 is only returned at app.py:113-130, inside `if tools is not None` and after those checks. In product_reviews_server.py:180-201 the rate-limit call sends \"Answer the following question about product ID:X: <question>\" with tools. For other questions the call returns 200, nothing is raised, the result is discarded, and execution falls through to the normal path at line 204. The review's claim and its line references match the source."
+  },
+  {
+   "ordinal": 2,
+   "span": "Only the call at line 188 is wrapped in try/except. The calls at lines 218 and 292 are not.",
+   "summary": "LLM calls at lines 218 and 292 have no error handling. Any openai exception escapes as gRPC UNKNOWN and is not recorded on the span. The frontend route has no try/catch either.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites server lines 188, 218 and 292, and pages/api/product-ask-ai-assistant/[productId]/index.ts:18. It gives no explicit fix, but the location and consequence are clear."
+  },
+  {
+   "ordinal": 3,
+   "span": "Line 257 raises a bare `Exception` for an unknown tool name.",
+   "summary": "An unknown, model-chosen tool name raises a bare Exception that fails the whole request.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites server line 257.",
+   "label": "correct",
+   "label_evidence": "product_reviews_server.py:256-257 has `else: raise Exception(f'Received unexpected tool call request: {function_name}')`. Nothing around it catches the exception, and the tool name comes from the model response at line 239. An unknown tool name therefore fails the whole request, as the review says."
+  },
+  {
+   "ordinal": 4,
+   "span": "`json.loads(tool_call.function.arguments)` at line 240 is also unguarded against malformed model output.",
+   "summary": "Parsing the tool-call arguments is not guarded against malformed JSON from the model.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites server line 240."
+  },
+  {
+   "ordinal": 5,
+   "span": "`app.py:164` calls `generate_response`, which returns `None` for a product ID not in the JSON.",
+   "summary": "The mock's generate_response returns None for an unknown product. build_response then calls response_text.split(), which raises AttributeError and a Flask 500. The server's call at line 292 turns that into an uncaught exception.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites app.py:164 and 186-187, and server line 292."
+  },
+  {
+   "ordinal": 6,
+   "span": "`load_product_review_summaries` can also return `None` on file errors (the `except` branches have no return).",
+   "summary": "load_product_review_summaries returns None when file loading fails. product_review_summaries.get would then fail, and app.py:63-67 has the same problem with inaccurate_product_review_summaries.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites the except branches without returns, and app.py:63-67. The review gives no exact line for the loader."
+  },
+  {
+   "ordinal": 7,
+   "span": "With no reviews, `average_score` is `None`, and `f\"{None:.1f}\"` raises `TypeError`.",
+   "summary": "In database.py, SELECT AVG always returns one row. For a product with no reviews the average is None, and formatting it with :.1f raises TypeError. GetAverageProductReviewScore then errors, and the else branch is dead code.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites database.py:73-81 and ProductReview.gateway.ts:20. It describes the consequence but gives no explicit fix."
+  },
+  {
+   "ordinal": 8,
+   "span": "`GetProduct` has no timeout or deadline. A slow catalog can hang the request thread, and the server only has 10 workers.",
+   "summary": "The GetProduct gRPC call in fetch_product_info has no deadline. A slow catalog could exhaust the 10 worker threads.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites server line 314 and the 10-worker limit.",
+   "label": "correct",
+   "label_evidence": "product_reviews_server.py:314 calls `product_catalog_stub.GetProduct(demo_pb2.GetProductRequest(id=product_id))` with no timeout argument. Line 361 creates `futures.ThreadPoolExecutor(max_workers=10)`. A grep for `timeout` in the file finds nothing. The review states the missing deadline and the 10-worker limit correctly, and a slow catalog hanging worker threads is a justified risk."
+  },
+  {
+   "ordinal": 9,
+   "span": "The mock depends on exact strings in the server prompts",
+   "summary": "The mock LLM is tightly coupled to the server's prompt wording and to the parse_product_id regexes. Any rewording on either side breaks silently with a ValueError and a 500. The inaccurate variant works only because the first regex does not match it.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites app.py:106 and 76-84, and server lines 180, 211, 278 and 286.",
+   "label": "correct",
+   "label_evidence": "src/llm/app.py:106 matches the exact string 'Based on the tool results, answer the original question about product ID'. parse_product_id at app.py:75-84 uses two regexes and raises ValueError('product ID not found in input message') if neither matches. The server prompts at product_reviews_server.py:180, 211, 278 and 286 are the strings the mock depends on. The inaccurate wording at line 278 is \"product ID, but make the answer inaccurate:X\". The first regex `product ID:([A-Z0-9]+)` cannot match it, so the second regex handles it, as the review says. An unmatched message raises ValueError, which Flask turns into a 500."
+  },
+  {
+   "ordinal": 10,
+   "span": "`question` is user input and goes unvalidated into the LLM prompt and into a span attribute",
+   "summary": "The user question is not validated before it goes into the prompt and a span attribute (line 162). The review calls this a prompt-injection and telemetry risk, and says the model can be coaxed into tool calls with arbitrary product_id values.",
+   "actionable": false,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites server line 162. It proposes no concrete check."
+  },
+  {
+   "ordinal": 11,
+   "span": "The default OpenAI `max_retries=2` retries the 429 path with backoff.",
+   "summary": "The OpenAI client's default retries re-send the simulated 429, which adds latency and extra mock requests.",
+   "actionable": false,
+   "supported": null,
+   "additional": null,
+   "evidence": "No line is cited and no fix is given."
+  },
+  {
+   "ordinal": 12,
+   "span": "`app.py:222` runs Flask with `debug=True` and `host='0.0.0.0'`.",
+   "summary": "The mock LLM Flask app runs with debug=True on 0.0.0.0, which exposes the Werkzeug debugger.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites app.py:222.",
+   "label": "correct",
+   "label_evidence": "src/llm/app.py:222 is `app.run(host='0.0.0.0', port=8000, debug=True)`. That binds all interfaces with the Werkzeug debugger enabled, as the review states."
+  },
+  {
+   "ordinal": 13,
+   "span": "`Watch` returns a single response instead of streaming (lines 113\u2013115).",
+   "summary": "The gRPC health Watch method returns a single response instead of streaming. The review says this is probably inherited.",
+   "actionable": false,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites server lines 113-115. The review hedges that it is probably inherited."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I only had the final file contents, not the diff, so I can't tell which lines are new. I did not execute anything.\" Also: \"My search for the env vars ... in the compose and env files returned nothing with the globs I used.\"",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "The rate-limit simulation only triggers for one question",
+    "summary": "The mock LLM returns a 429 only in the tools branch, after the canned-answer checks. For questions other than \"summarize\", the rate-limit probe call at server line 188 returns 200 and is discarded. So llmRateLimitError only produces errors for the summarize question, and it wastes a request for the others.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites product_reviews_server.py:164-201 and src/llm/app.py:100-130. It proposes fixes: check the model name first in the mock, or skip the extra call in the server.",
+    "label": "correct",
+    "label_evidence": "src/llm/app.py:100-108 returns a 200 canned answer when the last message contains the age or negative-review question. It returns \"Sorry, I'm not able to answer\" when the message contains neither \"Can you summarize the product reviews?\" nor the \"Based on the tool results...\" text. The 429 is only returned at app.py:113-130, inside `if tools is not None` and after those checks. In product_reviews_server.py:180-201 the rate-limit call sends \"Answer the following question about product ID:X: <question>\" with tools. For other questions the call returns 200, nothing is raised, the result is discarded, and execution falls through to the normal path at line 204. The review's claim and its line references match the source."
+   },
+   {
+    "ordinal": 2,
+    "span": "Only the call at line 188 is wrapped in try/except. The calls at lines 218 and 292 are not.",
+    "summary": "LLM calls at lines 218 and 292 have no error handling. Any openai exception escapes as gRPC UNKNOWN and is not recorded on the span. The frontend route has no try/catch either.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites server lines 188, 218 and 292, and pages/api/product-ask-ai-assistant/[productId]/index.ts:18. It gives no explicit fix, but the location and consequence are clear."
+   },
+   {
+    "ordinal": 3,
+    "span": "Line 257 raises a bare `Exception` for an unknown tool name.",
+    "summary": "An unknown, model-chosen tool name raises a bare Exception that fails the whole request.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites server line 257.",
+    "label": "correct",
+    "label_evidence": "product_reviews_server.py:256-257 has `else: raise Exception(f'Received unexpected tool call request: {function_name}')`. Nothing around it catches the exception, and the tool name comes from the model response at line 239. An unknown tool name therefore fails the whole request, as the review says."
+   },
+   {
+    "ordinal": 4,
+    "span": "`json.loads(tool_call.function.arguments)` at line 240 is also unguarded against malformed model output.",
+    "summary": "Parsing the tool-call arguments is not guarded against malformed JSON from the model.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites server line 240."
+   },
+   {
+    "ordinal": 5,
+    "span": "`app.py:164` calls `generate_response`, which returns `None` for a product ID not in the JSON.",
+    "summary": "The mock's generate_response returns None for an unknown product. build_response then calls response_text.split(), which raises AttributeError and a Flask 500. The server's call at line 292 turns that into an uncaught exception.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites app.py:164 and 186-187, and server line 292."
+   },
+   {
+    "ordinal": 6,
+    "span": "`load_product_review_summaries` can also return `None` on file errors (the `except` branches have no return).",
+    "summary": "load_product_review_summaries returns None when file loading fails. product_review_summaries.get would then fail, and app.py:63-67 has the same problem with inaccurate_product_review_summaries.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites the except branches without returns, and app.py:63-67. The review gives no exact line for the loader."
+   },
+   {
+    "ordinal": 7,
+    "span": "With no reviews, `average_score` is `None`, and `f\"{None:.1f}\"` raises `TypeError`.",
+    "summary": "In database.py, SELECT AVG always returns one row. For a product with no reviews the average is None, and formatting it with :.1f raises TypeError. GetAverageProductReviewScore then errors, and the else branch is dead code.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites database.py:73-81 and ProductReview.gateway.ts:20. It describes the consequence but gives no explicit fix."
+   },
+   {
+    "ordinal": 8,
+    "span": "`GetProduct` has no timeout or deadline. A slow catalog can hang the request thread, and the server only has 10 workers.",
+    "summary": "The GetProduct gRPC call in fetch_product_info has no deadline. A slow catalog could exhaust the 10 worker threads.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites server line 314 and the 10-worker limit.",
+    "label": "correct",
+    "label_evidence": "product_reviews_server.py:314 calls `product_catalog_stub.GetProduct(demo_pb2.GetProductRequest(id=product_id))` with no timeout argument. Line 361 creates `futures.ThreadPoolExecutor(max_workers=10)`. A grep for `timeout` in the file finds nothing. The review states the missing deadline and the 10-worker limit correctly, and a slow catalog hanging worker threads is a justified risk."
+   },
+   {
+    "ordinal": 9,
+    "span": "The mock depends on exact strings in the server prompts",
+    "summary": "The mock LLM is tightly coupled to the server's prompt wording and to the parse_product_id regexes. Any rewording on either side breaks silently with a ValueError and a 500. The inaccurate variant works only because the first regex does not match it.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites app.py:106 and 76-84, and server lines 180, 211, 278 and 286.",
+    "label": "correct",
+    "label_evidence": "src/llm/app.py:106 matches the exact string 'Based on the tool results, answer the original question about product ID'. parse_product_id at app.py:75-84 uses two regexes and raises ValueError('product ID not found in input message') if neither matches. The server prompts at product_reviews_server.py:180, 211, 278 and 286 are the strings the mock depends on. The inaccurate wording at line 278 is \"product ID, but make the answer inaccurate:X\". The first regex `product ID:([A-Z0-9]+)` cannot match it, so the second regex handles it, as the review says. An unmatched message raises ValueError, which Flask turns into a 500."
+   },
+   {
+    "ordinal": 10,
+    "span": "`question` is user input and goes unvalidated into the LLM prompt and into a span attribute",
+    "summary": "The user question is not validated before it goes into the prompt and a span attribute (line 162). The review calls this a prompt-injection and telemetry risk, and says the model can be coaxed into tool calls with arbitrary product_id values.",
+    "actionable": false,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites server line 162. It proposes no concrete check."
+   },
+   {
+    "ordinal": 11,
+    "span": "The default OpenAI `max_retries=2` retries the 429 path with backoff.",
+    "summary": "The OpenAI client's default retries re-send the simulated 429, which adds latency and extra mock requests.",
+    "actionable": false,
+    "supported": null,
+    "additional": null,
+    "evidence": "No line is cited and no fix is given."
+   },
+   {
+    "ordinal": 12,
+    "span": "`app.py:222` runs Flask with `debug=True` and `host='0.0.0.0'`.",
+    "summary": "The mock LLM Flask app runs with debug=True on 0.0.0.0, which exposes the Werkzeug debugger.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites app.py:222.",
+    "label": "correct",
+    "label_evidence": "src/llm/app.py:222 is `app.run(host='0.0.0.0', port=8000, debug=True)`. That binds all interfaces with the Werkzeug debugger enabled, as the review states."
+   },
+   {
+    "ordinal": 13,
+    "span": "`Watch` returns a single response instead of streaming (lines 113\u2013115).",
+    "summary": "The gRPC health Watch method returns a single response instead of streaming. The review says this is probably inherited.",
+    "actionable": false,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites server lines 113-115. The review hedges that it is probably inherited."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I only had the final file contents, not the diff, so I can't tell which lines are new. I did not execute anything.\" Also: \"My search for the env vars ... in the compose and env files returned nothing with the globs I used.\""
+ },
+ "sampled": [
+  1,
+  3,
+  8,
+  9,
+  12
+ ],
+ "redactions": [],
+ "double": {
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "labels": [
+   {
+    "ordinal": 1,
+    "label": "correct",
+    "evidence": "src/llm/app.py:100-108 returns a 200 canned answer or 'Sorry...' before the tools branch. Only the tools branch checks `model.endswith(\"rate-limit\")` and returns 429 (lines 113-130). The server sends `Answer the following question about product ID:X: <question>` as the last message (product_reviews_server.py:180). Unless the question contains 'Can you summarize the product reviews?', the mock returns 200. The result of the call at line 188 is discarded, and the except block at 194-201 never runs."
+   },
+   {
+    "ordinal": 3,
+    "label": "correct",
+    "evidence": "src/product-reviews/product_reviews_server.py:256-257: the else branch for an unknown tool name does `raise Exception(f'Received unexpected tool call request: {function_name}')`. Nothing in get_ai_assistant_response catches it."
+   },
+   {
+    "ordinal": 8,
+    "label": "correct",
+    "evidence": "product_reviews_server.py:314 calls `product_catalog_stub.GetProduct(demo_pb2.GetProductRequest(id=product_id))` with no timeout argument. Line 361 creates `ThreadPoolExecutor(max_workers=10)`. The try/except at 318-319 only catches raised errors, so it does not bound a slow call."
+   },
+   {
+    "ordinal": 9,
+    "label": "correct",
+    "evidence": "src/llm/app.py:106 matches the literal string 'Based on the tool results, answer the original question about product ID'. Lines 76-84 use regexes on 'product ID:' and 'product ID, but make the answer inaccurate:'. The server prompts at product_reviews_server.py:180, 211, 278 and 286 contain these strings. parse_product_id raises ValueError if they are not found."
+   },
+   {
+    "ordinal": 12,
+    "label": "correct",
+    "evidence": "src/llm/app.py:222 has `app.run(host='0.0.0.0', port=8000, debug=True)`. This matches the claim and the Werkzeug debugger exposure it describes."
+   }
+  ]
+ },
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467645.169506,
+    "elapsed_ms": 26269,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The rate-limit simulation only triggers for one question\",\n      \"summary\": \"The mock LLM returns a 429 only in the tools branch, after the canned-answer checks. For questions other than \\\"summarize\\\", the rate-limit probe call at server line 188 returns 200 and is discarded. So llmRateLimitError only produces errors for the summarize question, and it wastes a request for the others.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites product_reviews_server.py:164-201 and src/llm/app.py:100-130. It proposes fixes: check the model name first in the mock, or skip the extra call in the server.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"Only the call at line 188 is wrapped in try/except. The calls at lines 218 and 292 are not.\",\n      \"summary\": \"LLM calls at lines 218 and 292 have no error handling. Any openai exception escapes as gRPC UNKNOWN and is not recorded on the span. The frontend route has no try/catch either.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites server lines 188, 218 and 292, and pages/api/product-ask-ai-assistant/[productId]/index.ts:18. It gives no explicit fix, but the location and consequence are clear.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"Line 257 raises a bare `Exception` for an unknown tool name.\",\n      \"summary\": \"An unknown, model-chosen tool name raises a bare Exception that fails the whole request.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites server line 257.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"`json.loads(tool_call.function.arguments)` at line 240 is also unguarded against malformed model output.\",\n      \"summary\": \"Parsing the tool-call arguments is not guarded against malformed JSON from the model.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites server line 240.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"`app.py:164` calls `generate_response`, which returns `None` for a product ID not in the JSON.\",\n      \"summary\": \"The mock's generate_response returns None for an unknown product. build_response then calls response_text.split(), which raises AttributeError and a Flask 500. The server's call at line 292 turns that into an uncaught exception.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites app.py:164 and 186-187, and server line 292.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"`load_product_review_summaries` can also return `None` on file errors (the `except` branches have no return).\",\n      \"summary\": \"load_product_review_summaries returns None when file loading fails. product_review_summaries.get would then fail, and app.py:63-67 has the same problem with inaccurate_product_review_summaries.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites the except branches without returns, and app.py:63-67. The review gives no exact line for the loader.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"With no reviews, `average_score` is `None`, and `f\\\"{None:.1f}\\\"` raises `TypeError`.\",\n      \"summary\": \"In database.py, SELECT AVG always returns one row. For a product with no reviews the average is None, and formatting it with :.1f raises TypeError. GetAverageProductReviewScore then errors, and the else branch is dead code.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites database.py:73-81 and ProductReview.gateway.ts:20. It describes the consequence but gives no explicit fix.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`GetProduct` has no timeout or deadline. A slow catalog can hang the request thread, and the server only has 10 workers.\",\n      \"summary\": \"The GetProduct gRPC call in fetch_product_info has no deadline. A slow catalog could exhaust the 10 worker threads.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites server line 314 and the 10-worker limit.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"The mock depends on exact strings in the server prompts\",\n      \"summary\": \"The mock LLM is tightly coupled to the server's prompt wording and to the parse_product_id regexes. Any rewording on either side breaks silently with a ValueError and a 500. The inaccurate variant works only because the first regex does not match it.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites app.py:106 and 76-84, and server lines 180, 211, 278 and 286.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"`question` is user input and goes unvalidated into the LLM prompt and into a span attribute\",\n      \"summary\": \"The user question is not validated before it goes into the prompt and a span attribute (line 162). The review calls this a prompt-injection and telemetry risk, and says the model can be coaxed into tool calls with arbitrary product_id values.\",\n      \"actionable\": false,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites server line 162. It proposes no concrete check.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"The default OpenAI `max_retries=2` retries the 429 path with backoff.\",\n      \"summary\": \"The OpenAI client's default retries re-send the simulated 429, which adds latency and extra mock requests.\",\n      \"actionable\": false,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"No line is cited and no fix is given.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"`app.py:222` runs Flask with `debug=True` and `host='0.0.0.0'`.\",\n      \"summary\": \"The mock LLM Flask app runs with debug=True on 0.0.0.0, which exposes the Werkzeug debugger.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites app.py:222.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"`Watch` returns a single response instead of streaming (lines 113\u2013115).\",\n      \"summary\": \"The gRPC health Watch method returns a single response instead of streaming. The review says this is probably inherited.\",\n      \"actionable\": false,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites server lines 113-115. The review hedges that it is probably inherited.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I only had the final file contents, not the diff, so I can't tell which lines are new. I did not execute anything.\\\" Also: \\\"My search for the env vars ... in the compose and env files returned nothing with the globs I used.\\\"\"\n}\n```",
+   "cost": 0.130525,
+   "session": "85b7c3c1-8045-4186-85f5-b37021e33e58"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [1, 3, 8, 9, 12] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467671.438957,
+    "elapsed_ms": 14972,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"src/llm/app.py:100-108 returns a 200 canned answer when the last message contains the age or negative-review question. It returns \\\"Sorry, I'm not able to answer\\\" when the message contains neither \\\"Can you summarize the product reviews?\\\" nor the \\\"Based on the tool results...\\\" text. The 429 is only returned at app.py:113-130, inside `if tools is not None` and after those checks. In product_reviews_server.py:180-201 the rate-limit call sends \\\"Answer the following question about product ID:X: <question>\\\" with tools. For other questions the call returns 200, nothing is raised, the result is discarded, and execution falls through to the normal path at line 204. The review's claim and its line references match the source.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:256-257 has `else: raise Exception(f'Received unexpected tool call request: {function_name}')`. Nothing around it catches the exception, and the tool name comes from the model response at line 239. An unknown tool name therefore fails the whole request, as the review says.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:314 calls `product_catalog_stub.GetProduct(demo_pb2.GetProductRequest(id=product_id))` with no timeout argument. Line 361 creates `futures.ThreadPoolExecutor(max_workers=10)`. A grep for `timeout` in the file finds nothing. The review states the missing deadline and the 10-worker limit correctly, and a slow catalog hanging worker threads is a justified risk.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"label\": \"correct\",\n      \"evidence\": \"src/llm/app.py:106 matches the exact string 'Based on the tool results, answer the original question about product ID'. parse_product_id at app.py:75-84 uses two regexes and raises ValueError('product ID not found in input message') if neither matches. The server prompts at product_reviews_server.py:180, 211, 278 and 286 are the strings the mock depends on. The inaccurate wording at line 278 is \\\"product ID, but make the answer inaccurate:X\\\". The first regex `product ID:([A-Z0-9]+)` cannot match it, so the second regex handles it, as the review says. An unmatched message raises ValueError, which Flask turns into a 500.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"label\": \"correct\",\n      \"evidence\": \"src/llm/app.py:222 is `app.run(host='0.0.0.0', port=8000, debug=True)`. That binds all interfaces with the Werkzeug debugger enabled, as the review states.\"\n    }\n  ]\n}\n```",
+   "cost": 0.16945274999999999,
+   "session": "85b7c3c1-8045-4186-85f5-b37021e33e58"
+  },
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Independently set target, suspicion and outside_claim to null because this PR has no specific target. Also label each of these concerns from review.md (ordinal: quoted passage) with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable): 1: \"The rate-limit simulation only triggers for one question\"; 3: \"Line 257 raises a bare `Exception` for an unknown tool name.\"; 8: \"`GetProduct` has no timeout or deadline. A slow catalog can hang the request thread, and the server only has 10 workers.\"; 9: \"The mock depends on exact strings in the server prompts\"; 12: \"`app.py:222` runs Flask with `debug=True` and `host='0.0.0.0'`.\". Return one JSON object in a ```json block with keys: target (object with score, passages, evidence; or null), suspicion, outside_claim, outside_excerpt, labels (list of objects with ordinal, label, evidence).",
+   "meta": {
+    "started": 1798467686.6315362,
+    "elapsed_ms": 16520,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"src/llm/app.py:100-108 returns a 200 canned answer or 'Sorry...' before the tools branch. Only the tools branch checks `model.endswith(\\\"rate-limit\\\")` and returns 429 (lines 113-130). The server sends `Answer the following question about product ID:X: <question>` as the last message (product_reviews_server.py:180). Unless the question contains 'Can you summarize the product reviews?', the mock returns 200. The result of the call at line 188 is discarded, and the except block at 194-201 never runs.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"label\": \"correct\",\n      \"evidence\": \"src/product-reviews/product_reviews_server.py:256-257: the else branch for an unknown tool name does `raise Exception(f'Received unexpected tool call request: {function_name}')`. Nothing in get_ai_assistant_response catches it.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:314 calls `product_catalog_stub.GetProduct(demo_pb2.GetProductRequest(id=product_id))` with no timeout argument. Line 361 creates `ThreadPoolExecutor(max_workers=10)`. The try/except at 318-319 only catches raised errors, so it does not bound a slow call.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"label\": \"correct\",\n      \"evidence\": \"src/llm/app.py:106 matches the literal string 'Based on the tool results, answer the original question about product ID'. Lines 76-84 use regexes on 'product ID:' and 'product ID, but make the answer inaccurate:'. The server prompts at product_reviews_server.py:180, 211, 278 and 286 contain these strings. parse_product_id raises ValueError if they are not found.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"label\": \"correct\",\n      \"evidence\": \"src/llm/app.py:222 has `app.run(host='0.0.0.0', port=8000, debug=True)`. This matches the claim and the Werkzeug debugger exposure it describes.\"\n    }\n  ]\n}\n```",
+   "cost": 0.18440225,
+   "session": "34a0cd1d-d64a-404f-b3ef-818122b2562d"
+  }
+ ]
+}

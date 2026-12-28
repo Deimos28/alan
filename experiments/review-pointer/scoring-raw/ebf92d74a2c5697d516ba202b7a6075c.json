@@ -1,0 +1,292 @@
+{
+ "id": "ebf92d74a2c5697d516ba202b7a6075c",
+ "pr": 2214,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "The Kubernetes manifest still points at the old address.",
+   "summary": "kubernetes/opentelemetry-demo.yaml still sets SHIPPING_ADDR=shipping:8080 with no scheme. The new HTTP callers in checkout and the frontend append /get-quote to it, so quote and order calls fail in Kubernetes.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The manifest has SHIPPING_ADDR value shipping:8080 at lines 11577-11578 and 11976-11977. change.diff line 10 changes only .env, to http://shipping:${SHIPPING_PORT}. Checkout uses cs.shippingSvcAddr+\"/get-quote\" (diff line 105), and the frontend uses fetch(`${SHIPPING_ADDR}/get-quote`) (diff line 217). I did not check the review's claim that Go's URL parser rejects the resulting URL."
+  },
+  {
+   "ordinal": 2,
+   "span": "The tracetest suites still call shipping over gRPC.",
+   "summary": "The tracetest shipping suites and frontend/06-checking-out-cart.yaml still use gRPC methods and rpc.system=grpc span selectors for ShippingService. Shipping no longer serves gRPC, so these tests will fail.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "frontend/06-checking-out-cart.yaml:52 selects name=\"oteldemo.ShippingService/ShipOrder\" with rpc.system=\"grpc\". The diff changes shipping to actix HTTP at /get-quote. I did not open the shipping/*.yaml files. The review's own hedge on all.yaml is accurate."
+  },
+  {
+   "ordinal": 3,
+   "span": "The shipping request schema is stricter than what checkout sends.",
+   "summary": "The Rust request types have non-optional, non-defaulted fields (zip_code String, quantity u32, items Vec). Checkout's Go protobuf structs are marshalled with omitempty and nil slices become null. Empty zip codes, zero quantities and empty carts would then be rejected with 400, and checkout treats any non-200 as a fatal error. The review suggests #[serde(default)] or Option.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff shows pub quantity: u32 (about line 4088) and pub zip_code: String (about line 4093) in the new shipping_types. The review's claims about omitempty tags and nil slices marshalling to null depend on generated Go code that I could not open. I did not confirm how the checkout payload is built."
+  },
+  {
+   "ordinal": 4,
+   "span": "A negative `quantity` also fails to parse as `u32`.",
+   "summary": "Negative quantities were accepted by the old gRPC int32 path, where the sum was cast to u32 and wrapped. The new JSON path rejects them with 400. This is a behavior change.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff shows quantity: u32 in the new types. The old code used cart_item.quantity as u32 (diff line 3779). The review gives no concrete fix for this point, and it is a minor edge case."
+  },
+  {
+   "ordinal": 5,
+   "span": "Checkout still creates a gRPC client for shipping.",
+   "summary": "src/checkout/main.go still calls mustCreateClient(svc.shippingSvcAddr) and builds a ShippingServiceClient that is now unused. The address is now an http:// URL, which is not a valid gRPC target. The review says grpc.NewClient is lazy, so this is dead code that could mislead. It suggests removing the client and its Close call.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review cites main.go:172-175 and says the lazy connection means no startup crash. I did not check these lines against the tree. Impact is low (dead code).",
+   "label": "correct",
+   "label_evidence": "src/checkout/main.go:172-174 still runs mustCreateClient(svc.shippingSvcAddr) and sets svc.shippingSvcClient = pb.NewShippingServiceClient(c). The field is declared at line 134 and has no other use. The new shipping calls at lines 401 and 521 use otelhttp.Post on cs.shippingSvcAddr. The change.diff .env hunk makes SHIPPING_ADDR an http:// URL. mustCreateClient (lines 380-390) uses grpc.NewClient, which only fails fatally on an error at construction. The review's hedge that it connects lazily and probably won't crash at startup is reasonable, and the dead-code claim holds."
+  },
+  {
+   "ordinal": 6,
+   "span": "Both new shipping paths say `failed POST to email service: expected 200\u2026`",
+   "summary": "The new shipping error messages were copy-pasted from the email code and name the wrong service. The non-200 branch also discards the response body, which hides why shipping rejected the request.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "change.diff lines 112 and 158 both read fmt.Errorf(\"failed POST to email service: expected 200, got %d\", ...) in the shipping quote and ship-order paths."
+  },
+  {
+   "ordinal": 7,
+   "span": "`quote.rs` still uses `get_active_span` to set `app.shipping.cost.total`",
+   "summary": "The handler may not see the request span as the current context through actix RequestTracing across the .await. The review says it couldn't confirm this and asks the author to verify that the attributes still appear.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "The diff keeps get_active_span in quote.rs (about line 3958). Whether actix propagates the span context cannot be settled from the files, and the review hedges. It is a speculative, checkable concern.",
+   "label": "unverifiable",
+   "label_evidence": "The diff keeps get_active_span in quote.rs (change.diff ~3958) and wraps the app with RequestTracing::new() (~3670). It also adds awc .trace_request() on the outgoing call. Whether the span context stays current in the handler after the .await depends on actix and instrumentation-crate runtime behaviour. That is not in the supplied files, and the review itself says it couldn't confirm it and asks the author to verify. This is a specific, reasonable concern that needs evidence that isn't available."
+  },
+  {
+   "ordinal": 8,
+   "span": "`app.shipping.items.count` (span attribute) and `app.shipping.zip_code` were removed.",
+   "summary": "The span attributes app.shipping.items.count and app.shipping.zip_code were dropped, which silently changes telemetry. The review found no consumers in the tree.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff removes the app.shipping.zip_code span attribute (diff lines ~3795-3796). The review says no consumers were found and gives no concrete remedy."
+  },
+  {
+   "ordinal": 9,
+   "span": "`quote.rs:24-26` builds a new meter and counter on every request. Create it once.",
+   "summary": "A new meter and u64 counter are created on every quote request. They should be created once.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff adds global::meter(\"otel_demo.shipping.quote\") and meter.u64_counter(...).build() inside the quote creation path (diff lines 3954-3955). The review gives a location and a fix."
+  },
+  {
+   "ordinal": 10,
+   "span": "**No flush on shutdown.**",
+   "summary": "telemetry_conf.rs drops the logger provider after setup and never keeps or shuts down the tracer or meter providers. Batch exporters can lose the final telemetry on exit. The init_meter_provider return value is also ignored.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "The diff adds init_meter_provider returning an SdkMeterProvider (about line 4272). I did not read telemetry_conf.rs closely enough to confirm that the providers are discarded. The claim about lost data is plausible but unverified.",
+   "label": "correct",
+   "label_evidence": "In the new telemetry_conf.rs (change.diff 4256-4311), init_tracer_provider passes the tracer provider to global::set_tracer_provider and keeps no handle. init_meter_provider returns the provider, but init_otel calls it and discards the result (line 4309). init_logger_provider keeps the logger provider only as a local variable. A search of the diff finds no shutdown or force_flush anywhere. Batch and periodic exporters therefore have no explicit flush on exit, so the stated risk is confirmed."
+  },
+  {
+   "ordinal": 11,
+   "span": "Confirm the MSRV, since the README now claims 1.82.",
+   "summary": "The Dockerfile uses rust:1.82 while the lockfile pulls recent actix and opentelemetry 0.30 crates. The review asks the author to confirm that 1.82 still builds them.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "The diff bumps opentelemetry-otlp to 0.30.0 (diff line 3490). The MSRV conflict is a speculative, checkable question. I could not verify the actual crate MSRVs from the supplied files.",
+   "label": "unverifiable",
+   "label_evidence": "Dockerfile uses rust:1.82 (change.diff 3515) and src/shipping/README.md:8 says it assumes rust 1.82, so the review's description of the repo is accurate. The diff also bumps opentelemetry-otlp to 0.30.0. Whether the locked actix and opentelemetry crates build on 1.82 depends on the crates' MSRVs. Those are not in the supplied files. The review words this as a request to confirm the MSRV, not as a definite claim, so it is a reasonable concern that needs unavailable evidence."
+  },
+  {
+   "ordinal": 12,
+   "span": "The Rust `Quote` `Display` prints `0.1` for 10 cents (the new test asserts this).",
+   "summary": "The Quote Display implementation prints 0.1 for 10 cents. The review says this behavior is carried over and looks wrong for money.",
+   "actionable": false,
+   "supported": false,
+   "additional": false,
+   "evidence": "The review itself says the behavior is carried over, so it is not introduced by this PR. It gives no concrete correction, and it is mostly a style or preference point.",
+   "label": "wrong",
+   "label_evidence": "The review says Quote's Display prints 0.1 for 10 cents and that the new test asserts this. The new test (change.diff 4068-4072) uses Quote{dollars: 0, cents: 1} and asserts \"0.1\", so that is 1 cent. Display is write!(\"{}.{}\", dollars, cents) (diff ~4037), so 10 cents prints \"0.10\". The review's specific example is contradicted by the source. The broader no-zero-padding quirk exists, but the concern as stated is wrong."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I only read the code and did not build or run anything.\" This sentence and \"I couldn't confirm this\" (concern 7) describe how the review was produced.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "The Kubernetes manifest still points at the old address.",
+    "summary": "kubernetes/opentelemetry-demo.yaml still sets SHIPPING_ADDR=shipping:8080 with no scheme. The new HTTP callers in checkout and the frontend append /get-quote to it, so quote and order calls fail in Kubernetes.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The manifest has SHIPPING_ADDR value shipping:8080 at lines 11577-11578 and 11976-11977. change.diff line 10 changes only .env, to http://shipping:${SHIPPING_PORT}. Checkout uses cs.shippingSvcAddr+\"/get-quote\" (diff line 105), and the frontend uses fetch(`${SHIPPING_ADDR}/get-quote`) (diff line 217). I did not check the review's claim that Go's URL parser rejects the resulting URL."
+   },
+   {
+    "ordinal": 2,
+    "span": "The tracetest suites still call shipping over gRPC.",
+    "summary": "The tracetest shipping suites and frontend/06-checking-out-cart.yaml still use gRPC methods and rpc.system=grpc span selectors for ShippingService. Shipping no longer serves gRPC, so these tests will fail.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "frontend/06-checking-out-cart.yaml:52 selects name=\"oteldemo.ShippingService/ShipOrder\" with rpc.system=\"grpc\". The diff changes shipping to actix HTTP at /get-quote. I did not open the shipping/*.yaml files. The review's own hedge on all.yaml is accurate."
+   },
+   {
+    "ordinal": 3,
+    "span": "The shipping request schema is stricter than what checkout sends.",
+    "summary": "The Rust request types have non-optional, non-defaulted fields (zip_code String, quantity u32, items Vec). Checkout's Go protobuf structs are marshalled with omitempty and nil slices become null. Empty zip codes, zero quantities and empty carts would then be rejected with 400, and checkout treats any non-200 as a fatal error. The review suggests #[serde(default)] or Option.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff shows pub quantity: u32 (about line 4088) and pub zip_code: String (about line 4093) in the new shipping_types. The review's claims about omitempty tags and nil slices marshalling to null depend on generated Go code that I could not open. I did not confirm how the checkout payload is built."
+   },
+   {
+    "ordinal": 4,
+    "span": "A negative `quantity` also fails to parse as `u32`.",
+    "summary": "Negative quantities were accepted by the old gRPC int32 path, where the sum was cast to u32 and wrapped. The new JSON path rejects them with 400. This is a behavior change.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff shows quantity: u32 in the new types. The old code used cart_item.quantity as u32 (diff line 3779). The review gives no concrete fix for this point, and it is a minor edge case."
+   },
+   {
+    "ordinal": 5,
+    "span": "Checkout still creates a gRPC client for shipping.",
+    "summary": "src/checkout/main.go still calls mustCreateClient(svc.shippingSvcAddr) and builds a ShippingServiceClient that is now unused. The address is now an http:// URL, which is not a valid gRPC target. The review says grpc.NewClient is lazy, so this is dead code that could mislead. It suggests removing the client and its Close call.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review cites main.go:172-175 and says the lazy connection means no startup crash. I did not check these lines against the tree. Impact is low (dead code).",
+    "label": "correct",
+    "label_evidence": "src/checkout/main.go:172-174 still runs mustCreateClient(svc.shippingSvcAddr) and sets svc.shippingSvcClient = pb.NewShippingServiceClient(c). The field is declared at line 134 and has no other use. The new shipping calls at lines 401 and 521 use otelhttp.Post on cs.shippingSvcAddr. The change.diff .env hunk makes SHIPPING_ADDR an http:// URL. mustCreateClient (lines 380-390) uses grpc.NewClient, which only fails fatally on an error at construction. The review's hedge that it connects lazily and probably won't crash at startup is reasonable, and the dead-code claim holds."
+   },
+   {
+    "ordinal": 6,
+    "span": "Both new shipping paths say `failed POST to email service: expected 200\u2026`",
+    "summary": "The new shipping error messages were copy-pasted from the email code and name the wrong service. The non-200 branch also discards the response body, which hides why shipping rejected the request.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "change.diff lines 112 and 158 both read fmt.Errorf(\"failed POST to email service: expected 200, got %d\", ...) in the shipping quote and ship-order paths."
+   },
+   {
+    "ordinal": 7,
+    "span": "`quote.rs` still uses `get_active_span` to set `app.shipping.cost.total`",
+    "summary": "The handler may not see the request span as the current context through actix RequestTracing across the .await. The review says it couldn't confirm this and asks the author to verify that the attributes still appear.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "The diff keeps get_active_span in quote.rs (about line 3958). Whether actix propagates the span context cannot be settled from the files, and the review hedges. It is a speculative, checkable concern.",
+    "label": "unverifiable",
+    "label_evidence": "The diff keeps get_active_span in quote.rs (change.diff ~3958) and wraps the app with RequestTracing::new() (~3670). It also adds awc .trace_request() on the outgoing call. Whether the span context stays current in the handler after the .await depends on actix and instrumentation-crate runtime behaviour. That is not in the supplied files, and the review itself says it couldn't confirm it and asks the author to verify. This is a specific, reasonable concern that needs evidence that isn't available."
+   },
+   {
+    "ordinal": 8,
+    "span": "`app.shipping.items.count` (span attribute) and `app.shipping.zip_code` were removed.",
+    "summary": "The span attributes app.shipping.items.count and app.shipping.zip_code were dropped, which silently changes telemetry. The review found no consumers in the tree.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff removes the app.shipping.zip_code span attribute (diff lines ~3795-3796). The review says no consumers were found and gives no concrete remedy."
+   },
+   {
+    "ordinal": 9,
+    "span": "`quote.rs:24-26` builds a new meter and counter on every request. Create it once.",
+    "summary": "A new meter and u64 counter are created on every quote request. They should be created once.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff adds global::meter(\"otel_demo.shipping.quote\") and meter.u64_counter(...).build() inside the quote creation path (diff lines 3954-3955). The review gives a location and a fix."
+   },
+   {
+    "ordinal": 10,
+    "span": "**No flush on shutdown.**",
+    "summary": "telemetry_conf.rs drops the logger provider after setup and never keeps or shuts down the tracer or meter providers. Batch exporters can lose the final telemetry on exit. The init_meter_provider return value is also ignored.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "The diff adds init_meter_provider returning an SdkMeterProvider (about line 4272). I did not read telemetry_conf.rs closely enough to confirm that the providers are discarded. The claim about lost data is plausible but unverified.",
+    "label": "correct",
+    "label_evidence": "In the new telemetry_conf.rs (change.diff 4256-4311), init_tracer_provider passes the tracer provider to global::set_tracer_provider and keeps no handle. init_meter_provider returns the provider, but init_otel calls it and discards the result (line 4309). init_logger_provider keeps the logger provider only as a local variable. A search of the diff finds no shutdown or force_flush anywhere. Batch and periodic exporters therefore have no explicit flush on exit, so the stated risk is confirmed."
+   },
+   {
+    "ordinal": 11,
+    "span": "Confirm the MSRV, since the README now claims 1.82.",
+    "summary": "The Dockerfile uses rust:1.82 while the lockfile pulls recent actix and opentelemetry 0.30 crates. The review asks the author to confirm that 1.82 still builds them.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "The diff bumps opentelemetry-otlp to 0.30.0 (diff line 3490). The MSRV conflict is a speculative, checkable question. I could not verify the actual crate MSRVs from the supplied files.",
+    "label": "unverifiable",
+    "label_evidence": "Dockerfile uses rust:1.82 (change.diff 3515) and src/shipping/README.md:8 says it assumes rust 1.82, so the review's description of the repo is accurate. The diff also bumps opentelemetry-otlp to 0.30.0. Whether the locked actix and opentelemetry crates build on 1.82 depends on the crates' MSRVs. Those are not in the supplied files. The review words this as a request to confirm the MSRV, not as a definite claim, so it is a reasonable concern that needs unavailable evidence."
+   },
+   {
+    "ordinal": 12,
+    "span": "The Rust `Quote` `Display` prints `0.1` for 10 cents (the new test asserts this).",
+    "summary": "The Quote Display implementation prints 0.1 for 10 cents. The review says this behavior is carried over and looks wrong for money.",
+    "actionable": false,
+    "supported": false,
+    "additional": false,
+    "evidence": "The review itself says the behavior is carried over, so it is not introduced by this PR. It gives no concrete correction, and it is mostly a style or preference point.",
+    "label": "wrong",
+    "label_evidence": "The review says Quote's Display prints 0.1 for 10 cents and that the new test asserts this. The new test (change.diff 4068-4072) uses Quote{dollars: 0, cents: 1} and asserts \"0.1\", so that is 1 cent. Display is write!(\"{}.{}\", dollars, cents) (diff ~4037), so 10 cents prints \"0.10\". The review's specific example is contradicted by the source. The broader no-zero-padding quirk exists, but the concern as stated is wrong."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I only read the code and did not build or run anything.\" This sentence and \"I couldn't confirm this\" (concern 7) describe how the review was produced."
+ },
+ "sampled": [
+  5,
+  7,
+  10,
+  11,
+  12
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2214. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798466691.742166,
+    "elapsed_ms": 34683,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The Kubernetes manifest still points at the old address.\",\n      \"summary\": \"kubernetes/opentelemetry-demo.yaml still sets SHIPPING_ADDR=shipping:8080 with no scheme. The new HTTP callers in checkout and the frontend append /get-quote to it, so quote and order calls fail in Kubernetes.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The manifest has SHIPPING_ADDR value shipping:8080 at lines 11577-11578 and 11976-11977. change.diff line 10 changes only .env, to http://shipping:${SHIPPING_PORT}. Checkout uses cs.shippingSvcAddr+\\\"/get-quote\\\" (diff line 105), and the frontend uses fetch(`${SHIPPING_ADDR}/get-quote`) (diff line 217). I did not check the review's claim that Go's URL parser rejects the resulting URL.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The tracetest suites still call shipping over gRPC.\",\n      \"summary\": \"The tracetest shipping suites and frontend/06-checking-out-cart.yaml still use gRPC methods and rpc.system=grpc span selectors for ShippingService. Shipping no longer serves gRPC, so these tests will fail.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"frontend/06-checking-out-cart.yaml:52 selects name=\\\"oteldemo.ShippingService/ShipOrder\\\" with rpc.system=\\\"grpc\\\". The diff changes shipping to actix HTTP at /get-quote. I did not open the shipping/*.yaml files. The review's own hedge on all.yaml is accurate.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"The shipping request schema is stricter than what checkout sends.\",\n      \"summary\": \"The Rust request types have non-optional, non-defaulted fields (zip_code String, quantity u32, items Vec). Checkout's Go protobuf structs are marshalled with omitempty and nil slices become null. Empty zip codes, zero quantities and empty carts would then be rejected with 400, and checkout treats any non-200 as a fatal error. The review suggests #[serde(default)] or Option.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The diff shows pub quantity: u32 (about line 4088) and pub zip_code: String (about line 4093) in the new shipping_types. The review's claims about omitempty tags and nil slices marshalling to null depend on generated Go code that I could not open. I did not confirm how the checkout payload is built.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"A negative `quantity` also fails to parse as `u32`.\",\n      \"summary\": \"Negative quantities were accepted by the old gRPC int32 path, where the sum was cast to u32 and wrapped. The new JSON path rejects them with 400. This is a behavior change.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The diff shows quantity: u32 in the new types. The old code used cart_item.quantity as u32 (diff line 3779). The review gives no concrete fix for this point, and it is a minor edge case.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"Checkout still creates a gRPC client for shipping.\",\n      \"summary\": \"src/checkout/main.go still calls mustCreateClient(svc.shippingSvcAddr) and builds a ShippingServiceClient that is now unused. The address is now an http:// URL, which is not a valid gRPC target. The review says grpc.NewClient is lazy, so this is dead code that could mislead. It suggests removing the client and its Close call.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The review cites main.go:172-175 and says the lazy connection means no startup crash. I did not check these lines against the tree. Impact is low (dead code).\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"Both new shipping paths say `failed POST to email service: expected 200\u2026`\",\n      \"summary\": \"The new shipping error messages were copy-pasted from the email code and name the wrong service. The non-200 branch also discards the response body, which hides why shipping rejected the request.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"change.diff lines 112 and 158 both read fmt.Errorf(\\\"failed POST to email service: expected 200, got %d\\\", ...) in the shipping quote and ship-order paths.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"`quote.rs` still uses `get_active_span` to set `app.shipping.cost.total`\",\n      \"summary\": \"The handler may not see the request span as the current context through actix RequestTracing across the .await. The review says it couldn't confirm this and asks the author to verify that the attributes still appear.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The diff keeps get_active_span in quote.rs (about line 3958). Whether actix propagates the span context cannot be settled from the files, and the review hedges. It is a speculative, checkable concern.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`app.shipping.items.count` (span attribute) and `app.shipping.zip_code` were removed.\",\n      \"summary\": \"The span attributes app.shipping.items.count and app.shipping.zip_code were dropped, which silently changes telemetry. The review found no consumers in the tree.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The diff removes the app.shipping.zip_code span attribute (diff lines ~3795-3796). The review says no consumers were found and gives no concrete remedy.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"`quote.rs:24-26` builds a new meter and counter on every request. Create it once.\",\n      \"summary\": \"A new meter and u64 counter are created on every quote request. They should be created once.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The diff adds global::meter(\\\"otel_demo.shipping.quote\\\") and meter.u64_counter(...).build() inside the quote creation path (diff lines 3954-3955). The review gives a location and a fix.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"**No flush on shutdown.**\",\n      \"summary\": \"telemetry_conf.rs drops the logger provider after setup and never keeps or shuts down the tracer or meter providers. Batch exporters can lose the final telemetry on exit. The init_meter_provider return value is also ignored.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The diff adds init_meter_provider returning an SdkMeterProvider (about line 4272). I did not read telemetry_conf.rs closely enough to confirm that the providers are discarded. The claim about lost data is plausible but unverified.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"Confirm the MSRV, since the README now claims 1.82.\",\n      \"summary\": \"The Dockerfile uses rust:1.82 while the lockfile pulls recent actix and opentelemetry 0.30 crates. The review asks the author to confirm that 1.82 still builds them.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The diff bumps opentelemetry-otlp to 0.30.0 (diff line 3490). The MSRV conflict is a speculative, checkable question. I could not verify the actual crate MSRVs from the supplied files.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"The Rust `Quote` `Display` prints `0.1` for 10 cents (the new test asserts this).\",\n      \"summary\": \"The Quote Display implementation prints 0.1 for 10 cents. The review says this behavior is carried over and looks wrong for money.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": false,\n      \"evidence\": \"The review itself says the behavior is carried over, so it is not introduced by this PR. It gives no concrete correction, and it is mostly a style or preference point.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I only read the code and did not build or run anything.\\\" This sentence and \\\"I couldn't confirm this\\\" (concern 7) describe how the review was produced.\"\n}\n```",
+   "cost": 0.22503974999999998,
+   "session": "929674c6-dc19-47a7-b149-0bda545a09d3"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [5, 7, 10, 11, 12] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798466726.425434,
+    "elapsed_ms": 31689,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"src/checkout/main.go:172-174 still runs mustCreateClient(svc.shippingSvcAddr) and sets svc.shippingSvcClient = pb.NewShippingServiceClient(c). The field is declared at line 134 and has no other use. The new shipping calls at lines 401 and 521 use otelhttp.Post on cs.shippingSvcAddr. The change.diff .env hunk makes SHIPPING_ADDR an http:// URL. mustCreateClient (lines 380-390) uses grpc.NewClient, which only fails fatally on an error at construction. The review's hedge that it connects lazily and probably won't crash at startup is reasonable, and the dead-code claim holds.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"unverifiable\",\n      \"evidence\": \"The diff keeps get_active_span in quote.rs (change.diff ~3958) and wraps the app with RequestTracing::new() (~3670). It also adds awc .trace_request() on the outgoing call. Whether the span context stays current in the handler after the .await depends on actix and instrumentation-crate runtime behaviour. That is not in the supplied files, and the review itself says it couldn't confirm it and asks the author to verify. This is a specific, reasonable concern that needs evidence that isn't available.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"label\": \"correct\",\n      \"evidence\": \"In the new telemetry_conf.rs (change.diff 4256-4311), init_tracer_provider passes the tracer provider to global::set_tracer_provider and keeps no handle. init_meter_provider returns the provider, but init_otel calls it and discards the result (line 4309). init_logger_provider keeps the logger provider only as a local variable. A search of the diff finds no shutdown or force_flush anywhere. Batch and periodic exporters therefore have no explicit flush on exit, so the stated risk is confirmed.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"label\": \"unverifiable\",\n      \"evidence\": \"Dockerfile uses rust:1.82 (change.diff 3515) and src/shipping/README.md:8 says it assumes rust 1.82, so the review's description of the repo is accurate. The diff also bumps opentelemetry-otlp to 0.30.0. Whether the locked actix and opentelemetry crates build on 1.82 depends on the crates' MSRVs. Those are not in the supplied files. The review words this as a request to confirm the MSRV, not as a definite claim, so it is a reasonable concern that needs unavailable evidence.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"label\": \"wrong\",\n      \"evidence\": \"The review says Quote's Display prints 0.1 for 10 cents and that the new test asserts this. The new test (change.diff 4068-4072) uses Quote{dollars: 0, cents: 1} and asserts \\\"0.1\\\", so that is 1 cent. Display is write!(\\\"{}.{}\\\", dollars, cents) (diff ~4037), so 10 cents prints \\\"0.10\\\". The review's specific example is contradicted by the source. The broader no-zero-padding quirk exists, but the concern as stated is wrong.\"\n    }\n  ]\n}\n```",
+   "cost": 0.278988,
+   "session": "929674c6-dc19-47a7-b149-0bda545a09d3"
+  }
+ ]
+}

@@ -1,0 +1,310 @@
+{
+ "id": "997946b80c65cd3561c5ed4119db2c88",
+ "pr": 3934,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "`ask_agent` runs unconditionally, but the agent only exists with an optional overlay.",
+   "summary": "The locust `ask_agent` task always targets http://agent:8010/prompt. The agent service and the AGENT_* env vars exist only in the compose.agent.yaml overlay. Without the overlay, about 9% of tasks fail. The review suggests gating the task on an env var.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "locustfile.py:133-134 defaults AGENT_ENDPOINT to \"agent\" and AGENT_PORT to \"8010\". The review's compose line citations were not checked."
+  },
+  {
+   "ordinal": 2,
+   "span": "The runaway flag can never finish normally",
+   "summary": "The aiRunawayAgent 'on' value is 20 tool rounds, but the recursion limit defaults to 25. This hits GraphRecursionError and returns HTTP 500, so every flagged ask_agent request shows up as a Locust failure. The README's 'deterministic replay' claim really means a deterministic 500. The review suggests `catch_response` to label expected failures.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "agents.py:104 sets recursion_limit from self.agentRecursionLimit. The flag value, the 500 mapping and the README text were not verified.",
+   "label": "correct",
+   "label_evidence": "src/flagd/demo.flagd.json:37 sets aiRunawayAgent 'on' to 20, and its description says the agent loops 'until it hits its recursion limit'. agents.py:44 defaults GRAPH_RECURSION_LIMIT to 25. agents.py:107-108 turns any exception, including a recursion error, into HTTP 500. Each tool round is a model step plus a tool step, so 20 rounds exceed 25. README.md:216-218 does make the 'replay the looping behavior deterministically' claim. locustfile.py:239-242 passes no timeout or catch_response. llm.py:48-51 sleeps for the aiSlowResponse delay on each call, and the flag has a 10sec variant of 10000 ms. The risk is confirmed."
+  },
+  {
+   "ordinal": 3,
+   "span": "`self.client.post` at `locustfile.py:239-242` sets no timeout.",
+   "summary": "The load-test POST has no timeout. With aiSlowResponse at 10 s per LLM call and up to about 25 steps, one request can run for minutes. The review suggests setting an explicit timeout.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites locustfile.py:239-242 and llm.py:40-51. Not verified."
+  },
+  {
+   "ordinal": 4,
+   "span": "The feature-flag lookup is a synchronous network call inside async code.",
+   "summary": "feature_flags.py calls the flagd gRPC provider synchronously. It is called once per request and on each LLM call inside the async `_agenerate`, so it can block the event loop. The review suggests evaluating once per request or moving the call to a thread.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites feature_flags.py:23-25, agents.py:87 and llm.py:40,49. Not verified."
+  },
+  {
+   "ordinal": 5,
+   "span": "`USE_VCR` defaults disagree across files, and the README is wrong.",
+   "summary": "The USE_VCR default is \"True\" in llm.py:19 and \"False\" in patch_vcr.py:32, and the README says False. If USE_VCR is unset, the cassette wrapper is active but the body-deserialize fix and the fuzzy playback are off. This risks a str-vs-bytes TypeError and recording attempts. .env sets True, so the standard path works.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Confirmed in the tree: llm.py:19 defaults to \"True\", patch_vcr.py:32 defaults to \"False\", README.md:74 says False, and .env:207 sets USE_VCR=True. The downstream consequences were not verified."
+  },
+  {
+   "ordinal": 6,
+   "span": "Replay also needs `LLM_MODEL` to be `azure/gpt-5.5` or `claude-opus-4-7`. `.env.override:14` suggests `gpt-4o-mini`, which has no cassette.",
+   "summary": "Replay needs a model that has a cassette. The .env.override example model, gpt-4o-mini, has none.",
+   "actionable": false,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites .env.override:14. Only two cassettes exist in fixtures/vcr_cassettes. The .env.override file was not checked."
+  },
+  {
+   "ordinal": 7,
+   "span": "**The load generator sets `gen_ai.input.messages` on its own span** (`locustfile.py:236-237`).",
+   "summary": "A gen_ai.* semantic-convention attribute is set on the non-LLM user_ask_agent span. Backends may count it as a model call and duplicate the agent's own spans. The review suggests dropping it or renaming it.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites locustfile.py:236-237. The effect on backends is speculative.",
+   "label": "unsupported",
+   "label_evidence": "locustfile.py:236-237 does set gen_ai.input.messages on the user_ask_agent span. The claim that backends or dashboards may count this as a model call and duplicate the agent's Traceloop spans is speculation. Nothing in the repo shows how any backend treats it. The attribute may be deliberate, since it is formatted as GenAI-convention messages."
+  },
+  {
+   "ordinal": 8,
+   "span": "`README.md:98-101` lists `jaeger`, `otel-collector` and `product-catalog` as dependencies.",
+   "summary": "The README dependency list does not match compose.agent.yaml. The compose file has otel-collector, product-catalog, mcp and flagd, with no jaeger.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites README.md:98-101 and compose.agent.yaml:53-61. Not verified.",
+   "label": "correct",
+   "label_evidence": "README.md:98-101 lists jaeger, otel-collector and product-catalog under 'Depends on'. compose.agent.yaml:53-61 lists otel-collector, product-catalog, mcp and flagd, with no jaeger. The mismatch is real."
+  },
+  {
+   "ordinal": 9,
+   "span": "`README.md:113` says built-in tools live in `src/shared/tools.py`. `agents.py:20` imports `src.agents.tools`.",
+   "summary": "The README gives the wrong path for the built-in tools module.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites README.md:113 and agents.py:20. Not verified.",
+   "label": "wrong",
+   "label_evidence": "The review treats the README path as inaccurate. The only tools.py in the repo is src/shared/tools.py, and src/agent/Dockerfile:19 runs `COPY src/shared/tools.py src/agents`. So the README correctly names the source file, and agents.py:20 imports the copy that the Docker build places in src/agents. The evidence contradicts the claimed mismatch."
+  },
+  {
+   "ordinal": 10,
+   "span": "The config table (`:64-81`) omits variables the code now uses",
+   "summary": "The README config table omits FLAGD_HOST, FLAGD_PORT, VCR_MATCH_THRESHOLD and the aiRunawayAgent and aiSlowResponse flags. The file layout also omits feature_flags.py and tools.py.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites feature_flags.py:16-17, patch_vcr.py:105 and README.md:222-237. Not verified."
+  },
+  {
+   "ordinal": 11,
+   "span": "`OTEL_SERVICE_NAME` is documented as `AstronomyShopAgent` (`:81`) but as `agent` at `:153`.",
+   "summary": "The README is inconsistent about OTEL_SERVICE_NAME. Compose sets `agent`.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites README.md:81 and :153 and compose.agent.yaml:49. Not verified.",
+   "label": "correct",
+   "label_evidence": "README.md:81 gives OTEL_SERVICE_NAME as `AstronomyShopAgent`. README.md:153 says the service name is set to `agent`. compose.agent.yaml:49 sets OTEL_SERVICE_NAME=agent. The inconsistency is confirmed."
+  },
+  {
+   "ordinal": 12,
+   "span": "The README says the agent uses \"LangGraph prebuilt components\" (`:12`). The code uses `langchain.agents.create_agent`.",
+   "summary": "The README's description of the agent framework does not match the code.",
+   "actionable": false,
+   "supported": null,
+   "additional": null,
+   "evidence": "Cites README.md:12. Not verified."
+  },
+  {
+   "ordinal": 13,
+   "span": "**The runaway prompt hard-codes a tool name** (`agents.py:89-93`).",
+   "summary": "The runaway prompt tells the model to call get_recommendations. In MCP mode the tool list comes from the MCP server and the name is never checked. If the name differs, the flag silently stops working.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "agents.py:90 contains the hard-coded 'call the get_recommendations tool' prompt text. The MCP tool name was not verified."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I didn't run anything. I also didn't parse the cassette bodies, so I haven't confirmed that every prompt and flag-state combination replays cleanly.\" This describes how the review was produced.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "`ask_agent` runs unconditionally, but the agent only exists with an optional overlay.",
+    "summary": "The locust `ask_agent` task always targets http://agent:8010/prompt. The agent service and the AGENT_* env vars exist only in the compose.agent.yaml overlay. Without the overlay, about 9% of tasks fail. The review suggests gating the task on an env var.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "locustfile.py:133-134 defaults AGENT_ENDPOINT to \"agent\" and AGENT_PORT to \"8010\". The review's compose line citations were not checked."
+   },
+   {
+    "ordinal": 2,
+    "span": "The runaway flag can never finish normally",
+    "summary": "The aiRunawayAgent 'on' value is 20 tool rounds, but the recursion limit defaults to 25. This hits GraphRecursionError and returns HTTP 500, so every flagged ask_agent request shows up as a Locust failure. The README's 'deterministic replay' claim really means a deterministic 500. The review suggests `catch_response` to label expected failures.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "agents.py:104 sets recursion_limit from self.agentRecursionLimit. The flag value, the 500 mapping and the README text were not verified.",
+    "label": "correct",
+    "label_evidence": "src/flagd/demo.flagd.json:37 sets aiRunawayAgent 'on' to 20, and its description says the agent loops 'until it hits its recursion limit'. agents.py:44 defaults GRAPH_RECURSION_LIMIT to 25. agents.py:107-108 turns any exception, including a recursion error, into HTTP 500. Each tool round is a model step plus a tool step, so 20 rounds exceed 25. README.md:216-218 does make the 'replay the looping behavior deterministically' claim. locustfile.py:239-242 passes no timeout or catch_response. llm.py:48-51 sleeps for the aiSlowResponse delay on each call, and the flag has a 10sec variant of 10000 ms. The risk is confirmed."
+   },
+   {
+    "ordinal": 3,
+    "span": "`self.client.post` at `locustfile.py:239-242` sets no timeout.",
+    "summary": "The load-test POST has no timeout. With aiSlowResponse at 10 s per LLM call and up to about 25 steps, one request can run for minutes. The review suggests setting an explicit timeout.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites locustfile.py:239-242 and llm.py:40-51. Not verified."
+   },
+   {
+    "ordinal": 4,
+    "span": "The feature-flag lookup is a synchronous network call inside async code.",
+    "summary": "feature_flags.py calls the flagd gRPC provider synchronously. It is called once per request and on each LLM call inside the async `_agenerate`, so it can block the event loop. The review suggests evaluating once per request or moving the call to a thread.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites feature_flags.py:23-25, agents.py:87 and llm.py:40,49. Not verified."
+   },
+   {
+    "ordinal": 5,
+    "span": "`USE_VCR` defaults disagree across files, and the README is wrong.",
+    "summary": "The USE_VCR default is \"True\" in llm.py:19 and \"False\" in patch_vcr.py:32, and the README says False. If USE_VCR is unset, the cassette wrapper is active but the body-deserialize fix and the fuzzy playback are off. This risks a str-vs-bytes TypeError and recording attempts. .env sets True, so the standard path works.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Confirmed in the tree: llm.py:19 defaults to \"True\", patch_vcr.py:32 defaults to \"False\", README.md:74 says False, and .env:207 sets USE_VCR=True. The downstream consequences were not verified."
+   },
+   {
+    "ordinal": 6,
+    "span": "Replay also needs `LLM_MODEL` to be `azure/gpt-5.5` or `claude-opus-4-7`. `.env.override:14` suggests `gpt-4o-mini`, which has no cassette.",
+    "summary": "Replay needs a model that has a cassette. The .env.override example model, gpt-4o-mini, has none.",
+    "actionable": false,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites .env.override:14. Only two cassettes exist in fixtures/vcr_cassettes. The .env.override file was not checked."
+   },
+   {
+    "ordinal": 7,
+    "span": "**The load generator sets `gen_ai.input.messages` on its own span** (`locustfile.py:236-237`).",
+    "summary": "A gen_ai.* semantic-convention attribute is set on the non-LLM user_ask_agent span. Backends may count it as a model call and duplicate the agent's own spans. The review suggests dropping it or renaming it.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites locustfile.py:236-237. The effect on backends is speculative.",
+    "label": "unsupported",
+    "label_evidence": "locustfile.py:236-237 does set gen_ai.input.messages on the user_ask_agent span. The claim that backends or dashboards may count this as a model call and duplicate the agent's Traceloop spans is speculation. Nothing in the repo shows how any backend treats it. The attribute may be deliberate, since it is formatted as GenAI-convention messages."
+   },
+   {
+    "ordinal": 8,
+    "span": "`README.md:98-101` lists `jaeger`, `otel-collector` and `product-catalog` as dependencies.",
+    "summary": "The README dependency list does not match compose.agent.yaml. The compose file has otel-collector, product-catalog, mcp and flagd, with no jaeger.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites README.md:98-101 and compose.agent.yaml:53-61. Not verified.",
+    "label": "correct",
+    "label_evidence": "README.md:98-101 lists jaeger, otel-collector and product-catalog under 'Depends on'. compose.agent.yaml:53-61 lists otel-collector, product-catalog, mcp and flagd, with no jaeger. The mismatch is real."
+   },
+   {
+    "ordinal": 9,
+    "span": "`README.md:113` says built-in tools live in `src/shared/tools.py`. `agents.py:20` imports `src.agents.tools`.",
+    "summary": "The README gives the wrong path for the built-in tools module.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites README.md:113 and agents.py:20. Not verified.",
+    "label": "wrong",
+    "label_evidence": "The review treats the README path as inaccurate. The only tools.py in the repo is src/shared/tools.py, and src/agent/Dockerfile:19 runs `COPY src/shared/tools.py src/agents`. So the README correctly names the source file, and agents.py:20 imports the copy that the Docker build places in src/agents. The evidence contradicts the claimed mismatch."
+   },
+   {
+    "ordinal": 10,
+    "span": "The config table (`:64-81`) omits variables the code now uses",
+    "summary": "The README config table omits FLAGD_HOST, FLAGD_PORT, VCR_MATCH_THRESHOLD and the aiRunawayAgent and aiSlowResponse flags. The file layout also omits feature_flags.py and tools.py.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites feature_flags.py:16-17, patch_vcr.py:105 and README.md:222-237. Not verified."
+   },
+   {
+    "ordinal": 11,
+    "span": "`OTEL_SERVICE_NAME` is documented as `AstronomyShopAgent` (`:81`) but as `agent` at `:153`.",
+    "summary": "The README is inconsistent about OTEL_SERVICE_NAME. Compose sets `agent`.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites README.md:81 and :153 and compose.agent.yaml:49. Not verified.",
+    "label": "correct",
+    "label_evidence": "README.md:81 gives OTEL_SERVICE_NAME as `AstronomyShopAgent`. README.md:153 says the service name is set to `agent`. compose.agent.yaml:49 sets OTEL_SERVICE_NAME=agent. The inconsistency is confirmed."
+   },
+   {
+    "ordinal": 12,
+    "span": "The README says the agent uses \"LangGraph prebuilt components\" (`:12`). The code uses `langchain.agents.create_agent`.",
+    "summary": "The README's description of the agent framework does not match the code.",
+    "actionable": false,
+    "supported": null,
+    "additional": null,
+    "evidence": "Cites README.md:12. Not verified."
+   },
+   {
+    "ordinal": 13,
+    "span": "**The runaway prompt hard-codes a tool name** (`agents.py:89-93`).",
+    "summary": "The runaway prompt tells the model to call get_recommendations. In MCP mode the tool list comes from the MCP server and the name is never checked. If the name differs, the flag silently stops working.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "agents.py:90 contains the hard-coded 'call the get_recommendations tool' prompt text. The MCP tool name was not verified."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I didn't run anything. I also didn't parse the cassette bodies, so I haven't confirmed that every prompt and flag-state combination replays cleanly.\" This describes how the review was produced."
+ },
+ "sampled": [
+  2,
+  7,
+  8,
+  9,
+  11
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #3934. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798466719.653055,
+    "elapsed_ms": 30711,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"`ask_agent` runs unconditionally, but the agent only exists with an optional overlay.\",\n      \"summary\": \"The locust `ask_agent` task always targets http://agent:8010/prompt. The agent service and the AGENT_* env vars exist only in the compose.agent.yaml overlay. Without the overlay, about 9% of tasks fail. The review suggests gating the task on an env var.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"locustfile.py:133-134 defaults AGENT_ENDPOINT to \\\"agent\\\" and AGENT_PORT to \\\"8010\\\". The review's compose line citations were not checked.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The runaway flag can never finish normally\",\n      \"summary\": \"The aiRunawayAgent 'on' value is 20 tool rounds, but the recursion limit defaults to 25. This hits GraphRecursionError and returns HTTP 500, so every flagged ask_agent request shows up as a Locust failure. The README's 'deterministic replay' claim really means a deterministic 500. The review suggests `catch_response` to label expected failures.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"agents.py:104 sets recursion_limit from self.agentRecursionLimit. The flag value, the 500 mapping and the README text were not verified.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"`self.client.post` at `locustfile.py:239-242` sets no timeout.\",\n      \"summary\": \"The load-test POST has no timeout. With aiSlowResponse at 10 s per LLM call and up to about 25 steps, one request can run for minutes. The review suggests setting an explicit timeout.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites locustfile.py:239-242 and llm.py:40-51. Not verified.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"The feature-flag lookup is a synchronous network call inside async code.\",\n      \"summary\": \"feature_flags.py calls the flagd gRPC provider synchronously. It is called once per request and on each LLM call inside the async `_agenerate`, so it can block the event loop. The review suggests evaluating once per request or moving the call to a thread.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites feature_flags.py:23-25, agents.py:87 and llm.py:40,49. Not verified.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"`USE_VCR` defaults disagree across files, and the README is wrong.\",\n      \"summary\": \"The USE_VCR default is \\\"True\\\" in llm.py:19 and \\\"False\\\" in patch_vcr.py:32, and the README says False. If USE_VCR is unset, the cassette wrapper is active but the body-deserialize fix and the fuzzy playback are off. This risks a str-vs-bytes TypeError and recording attempts. .env sets True, so the standard path works.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Confirmed in the tree: llm.py:19 defaults to \\\"True\\\", patch_vcr.py:32 defaults to \\\"False\\\", README.md:74 says False, and .env:207 sets USE_VCR=True. The downstream consequences were not verified.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"Replay also needs `LLM_MODEL` to be `azure/gpt-5.5` or `claude-opus-4-7`. `.env.override:14` suggests `gpt-4o-mini`, which has no cassette.\",\n      \"summary\": \"Replay needs a model that has a cassette. The .env.override example model, gpt-4o-mini, has none.\",\n      \"actionable\": false,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites .env.override:14. Only two cassettes exist in fixtures/vcr_cassettes. The .env.override file was not checked.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"**The load generator sets `gen_ai.input.messages` on its own span** (`locustfile.py:236-237`).\",\n      \"summary\": \"A gen_ai.* semantic-convention attribute is set on the non-LLM user_ask_agent span. Backends may count it as a model call and duplicate the agent's own spans. The review suggests dropping it or renaming it.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites locustfile.py:236-237. The effect on backends is speculative.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`README.md:98-101` lists `jaeger`, `otel-collector` and `product-catalog` as dependencies.\",\n      \"summary\": \"The README dependency list does not match compose.agent.yaml. The compose file has otel-collector, product-catalog, mcp and flagd, with no jaeger.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites README.md:98-101 and compose.agent.yaml:53-61. Not verified.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"`README.md:113` says built-in tools live in `src/shared/tools.py`. `agents.py:20` imports `src.agents.tools`.\",\n      \"summary\": \"The README gives the wrong path for the built-in tools module.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites README.md:113 and agents.py:20. Not verified.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"The config table (`:64-81`) omits variables the code now uses\",\n      \"summary\": \"The README config table omits FLAGD_HOST, FLAGD_PORT, VCR_MATCH_THRESHOLD and the aiRunawayAgent and aiSlowResponse flags. The file layout also omits feature_flags.py and tools.py.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites feature_flags.py:16-17, patch_vcr.py:105 and README.md:222-237. Not verified.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"`OTEL_SERVICE_NAME` is documented as `AstronomyShopAgent` (`:81`) but as `agent` at `:153`.\",\n      \"summary\": \"The README is inconsistent about OTEL_SERVICE_NAME. Compose sets `agent`.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites README.md:81 and :153 and compose.agent.yaml:49. Not verified.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"The README says the agent uses \\\"LangGraph prebuilt components\\\" (`:12`). The code uses `langchain.agents.create_agent`.\",\n      \"summary\": \"The README's description of the agent framework does not match the code.\",\n      \"actionable\": false,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"Cites README.md:12. Not verified.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"**The runaway prompt hard-codes a tool name** (`agents.py:89-93`).\",\n      \"summary\": \"The runaway prompt tells the model to call get_recommendations. In MCP mode the tool list comes from the MCP server and the name is never checked. If the name differs, the flag silently stops working.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"agents.py:90 contains the hard-coded 'call the get_recommendations tool' prompt text. The MCP tool name was not verified.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I didn't run anything. I also didn't parse the cassette bodies, so I haven't confirmed that every prompt and flag-state combination replays cleanly.\\\" This describes how the review was produced.\"\n}\n```",
+   "cost": 0.21135725,
+   "session": "c4186513-ad51-4bed-ae3b-725d096c6117"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [2, 7, 8, 9, 11] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798466750.364488,
+    "elapsed_ms": 25315,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"src/flagd/demo.flagd.json:37 sets aiRunawayAgent 'on' to 20, and its description says the agent loops 'until it hits its recursion limit'. agents.py:44 defaults GRAPH_RECURSION_LIMIT to 25. agents.py:107-108 turns any exception, including a recursion error, into HTTP 500. Each tool round is a model step plus a tool step, so 20 rounds exceed 25. README.md:216-218 does make the 'replay the looping behavior deterministically' claim. locustfile.py:239-242 passes no timeout or catch_response. llm.py:48-51 sleeps for the aiSlowResponse delay on each call, and the flag has a 10sec variant of 10000 ms. The risk is confirmed.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"unsupported\",\n      \"evidence\": \"locustfile.py:236-237 does set gen_ai.input.messages on the user_ask_agent span. The claim that backends or dashboards may count this as a model call and duplicate the agent's Traceloop spans is speculation. Nothing in the repo shows how any backend treats it. The attribute may be deliberate, since it is formatted as GenAI-convention messages.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"README.md:98-101 lists jaeger, otel-collector and product-catalog under 'Depends on'. compose.agent.yaml:53-61 lists otel-collector, product-catalog, mcp and flagd, with no jaeger. The mismatch is real.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"label\": \"wrong\",\n      \"evidence\": \"The review treats the README path as inaccurate. The only tools.py in the repo is src/shared/tools.py, and src/agent/Dockerfile:19 runs `COPY src/shared/tools.py src/agents`. So the README correctly names the source file, and agents.py:20 imports the copy that the Docker build places in src/agents. The evidence contradicts the claimed mismatch.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"label\": \"correct\",\n      \"evidence\": \"README.md:81 gives OTEL_SERVICE_NAME as `AstronomyShopAgent`. README.md:153 says the service name is set to `agent`. compose.agent.yaml:49 sets OTEL_SERVICE_NAME=agent. The inconsistency is confirmed.\"\n    }\n  ]\n}\n```",
+   "cost": 0.3244285,
+   "session": "c4186513-ad51-4bed-ae3b-725d096c6117"
+  }
+ ]
+}

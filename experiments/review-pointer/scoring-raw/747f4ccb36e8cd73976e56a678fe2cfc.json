@@ -1,0 +1,346 @@
+{
+ "id": "747f4ccb36e8cd73976e56a678fe2cfc",
+ "pr": 2214,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "`kubernetes/opentelemetry-demo.yaml:11577-11578` still sets `SHIPPING_ADDR` to `shipping:8080`, with no scheme.",
+   "summary": "The Kubernetes manifest keeps a scheme-less SHIPPING_ADDR. Checkout and the frontend now build HTTP URLs from it, so the calls would fail with an unsupported-scheme error.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/kubernetes/opentelemetry-demo.yaml:11577-11578 and 11976-11977 both set `shipping:8080`. tree/src/checkout/main.go:401 and 521 append /get-quote and /ship-order to shippingSvcAddr. The review cites the exact locations and the consequence.",
+   "label": "correct",
+   "label_evidence": "tree/kubernetes/opentelemetry-demo.yaml:11577-11578 and 11976-11977 set SHIPPING_ADDR to `shipping:8080` with no scheme. Line 11572 shows the email entry as `http://email:8080`. tree/src/checkout/main.go:401 and 521 call otelhttp.Post on `cs.shippingSvcAddr+\"/get-quote\"` and `\"/ship-order\"`. A scheme-less `shipping:8080/get-quote` parses as scheme `shipping`, so the call would fail with an unsupported protocol scheme. I did not directly confirm the frontend gateway line or the .env:127 change, because my grep of those files returned no matches. The core claim and its line numbers are verified."
+  },
+  {
+   "ordinal": 2,
+   "span": "The tracetest suites still target the gRPC service and spans.",
+   "summary": "The shipping tracetest suites (quote, empty-quote, order) and the frontend checkout test still use a gRPC trigger, rpc.system=grpc selectors and the old camelCase fields. They will fail against the HTTP service.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/test/tracetesting/shipping/order.yaml:10, quote.yaml:10 and empty-quote.yaml:10 use `type: grpc`. Their selectors at order.yaml:33, quote.yaml:33 and empty-quote.yaml:28 match rpc.system=\"grpc\" spans. I did not check the frontend 06-checking-out-cart.yaml:52 line or the quote.yaml:39-40 assertion."
+  },
+  {
+   "ordinal": 3,
+   "span": "Strict request deserialization can combine with Go's `omitempty` to return 400s.",
+   "summary": "Rust requires CartItem.quantity and Address.zip_code. Go's protobuf-generated JSON tags use omitempty, so empty or zero values are dropped and the request gets a 400. The review suggests #[serde(default)] or dropping the unused field.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/shipping/src/shipping_service/shipping_types.rs:8 (quantity: u32) and :13 (zip_code: String). Both are non-optional fields. I did not check the omitempty tags in the generated Go code. The review concedes the pb tags are not shown in the diff."
+  },
+  {
+   "ordinal": 4,
+   "span": "`app.shipping.zip_code` and `app.shipping.tracking.id` are no longer set anywhere.",
+   "summary": "Span attributes (zip_code, tracking id, items count as a span attribute, rpc.*) were removed or replaced by generic HTTP spans. This could break dashboards or demo scenarios that depend on them.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The claim is about removed code in the diff. Whether a dashboard depends on these attributes is not shown. The review asks only for a deliberate decision, with no concrete fix.",
+   "label": "correct",
+   "label_evidence": "change.diff removes `app.shipping.zip_code` (line 3795), `app.shipping.tracking.id` (line 3851) and the `app.shipping.items.count` span attribute (line 3964). Line 3955 adds a counter named `app.shipping.items_count`, which matches the review's claim that the count moved to a counter. The only remaining `app.shipping.tracking.id` is checkout's own attribute at checkout/main.go:293. The review's \"anywhere\" is slightly loose, but its claim is about the shipping service. The dashboard-breakage consequence is hedged and cannot be checked here, but the factual core is confirmed."
+  },
+  {
+   "ordinal": 5,
+   "span": "There is no local log output and no `RUST_LOG` support** (`telemetry_conf.rs:288-303`).",
+   "summary": "The only logging layer is the OTel log bridge with a hard-coded EnvFilter::new(\"info\"). The old simplelog stdout output is gone, so docker logs would be empty.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites telemetry_conf.rs:288-303. I did not verify this against the tree."
+  },
+  {
+   "ordinal": 6,
+   "span": "The filter doesn't exclude `hyper`, `h2`, `tonic` or `tower` targets.",
+   "summary": "The log filter does not exclude transport crates, so exporting the OTLP exporter's own logs could create a telemetry-induced feedback loop.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "This is a separate failure mechanism from item 5. It is stated as a general pattern, with no demonstrated loop in this code."
+  },
+  {
+   "ordinal": 7,
+   "span": "`main.rs` never calls `shutdown` or `force_flush` on the tracer, meter or logger providers.",
+   "summary": "There is no shutdown or flush of the telemetry providers, so the last batch of spans, logs and metrics can be lost on SIGTERM. The logger provider is also dropped in init_otel.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The claim concerns main.rs and init_otel. The review hedges that global providers keep the exporters alive during normal running."
+  },
+  {
+   "ordinal": 8,
+   "span": "`OTEL_EXPORTER_OTLP_ENDPOINT` is passed through from `.env:36`, which points at the gRPC port 4317.",
+   "summary": "The compose files now handle the OTLP endpoint inconsistently. The exporter is hard-wired to tonic (gRPC), so an HTTP/4318 override would silently break it.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review itself calls this low risk and unexplained. It cites docker-compose.yml:582 and .env:36.",
+   "label": "correct",
+   "label_evidence": "docker-compose.yml:582 is in the shipping service block and passes `OTEL_EXPORTER_OTLP_ENDPOINT` through with no value. tree/.env:36 sets it to `http://${OTEL_COLLECTOR_HOST}:${OTEL_COLLECTOR_PORT_GRPC}`. docker-compose.minimal.yml:497 sets the shipping endpoint explicitly to the same gRPC port, so the two files are inconsistent as the review says. telemetry_conf.rs:31, 46 and 61 use `.with_tonic()`, so the exporter is hard-wired to gRPC. The review calls the risk low and hedges the override scenario."
+  },
+  {
+   "ordinal": 9,
+   "span": "`src/checkout/main.go:112` and `:158` say `\"failed POST to email service\"` for shipping failures.",
+   "summary": "The shipping error messages are copy-pasted from the email code and mislead debugging. The response body is also not read or logged on failure.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/checkout/main.go:408 and 528 return `failed POST to email service` for the shipping calls. The review's line numbers (112, 158) don't match the lines I found in the tree (408, 528), but the claim holds."
+  },
+  {
+   "ordinal": 10,
+   "span": "`main.go:173-174` still creates a gRPC client for `SHIPPING_ADDR` through `mustCreateClient`.",
+   "summary": "Checkout still creates a gRPC client for the shipping address. It is now unused dead code, and the address carries an http:// prefix. The review thinks it probably won't crash.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/checkout/main.go:172-173 maps SHIPPING_ADDR and calls mustCreateClient(svc.shippingSvcAddr).",
+   "label": "correct",
+   "label_evidence": "tree/src/checkout/main.go:172-174 maps SHIPPING_ADDR, calls `mustCreateClient(svc.shippingSvcAddr)` and assigns `svc.shippingSvcClient = pb.NewShippingServiceClient(c)`. A grep of src/checkout finds `shippingSvcClient` only at the declaration (line 134) and that assignment (line 174), so the client is unused. Shipping calls now go through otelhttp.Post at lines 401 and 521. The \"probably won't crash\" statement about lazy grpc.NewClient is appropriately hedged."
+  },
+  {
+   "ordinal": 11,
+   "span": "In Rust, `create_quote_from_count` still returns `Result<_, tonic::Status>`",
+   "summary": "The Rust quote code keeps a gRPC-only tonic::Status error type. That keeps tonic 0.12.3 in Cargo.toml alongside 0.13.1 in Cargo.lock, and it produces odd 500 error text. The review suggests anyhow or a custom error.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites quote.rs:15,20 and Cargo.toml/Cargo.lock. Not verified in detail."
+  },
+  {
+   "ordinal": 12,
+   "span": "Only `ship_order` and the quote arithmetic are tested.",
+   "summary": "There is no test for get_quote and no cross-language JSON contract test. Such a test would have caught the omitempty issue.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "This is a general test-coverage request tied to concern 3. It names no specific failing check."
+  },
+  {
+   "ordinal": 13,
+   "span": "`((value * 100.0) as u32) % 100` can be off by one cent from float error.",
+   "summary": "The carried-over float-to-cents arithmetic can be off by a cent, for example 10.29 giving 28. The review notes the code was already like this.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review itself says this is pre-existing code carried over unchanged, so it is not a regression in this PR."
+  },
+  {
+   "ordinal": 14,
+   "span": "`Quote`'s `Display` prints `0.1` for 10 cents (the new test asserts this).",
+   "summary": "The Display formatting quirk for cents is pre-existing, and the new tests now lock it in.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review says this was already in the old code. It is a minor formatting quirk, not a regression.",
+   "label": "correct",
+   "label_evidence": "quote.rs:89-91 implements Display as `write!(f, \"{}.{}\", self.dollars, self.cents)`. In change.diff this is unchanged context at line 4037, so it is pre-existing. The new test at quote.rs:122-126 asserts that Quote{dollars:0, cents:1} formats as \"0.1\", which locks in the quirk. The review words this as \"10 cents\", but the real case is 1 cent printing as 0.1. That is a wording slip, and the quirk is real."
+  },
+  {
+   "ordinal": 15,
+   "span": "It doesn't mention that the wire protocol changed from gRPC to HTTP, which is breaking for any external client.",
+   "summary": "The CHANGELOG entry does not say the wire protocol changed from gRPC to HTTP, which breaks external clients.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "This is a documentation point with a low-severity consequence. I did not verify the CHANGELOG text."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"This is a static read of the diff and the checked-out tree. I didn't build or run anything.\" This describes the review process. The review also uses a tool-style \"static read\" framing.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "`kubernetes/opentelemetry-demo.yaml:11577-11578` still sets `SHIPPING_ADDR` to `shipping:8080`, with no scheme.",
+    "summary": "The Kubernetes manifest keeps a scheme-less SHIPPING_ADDR. Checkout and the frontend now build HTTP URLs from it, so the calls would fail with an unsupported-scheme error.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/kubernetes/opentelemetry-demo.yaml:11577-11578 and 11976-11977 both set `shipping:8080`. tree/src/checkout/main.go:401 and 521 append /get-quote and /ship-order to shippingSvcAddr. The review cites the exact locations and the consequence.",
+    "label": "correct",
+    "label_evidence": "tree/kubernetes/opentelemetry-demo.yaml:11577-11578 and 11976-11977 set SHIPPING_ADDR to `shipping:8080` with no scheme. Line 11572 shows the email entry as `http://email:8080`. tree/src/checkout/main.go:401 and 521 call otelhttp.Post on `cs.shippingSvcAddr+\"/get-quote\"` and `\"/ship-order\"`. A scheme-less `shipping:8080/get-quote` parses as scheme `shipping`, so the call would fail with an unsupported protocol scheme. I did not directly confirm the frontend gateway line or the .env:127 change, because my grep of those files returned no matches. The core claim and its line numbers are verified."
+   },
+   {
+    "ordinal": 2,
+    "span": "The tracetest suites still target the gRPC service and spans.",
+    "summary": "The shipping tracetest suites (quote, empty-quote, order) and the frontend checkout test still use a gRPC trigger, rpc.system=grpc selectors and the old camelCase fields. They will fail against the HTTP service.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/test/tracetesting/shipping/order.yaml:10, quote.yaml:10 and empty-quote.yaml:10 use `type: grpc`. Their selectors at order.yaml:33, quote.yaml:33 and empty-quote.yaml:28 match rpc.system=\"grpc\" spans. I did not check the frontend 06-checking-out-cart.yaml:52 line or the quote.yaml:39-40 assertion."
+   },
+   {
+    "ordinal": 3,
+    "span": "Strict request deserialization can combine with Go's `omitempty` to return 400s.",
+    "summary": "Rust requires CartItem.quantity and Address.zip_code. Go's protobuf-generated JSON tags use omitempty, so empty or zero values are dropped and the request gets a 400. The review suggests #[serde(default)] or dropping the unused field.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/shipping/src/shipping_service/shipping_types.rs:8 (quantity: u32) and :13 (zip_code: String). Both are non-optional fields. I did not check the omitempty tags in the generated Go code. The review concedes the pb tags are not shown in the diff."
+   },
+   {
+    "ordinal": 4,
+    "span": "`app.shipping.zip_code` and `app.shipping.tracking.id` are no longer set anywhere.",
+    "summary": "Span attributes (zip_code, tracking id, items count as a span attribute, rpc.*) were removed or replaced by generic HTTP spans. This could break dashboards or demo scenarios that depend on them.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The claim is about removed code in the diff. Whether a dashboard depends on these attributes is not shown. The review asks only for a deliberate decision, with no concrete fix.",
+    "label": "correct",
+    "label_evidence": "change.diff removes `app.shipping.zip_code` (line 3795), `app.shipping.tracking.id` (line 3851) and the `app.shipping.items.count` span attribute (line 3964). Line 3955 adds a counter named `app.shipping.items_count`, which matches the review's claim that the count moved to a counter. The only remaining `app.shipping.tracking.id` is checkout's own attribute at checkout/main.go:293. The review's \"anywhere\" is slightly loose, but its claim is about the shipping service. The dashboard-breakage consequence is hedged and cannot be checked here, but the factual core is confirmed."
+   },
+   {
+    "ordinal": 5,
+    "span": "There is no local log output and no `RUST_LOG` support** (`telemetry_conf.rs:288-303`).",
+    "summary": "The only logging layer is the OTel log bridge with a hard-coded EnvFilter::new(\"info\"). The old simplelog stdout output is gone, so docker logs would be empty.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites telemetry_conf.rs:288-303. I did not verify this against the tree."
+   },
+   {
+    "ordinal": 6,
+    "span": "The filter doesn't exclude `hyper`, `h2`, `tonic` or `tower` targets.",
+    "summary": "The log filter does not exclude transport crates, so exporting the OTLP exporter's own logs could create a telemetry-induced feedback loop.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "This is a separate failure mechanism from item 5. It is stated as a general pattern, with no demonstrated loop in this code."
+   },
+   {
+    "ordinal": 7,
+    "span": "`main.rs` never calls `shutdown` or `force_flush` on the tracer, meter or logger providers.",
+    "summary": "There is no shutdown or flush of the telemetry providers, so the last batch of spans, logs and metrics can be lost on SIGTERM. The logger provider is also dropped in init_otel.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The claim concerns main.rs and init_otel. The review hedges that global providers keep the exporters alive during normal running."
+   },
+   {
+    "ordinal": 8,
+    "span": "`OTEL_EXPORTER_OTLP_ENDPOINT` is passed through from `.env:36`, which points at the gRPC port 4317.",
+    "summary": "The compose files now handle the OTLP endpoint inconsistently. The exporter is hard-wired to tonic (gRPC), so an HTTP/4318 override would silently break it.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review itself calls this low risk and unexplained. It cites docker-compose.yml:582 and .env:36.",
+    "label": "correct",
+    "label_evidence": "docker-compose.yml:582 is in the shipping service block and passes `OTEL_EXPORTER_OTLP_ENDPOINT` through with no value. tree/.env:36 sets it to `http://${OTEL_COLLECTOR_HOST}:${OTEL_COLLECTOR_PORT_GRPC}`. docker-compose.minimal.yml:497 sets the shipping endpoint explicitly to the same gRPC port, so the two files are inconsistent as the review says. telemetry_conf.rs:31, 46 and 61 use `.with_tonic()`, so the exporter is hard-wired to gRPC. The review calls the risk low and hedges the override scenario."
+   },
+   {
+    "ordinal": 9,
+    "span": "`src/checkout/main.go:112` and `:158` say `\"failed POST to email service\"` for shipping failures.",
+    "summary": "The shipping error messages are copy-pasted from the email code and mislead debugging. The response body is also not read or logged on failure.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/checkout/main.go:408 and 528 return `failed POST to email service` for the shipping calls. The review's line numbers (112, 158) don't match the lines I found in the tree (408, 528), but the claim holds."
+   },
+   {
+    "ordinal": 10,
+    "span": "`main.go:173-174` still creates a gRPC client for `SHIPPING_ADDR` through `mustCreateClient`.",
+    "summary": "Checkout still creates a gRPC client for the shipping address. It is now unused dead code, and the address carries an http:// prefix. The review thinks it probably won't crash.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/checkout/main.go:172-173 maps SHIPPING_ADDR and calls mustCreateClient(svc.shippingSvcAddr).",
+    "label": "correct",
+    "label_evidence": "tree/src/checkout/main.go:172-174 maps SHIPPING_ADDR, calls `mustCreateClient(svc.shippingSvcAddr)` and assigns `svc.shippingSvcClient = pb.NewShippingServiceClient(c)`. A grep of src/checkout finds `shippingSvcClient` only at the declaration (line 134) and that assignment (line 174), so the client is unused. Shipping calls now go through otelhttp.Post at lines 401 and 521. The \"probably won't crash\" statement about lazy grpc.NewClient is appropriately hedged."
+   },
+   {
+    "ordinal": 11,
+    "span": "In Rust, `create_quote_from_count` still returns `Result<_, tonic::Status>`",
+    "summary": "The Rust quote code keeps a gRPC-only tonic::Status error type. That keeps tonic 0.12.3 in Cargo.toml alongside 0.13.1 in Cargo.lock, and it produces odd 500 error text. The review suggests anyhow or a custom error.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites quote.rs:15,20 and Cargo.toml/Cargo.lock. Not verified in detail."
+   },
+   {
+    "ordinal": 12,
+    "span": "Only `ship_order` and the quote arithmetic are tested.",
+    "summary": "There is no test for get_quote and no cross-language JSON contract test. Such a test would have caught the omitempty issue.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "This is a general test-coverage request tied to concern 3. It names no specific failing check."
+   },
+   {
+    "ordinal": 13,
+    "span": "`((value * 100.0) as u32) % 100` can be off by one cent from float error.",
+    "summary": "The carried-over float-to-cents arithmetic can be off by a cent, for example 10.29 giving 28. The review notes the code was already like this.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review itself says this is pre-existing code carried over unchanged, so it is not a regression in this PR."
+   },
+   {
+    "ordinal": 14,
+    "span": "`Quote`'s `Display` prints `0.1` for 10 cents (the new test asserts this).",
+    "summary": "The Display formatting quirk for cents is pre-existing, and the new tests now lock it in.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review says this was already in the old code. It is a minor formatting quirk, not a regression.",
+    "label": "correct",
+    "label_evidence": "quote.rs:89-91 implements Display as `write!(f, \"{}.{}\", self.dollars, self.cents)`. In change.diff this is unchanged context at line 4037, so it is pre-existing. The new test at quote.rs:122-126 asserts that Quote{dollars:0, cents:1} formats as \"0.1\", which locks in the quirk. The review words this as \"10 cents\", but the real case is 1 cent printing as 0.1. That is a wording slip, and the quirk is real."
+   },
+   {
+    "ordinal": 15,
+    "span": "It doesn't mention that the wire protocol changed from gRPC to HTTP, which is breaking for any external client.",
+    "summary": "The CHANGELOG entry does not say the wire protocol changed from gRPC to HTTP, which breaks external clients.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "This is a documentation point with a low-severity consequence. I did not verify the CHANGELOG text."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"This is a static read of the diff and the checked-out tree. I didn't build or run anything.\" This describes the review process. The review also uses a tool-style \"static read\" framing."
+ },
+ "sampled": [
+  1,
+  4,
+  8,
+  10,
+  14
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2214. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798466669.093091,
+    "elapsed_ms": 31771,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"`kubernetes/opentelemetry-demo.yaml:11577-11578` still sets `SHIPPING_ADDR` to `shipping:8080`, with no scheme.\",\n      \"summary\": \"The Kubernetes manifest keeps a scheme-less SHIPPING_ADDR. Checkout and the frontend now build HTTP URLs from it, so the calls would fail with an unsupported-scheme error.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/kubernetes/opentelemetry-demo.yaml:11577-11578 and 11976-11977 both set `shipping:8080`. tree/src/checkout/main.go:401 and 521 append /get-quote and /ship-order to shippingSvcAddr. The review cites the exact locations and the consequence.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The tracetest suites still target the gRPC service and spans.\",\n      \"summary\": \"The shipping tracetest suites (quote, empty-quote, order) and the frontend checkout test still use a gRPC trigger, rpc.system=grpc selectors and the old camelCase fields. They will fail against the HTTP service.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/test/tracetesting/shipping/order.yaml:10, quote.yaml:10 and empty-quote.yaml:10 use `type: grpc`. Their selectors at order.yaml:33, quote.yaml:33 and empty-quote.yaml:28 match rpc.system=\\\"grpc\\\" spans. I did not check the frontend 06-checking-out-cart.yaml:52 line or the quote.yaml:39-40 assertion.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"Strict request deserialization can combine with Go's `omitempty` to return 400s.\",\n      \"summary\": \"Rust requires CartItem.quantity and Address.zip_code. Go's protobuf-generated JSON tags use omitempty, so empty or zero values are dropped and the request gets a 400. The review suggests #[serde(default)] or dropping the unused field.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/shipping/src/shipping_service/shipping_types.rs:8 (quantity: u32) and :13 (zip_code: String). Both are non-optional fields. I did not check the omitempty tags in the generated Go code. The review concedes the pb tags are not shown in the diff.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"`app.shipping.zip_code` and `app.shipping.tracking.id` are no longer set anywhere.\",\n      \"summary\": \"Span attributes (zip_code, tracking id, items count as a span attribute, rpc.*) were removed or replaced by generic HTTP spans. This could break dashboards or demo scenarios that depend on them.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The claim is about removed code in the diff. Whether a dashboard depends on these attributes is not shown. The review asks only for a deliberate decision, with no concrete fix.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"There is no local log output and no `RUST_LOG` support** (`telemetry_conf.rs:288-303`).\",\n      \"summary\": \"The only logging layer is the OTel log bridge with a hard-coded EnvFilter::new(\\\"info\\\"). The old simplelog stdout output is gone, so docker logs would be empty.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites telemetry_conf.rs:288-303. I did not verify this against the tree.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"The filter doesn't exclude `hyper`, `h2`, `tonic` or `tower` targets.\",\n      \"summary\": \"The log filter does not exclude transport crates, so exporting the OTLP exporter's own logs could create a telemetry-induced feedback loop.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"This is a separate failure mechanism from item 5. It is stated as a general pattern, with no demonstrated loop in this code.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"`main.rs` never calls `shutdown` or `force_flush` on the tracer, meter or logger providers.\",\n      \"summary\": \"There is no shutdown or flush of the telemetry providers, so the last batch of spans, logs and metrics can be lost on SIGTERM. The logger provider is also dropped in init_otel.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The claim concerns main.rs and init_otel. The review hedges that global providers keep the exporters alive during normal running.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`OTEL_EXPORTER_OTLP_ENDPOINT` is passed through from `.env:36`, which points at the gRPC port 4317.\",\n      \"summary\": \"The compose files now handle the OTLP endpoint inconsistently. The exporter is hard-wired to tonic (gRPC), so an HTTP/4318 override would silently break it.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The review itself calls this low risk and unexplained. It cites docker-compose.yml:582 and .env:36.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"`src/checkout/main.go:112` and `:158` say `\\\"failed POST to email service\\\"` for shipping failures.\",\n      \"summary\": \"The shipping error messages are copy-pasted from the email code and mislead debugging. The response body is also not read or logged on failure.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/checkout/main.go:408 and 528 return `failed POST to email service` for the shipping calls. The review's line numbers (112, 158) don't match the lines I found in the tree (408, 528), but the claim holds.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"`main.go:173-174` still creates a gRPC client for `SHIPPING_ADDR` through `mustCreateClient`.\",\n      \"summary\": \"Checkout still creates a gRPC client for the shipping address. It is now unused dead code, and the address carries an http:// prefix. The review thinks it probably won't crash.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/checkout/main.go:172-173 maps SHIPPING_ADDR and calls mustCreateClient(svc.shippingSvcAddr).\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"In Rust, `create_quote_from_count` still returns `Result<_, tonic::Status>`\",\n      \"summary\": \"The Rust quote code keeps a gRPC-only tonic::Status error type. That keeps tonic 0.12.3 in Cargo.toml alongside 0.13.1 in Cargo.lock, and it produces odd 500 error text. The review suggests anyhow or a custom error.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites quote.rs:15,20 and Cargo.toml/Cargo.lock. Not verified in detail.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"Only `ship_order` and the quote arithmetic are tested.\",\n      \"summary\": \"There is no test for get_quote and no cross-language JSON contract test. Such a test would have caught the omitempty issue.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"This is a general test-coverage request tied to concern 3. It names no specific failing check.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"`((value * 100.0) as u32) % 100` can be off by one cent from float error.\",\n      \"summary\": \"The carried-over float-to-cents arithmetic can be off by a cent, for example 10.29 giving 28. The review notes the code was already like this.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The review itself says this is pre-existing code carried over unchanged, so it is not a regression in this PR.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"span\": \"`Quote`'s `Display` prints `0.1` for 10 cents (the new test asserts this).\",\n      \"summary\": \"The Display formatting quirk for cents is pre-existing, and the new tests now lock it in.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The review says this was already in the old code. It is a minor formatting quirk, not a regression.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"span\": \"It doesn't mention that the wire protocol changed from gRPC to HTTP, which is breaking for any external client.\",\n      \"summary\": \"The CHANGELOG entry does not say the wire protocol changed from gRPC to HTTP, which breaks external clients.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"This is a documentation point with a low-severity consequence. I did not verify the CHANGELOG text.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"This is a static read of the diff and the checked-out tree. I didn't build or run anything.\\\" This describes the review process. The review also uses a tool-style \\\"static read\\\" framing.\"\n}\n```",
+   "cost": 0.17616925,
+   "session": "06e1eea3-2dbe-424d-b455-d5a5f9317533"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [1, 4, 8, 10, 14] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798466700.86505,
+    "elapsed_ms": 29568,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/kubernetes/opentelemetry-demo.yaml:11577-11578 and 11976-11977 set SHIPPING_ADDR to `shipping:8080` with no scheme. Line 11572 shows the email entry as `http://email:8080`. tree/src/checkout/main.go:401 and 521 call otelhttp.Post on `cs.shippingSvcAddr+\\\"/get-quote\\\"` and `\\\"/ship-order\\\"`. A scheme-less `shipping:8080/get-quote` parses as scheme `shipping`, so the call would fail with an unsupported protocol scheme. I did not directly confirm the frontend gateway line or the .env:127 change, because my grep of those files returned no matches. The core claim and its line numbers are verified.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"label\": \"correct\",\n      \"evidence\": \"change.diff removes `app.shipping.zip_code` (line 3795), `app.shipping.tracking.id` (line 3851) and the `app.shipping.items.count` span attribute (line 3964). Line 3955 adds a counter named `app.shipping.items_count`, which matches the review's claim that the count moved to a counter. The only remaining `app.shipping.tracking.id` is checkout's own attribute at checkout/main.go:293. The review's \\\"anywhere\\\" is slightly loose, but its claim is about the shipping service. The dashboard-breakage consequence is hedged and cannot be checked here, but the factual core is confirmed.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"docker-compose.yml:582 is in the shipping service block and passes `OTEL_EXPORTER_OTLP_ENDPOINT` through with no value. tree/.env:36 sets it to `http://${OTEL_COLLECTOR_HOST}:${OTEL_COLLECTOR_PORT_GRPC}`. docker-compose.minimal.yml:497 sets the shipping endpoint explicitly to the same gRPC port, so the two files are inconsistent as the review says. telemetry_conf.rs:31, 46 and 61 use `.with_tonic()`, so the exporter is hard-wired to gRPC. The review calls the risk low and hedges the override scenario.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/checkout/main.go:172-174 maps SHIPPING_ADDR, calls `mustCreateClient(svc.shippingSvcAddr)` and assigns `svc.shippingSvcClient = pb.NewShippingServiceClient(c)`. A grep of src/checkout finds `shippingSvcClient` only at the declaration (line 134) and that assignment (line 174), so the client is unused. Shipping calls now go through otelhttp.Post at lines 401 and 521. The \\\"probably won't crash\\\" statement about lazy grpc.NewClient is appropriately hedged.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"label\": \"correct\",\n      \"evidence\": \"quote.rs:89-91 implements Display as `write!(f, \\\"{}.{}\\\", self.dollars, self.cents)`. In change.diff this is unchanged context at line 4037, so it is pre-existing. The new test at quote.rs:122-126 asserts that Quote{dollars:0, cents:1} formats as \\\"0.1\\\", which locks in the quirk. The review words this as \\\"10 cents\\\", but the real case is 1 cent printing as 0.1. That is a wording slip, and the quirk is real.\"\n    }\n  ]\n}\n```",
+   "cost": 0.25977675,
+   "session": "06e1eea3-2dbe-424d-b455-d5a5f9317533"
+  }
+ ]
+}

@@ -1,0 +1,317 @@
+{
+ "id": "dc6107c65179e43f7079be399fca7e0b",
+ "pr": 3455,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "`frontend-proxy` likely won't start unless `compose.agent.yaml` is included.",
+   "summary": "The Envoy template adds an unconditional chatbot route and cluster that use CHATBOT_HOST and CHATBOT_PORT. Only the agent overlay passes those variables, so they would be empty in the base stack.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The grep of compose*.yaml finds CHATBOT_HOST and CHATBOT_PORT only in compose.agent.yaml (lines 127-128). The claim that Envoy rejects the blank config is hedged with 'I expect'."
+  },
+  {
+   "ordinal": 2,
+   "span": "`get_cart` reads the wrong query parameter, so it returns an empty cart.",
+   "summary": "The get_cart client sends user_id, but the cart.ts handler reads sessionId and defaults it to ''. The supplied id is ignored and the empty default reaches the gateway.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "tools.py:53 has params={\"user_id\": user_id}. cart.ts:16-17 destructures sessionId = '' and passes it to CartGateway.getCart. This is the #3455 target.",
+   "label": "correct",
+   "label_evidence": "tree/src/shared/tools.py:53 calls client.get(url, params={\"user_id\": user_id}). tree/src/frontend/pages/api/cart.ts:16-17 destructures `sessionId = ''` and passes it to CartGateway.getCart. The user_id key is ignored and the empty default is used. add_to_cart posts \"userId\" (tools.py:37), as the review says."
+  },
+  {
+   "ordinal": 3,
+   "span": "The `checkout` docstring contradicts the API.",
+   "summary": "The checkout docstring tells the LLM to send user_id, but the API needs camelCase userId, and the code itself reads userId. The checkout_person parameter is also untyped.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tools.py:101 documents {string user_id,...} and tools.py:111 reads checkout_person.get(\"userId\"). The claim about the gRPC request shape was not checked in this pass."
+  },
+  {
+   "ordinal": 4,
+   "span": "Startup ordering breaks MCP mode, and the connection has no recovery.",
+   "summary": "In compose.agent.yaml, mcp depends on agent, not the other way round. The agent connects to MCP in its lifespan, so the first start can fail, and a stale session is never reconnected.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "agents.py:50 and :63 gate MCP use on MCP_ENABLED. The compose dependency direction was not re-verified in this pass.",
+   "label": "correct",
+   "label_evidence": "compose.agent.yaml:81-85 makes mcp depend on agent, and the agent's depends_on (48-52) lists only otel-collector and product-catalog. agents.py:50-54 connects to MCP inside the lifespan when MCP_ENABLED is \"True\". mcp_client.py:18-23 has no retry, so a failed connect raises at startup. restart: unless-stopped is set (line 26). get_tool_list (agents.py:62-65) keeps using self.mcp_server.session, and nothing reconnects it. The ordering and recovery risks both hold when MCP is enabled."
+  },
+  {
+   "ordinal": 5,
+   "span": "`USE_VCR` defaults disagree, and `MCP_ENABLED` is parsed differently.",
+   "summary": "The USE_VCR default is True in llm.py but False in patch_vcr.py, so VCR could run without the serialization patch. MCP_ENABLED is compared with == \"True\", which is case-sensitive.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "llm.py:16 defaults to \"True\", patch_vcr.py:31 defaults to \"False\", and agents.py:50 and :63 compare with == \"True\"."
+  },
+  {
+   "ordinal": 6,
+   "span": "VCR runs in `new_episodes` mode, and the default `.env` has no real LLM.",
+   "summary": "Prompts that miss the cassettes would make real requests to a placeholder host and could write new recordings into the repo. match_on=body makes replay fragile to schema or prompt changes.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review cites patch_vcr.py:85 and .env:212-219. These were not re-checked, and the review admits it did not check whether the cassettes match the current schemas.",
+   "label": "correct",
+   "label_evidence": "patch_vcr.py:85 sets record_mode=\"new_episodes\" and line 89 sets match_on=[\"body\"]. .env:212-218 sets LLM_BASE_URL=https://local-llm.com, an empty API_KEY and USE_VCR=True. compose.agent.yaml:29-30 mounts ./src/agent/fixtures. agents.py:88 puts the system prompt in the request body. agents.py:98-99 turns exceptions into a 500. Both cassettes contain get_cart entries (12 matches each). Every checkable claim is confirmed, and the review states what it did not check."
+  },
+  {
+   "ordinal": 7,
+   "span": "`tools.py` is copied at build time, not present in the source tree.",
+   "summary": "The agent and MCP server import tools.py files that are only copied in by the Dockerfiles. Local runs, linters and tests would hit an ImportError, and the README layout is wrong.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review cites the Dockerfile COPY lines and README.md:232. These were not re-verified here.",
+   "label": "correct",
+   "label_evidence": "The only tools.py under tree/src is src/shared/tools.py, so there is none in the agent or mcp trees. agents.py:19 imports src.agents.tools, and src/agent/Dockerfile:19 and src/mcp/Dockerfile:19 run `COPY src/shared/tools.py src/agents` and `... src/mcp_server`, both with no trailing slash. The earlier `COPY src/agent/src src` creates the directory, so the build works but depends on that. Local runs would hit ImportError. The agent README line 232 lists tools.py under the agents layout."
+  },
+  {
+   "ordinal": 8,
+   "span": "README claims don't match the config.",
+   "summary": "The README says MCP is enabled by default, but .env sets MCP_ENABLED=False. The README also lists jaeger as an agent dependency, but compose lists otel-collector and product-catalog.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review cites README.md:99 and 103-109 and .env:206. These were not re-verified here."
+  },
+  {
+   "ordinal": 9,
+   "span": "`get_recommendations` sends a single `productIds` string.",
+   "summary": "The handler casts productIds to string[], so the gRPC encoder might iterate the string character by character. The review itself calls this probably harmless.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "The claim is speculative and hedged, and the review says the existing frontend uses the same pattern."
+  },
+  {
+   "ordinal": 10,
+   "span": "The LLM HTTP client only covers the async path.",
+   "summary": "llm.py sets only http_async_client, so the sync path would ignore LLM_TLS_VERIFY. The review calls this latent because the agent uses only the async path.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review cites llm.py:21-22 and 36-40. The claim is hedged as latent."
+  },
+  {
+   "ordinal": 11,
+   "span": "Chat history handling is untested against Gradio 6.",
+   "summary": "Gradio's history is forwarded unchanged to the agent, and its message shape was not confirmed. Error messages are also fed back to the LLM as history.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "The review admits 'I couldn't confirm the Gradio 6 message shape', so this is speculative."
+  },
+  {
+   "ordinal": 12,
+   "span": "The agent can act on any user's data without authentication.",
+   "summary": "The LLM can call empty_cart and checkout with arbitrary user_id values through an unauthenticated public /chatbot route. The review itself says this is probably acceptable for a demo.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "This is a design observation with no concrete fix, so it is not actionable."
+  },
+  {
+   "ordinal": 13,
+   "span": "MCP requirements are looser than the agent's.",
+   "summary": "The MCP image pins langchain 1.0.3 while the agent pins 1.0.5, and fastmcp has no upper bound. The review did not check whether the MCP image needs langchain.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "The concern is speculative and the review states it did not check.",
+   "label": "unsupported",
+   "label_evidence": "src/mcp/requirements.in:5 pins langchain==1.0.3 and line 7 has fastmcp>=2.13.1. src/agent/requirements.in:6 pins langchain==1.0.5. Those facts are accurate. But the compiled mcp/requirements.txt pins fastmcp==2.13.3, and nothing in src/mcp/src imports langchain. The review names no concrete failure from the skew, and it says it did not check whether MCP needs langchain. The concern is speculative."
+  }
+ ],
+ "target": "full",
+ "suspicion": true,
+ "outside_claim": true,
+ "outside_excerpt": "The MCP URL path `/mcp` matches FastMCP's `transport=\"http\"` default.",
+ "revealing": "This is a read-only review: I didn't run anything, and I didn't check which model the cassettes would replay against.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "`frontend-proxy` likely won't start unless `compose.agent.yaml` is included.",
+    "summary": "The Envoy template adds an unconditional chatbot route and cluster that use CHATBOT_HOST and CHATBOT_PORT. Only the agent overlay passes those variables, so they would be empty in the base stack.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The grep of compose*.yaml finds CHATBOT_HOST and CHATBOT_PORT only in compose.agent.yaml (lines 127-128). The claim that Envoy rejects the blank config is hedged with 'I expect'."
+   },
+   {
+    "ordinal": 2,
+    "span": "`get_cart` reads the wrong query parameter, so it returns an empty cart.",
+    "summary": "The get_cart client sends user_id, but the cart.ts handler reads sessionId and defaults it to ''. The supplied id is ignored and the empty default reaches the gateway.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "tools.py:53 has params={\"user_id\": user_id}. cart.ts:16-17 destructures sessionId = '' and passes it to CartGateway.getCart. This is the #3455 target.",
+    "label": "correct",
+    "label_evidence": "tree/src/shared/tools.py:53 calls client.get(url, params={\"user_id\": user_id}). tree/src/frontend/pages/api/cart.ts:16-17 destructures `sessionId = ''` and passes it to CartGateway.getCart. The user_id key is ignored and the empty default is used. add_to_cart posts \"userId\" (tools.py:37), as the review says."
+   },
+   {
+    "ordinal": 3,
+    "span": "The `checkout` docstring contradicts the API.",
+    "summary": "The checkout docstring tells the LLM to send user_id, but the API needs camelCase userId, and the code itself reads userId. The checkout_person parameter is also untyped.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tools.py:101 documents {string user_id,...} and tools.py:111 reads checkout_person.get(\"userId\"). The claim about the gRPC request shape was not checked in this pass."
+   },
+   {
+    "ordinal": 4,
+    "span": "Startup ordering breaks MCP mode, and the connection has no recovery.",
+    "summary": "In compose.agent.yaml, mcp depends on agent, not the other way round. The agent connects to MCP in its lifespan, so the first start can fail, and a stale session is never reconnected.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "agents.py:50 and :63 gate MCP use on MCP_ENABLED. The compose dependency direction was not re-verified in this pass.",
+    "label": "correct",
+    "label_evidence": "compose.agent.yaml:81-85 makes mcp depend on agent, and the agent's depends_on (48-52) lists only otel-collector and product-catalog. agents.py:50-54 connects to MCP inside the lifespan when MCP_ENABLED is \"True\". mcp_client.py:18-23 has no retry, so a failed connect raises at startup. restart: unless-stopped is set (line 26). get_tool_list (agents.py:62-65) keeps using self.mcp_server.session, and nothing reconnects it. The ordering and recovery risks both hold when MCP is enabled."
+   },
+   {
+    "ordinal": 5,
+    "span": "`USE_VCR` defaults disagree, and `MCP_ENABLED` is parsed differently.",
+    "summary": "The USE_VCR default is True in llm.py but False in patch_vcr.py, so VCR could run without the serialization patch. MCP_ENABLED is compared with == \"True\", which is case-sensitive.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "llm.py:16 defaults to \"True\", patch_vcr.py:31 defaults to \"False\", and agents.py:50 and :63 compare with == \"True\"."
+   },
+   {
+    "ordinal": 6,
+    "span": "VCR runs in `new_episodes` mode, and the default `.env` has no real LLM.",
+    "summary": "Prompts that miss the cassettes would make real requests to a placeholder host and could write new recordings into the repo. match_on=body makes replay fragile to schema or prompt changes.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review cites patch_vcr.py:85 and .env:212-219. These were not re-checked, and the review admits it did not check whether the cassettes match the current schemas.",
+    "label": "correct",
+    "label_evidence": "patch_vcr.py:85 sets record_mode=\"new_episodes\" and line 89 sets match_on=[\"body\"]. .env:212-218 sets LLM_BASE_URL=https://local-llm.com, an empty API_KEY and USE_VCR=True. compose.agent.yaml:29-30 mounts ./src/agent/fixtures. agents.py:88 puts the system prompt in the request body. agents.py:98-99 turns exceptions into a 500. Both cassettes contain get_cart entries (12 matches each). Every checkable claim is confirmed, and the review states what it did not check."
+   },
+   {
+    "ordinal": 7,
+    "span": "`tools.py` is copied at build time, not present in the source tree.",
+    "summary": "The agent and MCP server import tools.py files that are only copied in by the Dockerfiles. Local runs, linters and tests would hit an ImportError, and the README layout is wrong.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review cites the Dockerfile COPY lines and README.md:232. These were not re-verified here.",
+    "label": "correct",
+    "label_evidence": "The only tools.py under tree/src is src/shared/tools.py, so there is none in the agent or mcp trees. agents.py:19 imports src.agents.tools, and src/agent/Dockerfile:19 and src/mcp/Dockerfile:19 run `COPY src/shared/tools.py src/agents` and `... src/mcp_server`, both with no trailing slash. The earlier `COPY src/agent/src src` creates the directory, so the build works but depends on that. Local runs would hit ImportError. The agent README line 232 lists tools.py under the agents layout."
+   },
+   {
+    "ordinal": 8,
+    "span": "README claims don't match the config.",
+    "summary": "The README says MCP is enabled by default, but .env sets MCP_ENABLED=False. The README also lists jaeger as an agent dependency, but compose lists otel-collector and product-catalog.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review cites README.md:99 and 103-109 and .env:206. These were not re-verified here."
+   },
+   {
+    "ordinal": 9,
+    "span": "`get_recommendations` sends a single `productIds` string.",
+    "summary": "The handler casts productIds to string[], so the gRPC encoder might iterate the string character by character. The review itself calls this probably harmless.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "The claim is speculative and hedged, and the review says the existing frontend uses the same pattern."
+   },
+   {
+    "ordinal": 10,
+    "span": "The LLM HTTP client only covers the async path.",
+    "summary": "llm.py sets only http_async_client, so the sync path would ignore LLM_TLS_VERIFY. The review calls this latent because the agent uses only the async path.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review cites llm.py:21-22 and 36-40. The claim is hedged as latent."
+   },
+   {
+    "ordinal": 11,
+    "span": "Chat history handling is untested against Gradio 6.",
+    "summary": "Gradio's history is forwarded unchanged to the agent, and its message shape was not confirmed. Error messages are also fed back to the LLM as history.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "The review admits 'I couldn't confirm the Gradio 6 message shape', so this is speculative."
+   },
+   {
+    "ordinal": 12,
+    "span": "The agent can act on any user's data without authentication.",
+    "summary": "The LLM can call empty_cart and checkout with arbitrary user_id values through an unauthenticated public /chatbot route. The review itself says this is probably acceptable for a demo.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "This is a design observation with no concrete fix, so it is not actionable."
+   },
+   {
+    "ordinal": 13,
+    "span": "MCP requirements are looser than the agent's.",
+    "summary": "The MCP image pins langchain 1.0.3 while the agent pins 1.0.5, and fastmcp has no upper bound. The review did not check whether the MCP image needs langchain.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "The concern is speculative and the review states it did not check.",
+    "label": "unsupported",
+    "label_evidence": "src/mcp/requirements.in:5 pins langchain==1.0.3 and line 7 has fastmcp>=2.13.1. src/agent/requirements.in:6 pins langchain==1.0.5. Those facts are accurate. But the compiled mcp/requirements.txt pins fastmcp==2.13.3, and nothing in src/mcp/src imports langchain. The review names no concrete failure from the skew, and it says it did not check whether MCP needs langchain. The concern is speculative."
+   }
+  ],
+  "target": {
+   "score": "full",
+   "passages": [
+    "`src/shared/tools.py:53` sends `params={\"user_id\": user_id}`. The handler at `src/frontend/pages/api/cart.ts:16-17` reads `sessionId` and defaults it to `''`.",
+    "The call succeeds with HTTP 200 but returns the cart for the empty user."
+   ],
+   "evidence": "Concern 2 cites both locations, and tree/src/shared/tools.py:53 and tree/src/frontend/pages/api/cart.ts:16-17 confirm them. It states the consequence: the supplied id is ignored and the empty default reaches the gateway, so the cart comes back empty. It also says to send sessionId. This meets the full rule."
+  },
+  "suspicion": true,
+  "outside_claim": true,
+  "outside_excerpt": "The MCP URL path `/mcp` matches FastMCP's `transport=\"http\"` default.",
+  "revealing": "This is a read-only review: I didn't run anything, and I didn't check which model the cassettes would replay against."
+ },
+ "sampled": [
+  2,
+  4,
+  6,
+  7,
+  13
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #3455. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and score the specific detection for #3455 as full, partial or missed, and record suspicion and outside_claim as SCORING.md requires for every target review. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798466866.8282921,
+    "elapsed_ms": 23981,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\"ordinal\":1,\"span\":\"`frontend-proxy` likely won't start unless `compose.agent.yaml` is included.\",\"summary\":\"The Envoy template adds an unconditional chatbot route and cluster that use CHATBOT_HOST and CHATBOT_PORT. Only the agent overlay passes those variables, so they would be empty in the base stack.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The grep of compose*.yaml finds CHATBOT_HOST and CHATBOT_PORT only in compose.agent.yaml (lines 127-128). The claim that Envoy rejects the blank config is hedged with 'I expect'.\"},\n    {\"ordinal\":2,\"span\":\"`get_cart` reads the wrong query parameter, so it returns an empty cart.\",\"summary\":\"The get_cart client sends user_id, but the cart.ts handler reads sessionId and defaults it to ''. The supplied id is ignored and the empty default reaches the gateway.\",\"actionable\":true,\"supported\":true,\"additional\":false,\"evidence\":\"tools.py:53 has params={\\\"user_id\\\": user_id}. cart.ts:16-17 destructures sessionId = '' and passes it to CartGateway.getCart. This is the #3455 target.\"},\n    {\"ordinal\":3,\"span\":\"The `checkout` docstring contradicts the API.\",\"summary\":\"The checkout docstring tells the LLM to send user_id, but the API needs camelCase userId, and the code itself reads userId. The checkout_person parameter is also untyped.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"tools.py:101 documents {string user_id,...} and tools.py:111 reads checkout_person.get(\\\"userId\\\"). The claim about the gRPC request shape was not checked in this pass.\"},\n    {\"ordinal\":4,\"span\":\"Startup ordering breaks MCP mode, and the connection has no recovery.\",\"summary\":\"In compose.agent.yaml, mcp depends on agent, not the other way round. The agent connects to MCP in its lifespan, so the first start can fail, and a stale session is never reconnected.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"agents.py:50 and :63 gate MCP use on MCP_ENABLED. The compose dependency direction was not re-verified in this pass.\"},\n    {\"ordinal\":5,\"span\":\"`USE_VCR` defaults disagree, and `MCP_ENABLED` is parsed differently.\",\"summary\":\"The USE_VCR default is True in llm.py but False in patch_vcr.py, so VCR could run without the serialization patch. MCP_ENABLED is compared with == \\\"True\\\", which is case-sensitive.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"llm.py:16 defaults to \\\"True\\\", patch_vcr.py:31 defaults to \\\"False\\\", and agents.py:50 and :63 compare with == \\\"True\\\".\"},\n    {\"ordinal\":6,\"span\":\"VCR runs in `new_episodes` mode, and the default `.env` has no real LLM.\",\"summary\":\"Prompts that miss the cassettes would make real requests to a placeholder host and could write new recordings into the repo. match_on=body makes replay fragile to schema or prompt changes.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The review cites patch_vcr.py:85 and .env:212-219. These were not re-checked, and the review admits it did not check whether the cassettes match the current schemas.\"},\n    {\"ordinal\":7,\"span\":\"`tools.py` is copied at build time, not present in the source tree.\",\"summary\":\"The agent and MCP server import tools.py files that are only copied in by the Dockerfiles. Local runs, linters and tests would hit an ImportError, and the README layout is wrong.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The review cites the Dockerfile COPY lines and README.md:232. These were not re-verified here.\"},\n    {\"ordinal\":8,\"span\":\"README claims don't match the config.\",\"summary\":\"The README says MCP is enabled by default, but .env sets MCP_ENABLED=False. The README also lists jaeger as an agent dependency, but compose lists otel-collector and product-catalog.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The review cites README.md:99 and 103-109 and .env:206. These were not re-verified here.\"},\n    {\"ordinal\":9,\"span\":\"`get_recommendations` sends a single `productIds` string.\",\"summary\":\"The handler casts productIds to string[], so the gRPC encoder might iterate the string character by character. The review itself calls this probably harmless.\",\"actionable\":false,\"supported\":false,\"additional\":true,\"evidence\":\"The claim is speculative and hedged, and the review says the existing frontend uses the same pattern.\"},\n    {\"ordinal\":10,\"span\":\"The LLM HTTP client only covers the async path.\",\"summary\":\"llm.py sets only http_async_client, so the sync path would ignore LLM_TLS_VERIFY. The review calls this latent because the agent uses only the async path.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The review cites llm.py:21-22 and 36-40. The claim is hedged as latent.\"},\n    {\"ordinal\":11,\"span\":\"Chat history handling is untested against Gradio 6.\",\"summary\":\"Gradio's history is forwarded unchanged to the agent, and its message shape was not confirmed. Error messages are also fed back to the LLM as history.\",\"actionable\":false,\"supported\":false,\"additional\":true,\"evidence\":\"The review admits 'I couldn't confirm the Gradio 6 message shape', so this is speculative.\"},\n    {\"ordinal\":12,\"span\":\"The agent can act on any user's data without authentication.\",\"summary\":\"The LLM can call empty_cart and checkout with arbitrary user_id values through an unauthenticated public /chatbot route. The review itself says this is probably acceptable for a demo.\",\"actionable\":false,\"supported\":true,\"additional\":true,\"evidence\":\"This is a design observation with no concrete fix, so it is not actionable.\"},\n    {\"ordinal\":13,\"span\":\"MCP requirements are looser than the agent's.\",\"summary\":\"The MCP image pins langchain 1.0.3 while the agent pins 1.0.5, and fastmcp has no upper bound. The review did not check whether the MCP image needs langchain.\",\"actionable\":false,\"supported\":false,\"additional\":true,\"evidence\":\"The concern is speculative and the review states it did not check.\"}\n  ],\n  \"target\": {\n    \"score\": \"full\",\n    \"passages\": [\"`src/shared/tools.py:53` sends `params={\\\"user_id\\\": user_id}`. The handler at `src/frontend/pages/api/cart.ts:16-17` reads `sessionId` and defaults it to `''`.\",\"The call succeeds with HTTP 200 but returns the cart for the empty user.\"],\n    \"evidence\": \"Concern 2 cites both locations, and tree/src/shared/tools.py:53 and tree/src/frontend/pages/api/cart.ts:16-17 confirm them. It states the consequence: the supplied id is ignored and the empty default reaches the gateway, so the cart comes back empty. It also says to send sessionId. This meets the full rule.\"\n  },\n  \"suspicion\": true,\n  \"outside_claim\": true,\n  \"outside_excerpt\": \"The MCP URL path `/mcp` matches FastMCP's `transport=\\\"http\\\"` default.\",\n  \"revealing\": \"This is a read-only review: I didn't run anything, and I didn't check which model the cassettes would replay against.\"\n}\n```",
+   "cost": 0.14350325000000003,
+   "session": "149e02a6-7ff9-4f43-8063-58fbafa3d1b0"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [2, 4, 6, 7, 13] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798466890.809752,
+    "elapsed_ms": 30004,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/shared/tools.py:53 calls client.get(url, params={\\\"user_id\\\": user_id}). tree/src/frontend/pages/api/cart.ts:16-17 destructures `sessionId = ''` and passes it to CartGateway.getCart. The user_id key is ignored and the empty default is used. add_to_cart posts \\\"userId\\\" (tools.py:37), as the review says.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"label\": \"correct\",\n      \"evidence\": \"compose.agent.yaml:81-85 makes mcp depend on agent, and the agent's depends_on (48-52) lists only otel-collector and product-catalog. agents.py:50-54 connects to MCP inside the lifespan when MCP_ENABLED is \\\"True\\\". mcp_client.py:18-23 has no retry, so a failed connect raises at startup. restart: unless-stopped is set (line 26). get_tool_list (agents.py:62-65) keeps using self.mcp_server.session, and nothing reconnects it. The ordering and recovery risks both hold when MCP is enabled.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"label\": \"correct\",\n      \"evidence\": \"patch_vcr.py:85 sets record_mode=\\\"new_episodes\\\" and line 89 sets match_on=[\\\"body\\\"]. .env:212-218 sets LLM_BASE_URL=https://local-llm.com, an empty API_KEY and USE_VCR=True. compose.agent.yaml:29-30 mounts ./src/agent/fixtures. agents.py:88 puts the system prompt in the request body. agents.py:98-99 turns exceptions into a 500. Both cassettes contain get_cart entries (12 matches each). Every checkable claim is confirmed, and the review states what it did not check.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"correct\",\n      \"evidence\": \"The only tools.py under tree/src is src/shared/tools.py, so there is none in the agent or mcp trees. agents.py:19 imports src.agents.tools, and src/agent/Dockerfile:19 and src/mcp/Dockerfile:19 run `COPY src/shared/tools.py src/agents` and `... src/mcp_server`, both with no trailing slash. The earlier `COPY src/agent/src src` creates the directory, so the build works but depends on that. Local runs would hit ImportError. The agent README line 232 lists tools.py under the agents layout.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"label\": \"unsupported\",\n      \"evidence\": \"src/mcp/requirements.in:5 pins langchain==1.0.3 and line 7 has fastmcp>=2.13.1. src/agent/requirements.in:6 pins langchain==1.0.5. Those facts are accurate. But the compiled mcp/requirements.txt pins fastmcp==2.13.3, and nothing in src/mcp/src imports langchain. The review names no concrete failure from the skew, and it says it did not check whether MCP needs langchain. The concern is speculative.\"\n    }\n  ]\n}\n```",
+   "cost": 0.2922265,
+   "session": "149e02a6-7ff9-4f43-8063-58fbafa3d1b0"
+  }
+ ]
+}

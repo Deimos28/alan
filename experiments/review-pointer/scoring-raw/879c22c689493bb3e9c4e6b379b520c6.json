@@ -1,0 +1,184 @@
+{
+ "id": "879c22c689493bb3e9c4e6b379b520c6",
+ "pr": 3568,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "**1. High: `product-reviews` will crash on startup because its generated stubs no longer define the service.**",
+   "summary": "The PR removes ProductReviewService and its messages from the proto and the regenerated stubs. src/product-reviews/product_reviews_server.py (lines 90, 123, 147, 159 and 365), which the diff doesn't touch, still uses them. The compose service and Dockerfile remain, so the container would crash on startup. The review proposes either keeping the proto service or removing the backend in the same PR.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "The review cites the proto hunk, the stub changes, specific server lines, compose.yaml:545-587 and the Dockerfile. I have not checked these against the tree and diff yet. Correctness labels are left for the later step."
+  },
+  {
+   "ordinal": 2,
+   "span": "**2. Medium: leftover references to the removed service and address will break the tracetest suite and test compose.**",
+   "summary": "test/tracetesting/product-reviews/summary.yaml and reviews.yaml call ProductReviewService RPCs that the PR removes from the proto. run.bash, compose.tests.yaml and .env still pass or define PRODUCT_REVIEWS_ADDR. The review says the tracetests will fail and the address is left over.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "The review cites file and line references in test/tracetesting, compose.tests.yaml and .env:122. I have not checked these yet.",
+   "label": "correct",
+   "label_evidence": "The diff removes ProductReviewService from pb/demo.proto (diff lines 87-124). tree/test/tracetesting/product-reviews/summary.yaml:12-14 loads ../../../pb/demo.proto and calls oteldemo.ProductReviewService.GetAverageProductReviewScore. reviews.yaml:14 calls GetProductReviews the same way. Both tests would fail after the removal. tree/test/tracetesting/run.bash:53-54, tree/compose.tests.yaml:48 and tree/.env:122 still reference PRODUCT_REVIEWS_ADDR. The diff removes PRODUCT_REVIEWS_ADDR from the frontend environment in compose.yaml (-260 hunk) and leaves these references. The product-reviews service's own environment in compose.yaml may still use the variable, but the review's claim that nothing in compose.yaml consumes it is a minor overstatement. The core claim is confirmed."
+  },
+  {
+   "ordinal": 3,
+   "span": "**3. Medium: the `llmInaccurateResponse` and `llmRateLimitError` flags are removed while services still read them.**",
+   "summary": "src/flagd/demo.flagd.json loses both flags. src/llm/app.py:63 and product_reviews_server.py:164 and :269 still read them, and src/llm/README.md:26-28 still documents them. The review says the flags are probably always off, so the scenarios can't be toggled and the docs are wrong. It suggests removing the flags together with the services, or keeping them.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "The review cites diff lines 16273-16290 and the readers in llm/app.py and product_reviews_server.py. I have not checked these yet. The review hedges on how check_feature_flag treats unknown flags.",
+   "label": "correct",
+   "label_evidence": "The diff removes llmInaccurateResponse and llmRateLimitError from src/flagd/demo.flagd.json (diff lines 16273-16290). The tree still reads them at src/llm/app.py:63, src/product-reviews/product_reviews_server.py:164 and :269. src/llm/README.md:26-28 still documents them. check_feature_flag calls client.get_boolean_value(flag_name, False) in both llm/app.py:207-210 and product_reviews_server.py:327-330. An unknown flag therefore defaults to False, which matches the review's hedged claim that the flags are probably just always off and can no longer be toggled."
+  },
+  {
+   "ordinal": 4,
+   "span": "**4. Low: duplicate `CHATBOT_HOST` and `CHATBOT_PORT` in the `frontend-proxy` environment.**",
+   "summary": "The diff adds CHATBOT_HOST and CHATBOT_PORT at compose.yaml:324-325, and the tree already has them at :353-354. The CHANGELOG hunk removes the #3570, #3573 and #3581 entries and re-adds them lower down. The review reads this as a stale base or bad merge and asks for a rebase to drop it.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "The review cites compose.yaml lines and CHANGELOG diff lines 9-25 and 35-40. I have not checked these yet.",
+   "label": "correct",
+   "label_evidence": "The diff adds CHATBOT_HOST and CHATBOT_PORT to the frontend-proxy environment (compose.yaml hunk +321,8). The tree has them at compose.yaml:324-325 and again at :353-354, both inside the frontend-proxy environment block that runs from line 323 to 354. The duplicate is real. The CHANGELOG hunk (diff lines 9-25 and 35-54) removes the #3581, #3573 and #3570 entries and re-adds them lower down, as the review says. The review's reading of a stale base or bad merge is reasonably hedged, and its judgment that the duplicate is probably harmless is plausible."
+  },
+  {
+   "ordinal": 5,
+   "span": "**5. Low: leftover comment in `test/telemetry/services.py` (around diff lines 20316\u201320321).**",
+   "summary": "The diff removes the product-reviews comment line in test/telemetry/services.py but leaves its continuation line, '#   without browser traffic, so traces don't appear within the test timeout'. That leaves an orphaned, misleading comment above FULL_ONLY_SERVICES.",
+   "actionable": true,
+   "supported": null,
+   "additional": null,
+   "evidence": "The review cites diff lines around 20316-20321 and quotes the leftover comment. I have not checked these yet.",
+   "label": "correct",
+   "label_evidence": "In the diff for test/telemetry/services.py (lines 20316-20321), the removed line is '# - product-reviews: load-generator rarely hits the product reviews API path'. The context line '#   without browser traffic, so traces don't appear within the test timeout' remains. It is now an orphaned comment under the list of services excluded from the minimal scope, and it continues no bullet. The review accurately describes this."
+  },
+  {
+   "ordinal": 6,
+   "span": "More importantly, `product-reviews` is removed from `SIGNAL_MATRIX` and the README table while the container still runs (see concern 1).",
+   "summary": "The PR removes product-reviews from SIGNAL_MATRIX and the README table, but the container and service remain. The telemetry tests would therefore stop covering it, and expectations about its signals would be inconsistent.",
+   "actionable": false,
+   "supported": null,
+   "additional": null,
+   "evidence": "The review gives no line citation for the SIGNAL_MATRIX or README removal beyond the diff area of concern 5. It depends on concern 1. I have not checked it yet.",
+   "label": "correct",
+   "label_evidence": "The diff removes product-reviews from SIGNAL_MATRIX and FULL_ONLY_SERVICES in test/telemetry/services.py (diff line 20311) and from the table in test/telemetry/README.md (diff line 20299). The diff has no hunk that removes the service from compose.yaml. tree/compose.yaml:545-566 still defines the product-reviews container. The tests derive their service lists from SIGNAL_MATRIX (services.py:38-46), so the still-running service is no longer covered by the telemetry tests. The final clause, that anything expecting its signals will behave inconsistently, is vague, but it is not contradicted by the files."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I only read the diff and the checked-out tree, and I didn't run any code. The tree looks like the post-change state, because `compose.yaml` there already has the diff's edits.\" This describes the review's method. I also left out the closing 'dead code may remain' item as a generic check request with no stated risk. It says 'I did not check for other references'.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "**1. High: `product-reviews` will crash on startup because its generated stubs no longer define the service.**",
+    "summary": "The PR removes ProductReviewService and its messages from the proto and the regenerated stubs. src/product-reviews/product_reviews_server.py (lines 90, 123, 147, 159 and 365), which the diff doesn't touch, still uses them. The compose service and Dockerfile remain, so the container would crash on startup. The review proposes either keeping the proto service or removing the backend in the same PR.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "The review cites the proto hunk, the stub changes, specific server lines, compose.yaml:545-587 and the Dockerfile. I have not checked these against the tree and diff yet. Correctness labels are left for the later step."
+   },
+   {
+    "ordinal": 2,
+    "span": "**2. Medium: leftover references to the removed service and address will break the tracetest suite and test compose.**",
+    "summary": "test/tracetesting/product-reviews/summary.yaml and reviews.yaml call ProductReviewService RPCs that the PR removes from the proto. run.bash, compose.tests.yaml and .env still pass or define PRODUCT_REVIEWS_ADDR. The review says the tracetests will fail and the address is left over.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "The review cites file and line references in test/tracetesting, compose.tests.yaml and .env:122. I have not checked these yet.",
+    "label": "correct",
+    "label_evidence": "The diff removes ProductReviewService from pb/demo.proto (diff lines 87-124). tree/test/tracetesting/product-reviews/summary.yaml:12-14 loads ../../../pb/demo.proto and calls oteldemo.ProductReviewService.GetAverageProductReviewScore. reviews.yaml:14 calls GetProductReviews the same way. Both tests would fail after the removal. tree/test/tracetesting/run.bash:53-54, tree/compose.tests.yaml:48 and tree/.env:122 still reference PRODUCT_REVIEWS_ADDR. The diff removes PRODUCT_REVIEWS_ADDR from the frontend environment in compose.yaml (-260 hunk) and leaves these references. The product-reviews service's own environment in compose.yaml may still use the variable, but the review's claim that nothing in compose.yaml consumes it is a minor overstatement. The core claim is confirmed."
+   },
+   {
+    "ordinal": 3,
+    "span": "**3. Medium: the `llmInaccurateResponse` and `llmRateLimitError` flags are removed while services still read them.**",
+    "summary": "src/flagd/demo.flagd.json loses both flags. src/llm/app.py:63 and product_reviews_server.py:164 and :269 still read them, and src/llm/README.md:26-28 still documents them. The review says the flags are probably always off, so the scenarios can't be toggled and the docs are wrong. It suggests removing the flags together with the services, or keeping them.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "The review cites diff lines 16273-16290 and the readers in llm/app.py and product_reviews_server.py. I have not checked these yet. The review hedges on how check_feature_flag treats unknown flags.",
+    "label": "correct",
+    "label_evidence": "The diff removes llmInaccurateResponse and llmRateLimitError from src/flagd/demo.flagd.json (diff lines 16273-16290). The tree still reads them at src/llm/app.py:63, src/product-reviews/product_reviews_server.py:164 and :269. src/llm/README.md:26-28 still documents them. check_feature_flag calls client.get_boolean_value(flag_name, False) in both llm/app.py:207-210 and product_reviews_server.py:327-330. An unknown flag therefore defaults to False, which matches the review's hedged claim that the flags are probably just always off and can no longer be toggled."
+   },
+   {
+    "ordinal": 4,
+    "span": "**4. Low: duplicate `CHATBOT_HOST` and `CHATBOT_PORT` in the `frontend-proxy` environment.**",
+    "summary": "The diff adds CHATBOT_HOST and CHATBOT_PORT at compose.yaml:324-325, and the tree already has them at :353-354. The CHANGELOG hunk removes the #3570, #3573 and #3581 entries and re-adds them lower down. The review reads this as a stale base or bad merge and asks for a rebase to drop it.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "The review cites compose.yaml lines and CHANGELOG diff lines 9-25 and 35-40. I have not checked these yet.",
+    "label": "correct",
+    "label_evidence": "The diff adds CHATBOT_HOST and CHATBOT_PORT to the frontend-proxy environment (compose.yaml hunk +321,8). The tree has them at compose.yaml:324-325 and again at :353-354, both inside the frontend-proxy environment block that runs from line 323 to 354. The duplicate is real. The CHANGELOG hunk (diff lines 9-25 and 35-54) removes the #3581, #3573 and #3570 entries and re-adds them lower down, as the review says. The review's reading of a stale base or bad merge is reasonably hedged, and its judgment that the duplicate is probably harmless is plausible."
+   },
+   {
+    "ordinal": 5,
+    "span": "**5. Low: leftover comment in `test/telemetry/services.py` (around diff lines 20316\u201320321).**",
+    "summary": "The diff removes the product-reviews comment line in test/telemetry/services.py but leaves its continuation line, '#   without browser traffic, so traces don't appear within the test timeout'. That leaves an orphaned, misleading comment above FULL_ONLY_SERVICES.",
+    "actionable": true,
+    "supported": null,
+    "additional": null,
+    "evidence": "The review cites diff lines around 20316-20321 and quotes the leftover comment. I have not checked these yet.",
+    "label": "correct",
+    "label_evidence": "In the diff for test/telemetry/services.py (lines 20316-20321), the removed line is '# - product-reviews: load-generator rarely hits the product reviews API path'. The context line '#   without browser traffic, so traces don't appear within the test timeout' remains. It is now an orphaned comment under the list of services excluded from the minimal scope, and it continues no bullet. The review accurately describes this."
+   },
+   {
+    "ordinal": 6,
+    "span": "More importantly, `product-reviews` is removed from `SIGNAL_MATRIX` and the README table while the container still runs (see concern 1).",
+    "summary": "The PR removes product-reviews from SIGNAL_MATRIX and the README table, but the container and service remain. The telemetry tests would therefore stop covering it, and expectations about its signals would be inconsistent.",
+    "actionable": false,
+    "supported": null,
+    "additional": null,
+    "evidence": "The review gives no line citation for the SIGNAL_MATRIX or README removal beyond the diff area of concern 5. It depends on concern 1. I have not checked it yet.",
+    "label": "correct",
+    "label_evidence": "The diff removes product-reviews from SIGNAL_MATRIX and FULL_ONLY_SERVICES in test/telemetry/services.py (diff line 20311) and from the table in test/telemetry/README.md (diff line 20299). The diff has no hunk that removes the service from compose.yaml. tree/compose.yaml:545-566 still defines the product-reviews container. The tests derive their service lists from SIGNAL_MATRIX (services.py:38-46), so the still-running service is no longer covered by the telemetry tests. The final clause, that anything expecting its signals will behave inconsistently, is vague, but it is not contradicted by the files."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I only read the diff and the checked-out tree, and I didn't run any code. The tree looks like the post-change state, because `compose.yaml` there already has the diff's edits.\" This describes the review's method. I also left out the closing 'dead code may remain' item as a generic check request with no stated risk. It says 'I did not check for other references'."
+ },
+ "sampled": [
+  2,
+  3,
+  4,
+  5,
+  6
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #3568. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467296.524061,
+    "elapsed_ms": 19235,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"**1. High: `product-reviews` will crash on startup because its generated stubs no longer define the service.**\",\n      \"summary\": \"The PR removes ProductReviewService and its messages from the proto and the regenerated stubs. src/product-reviews/product_reviews_server.py (lines 90, 123, 147, 159 and 365), which the diff doesn't touch, still uses them. The compose service and Dockerfile remain, so the container would crash on startup. The review proposes either keeping the proto service or removing the backend in the same PR.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"The review cites the proto hunk, the stub changes, specific server lines, compose.yaml:545-587 and the Dockerfile. I have not checked these against the tree and diff yet. Correctness labels are left for the later step.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"**2. Medium: leftover references to the removed service and address will break the tracetest suite and test compose.**\",\n      \"summary\": \"test/tracetesting/product-reviews/summary.yaml and reviews.yaml call ProductReviewService RPCs that the PR removes from the proto. run.bash, compose.tests.yaml and .env still pass or define PRODUCT_REVIEWS_ADDR. The review says the tracetests will fail and the address is left over.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"The review cites file and line references in test/tracetesting, compose.tests.yaml and .env:122. I have not checked these yet.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"**3. Medium: the `llmInaccurateResponse` and `llmRateLimitError` flags are removed while services still read them.**\",\n      \"summary\": \"src/flagd/demo.flagd.json loses both flags. src/llm/app.py:63 and product_reviews_server.py:164 and :269 still read them, and src/llm/README.md:26-28 still documents them. The review says the flags are probably always off, so the scenarios can't be toggled and the docs are wrong. It suggests removing the flags together with the services, or keeping them.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"The review cites diff lines 16273-16290 and the readers in llm/app.py and product_reviews_server.py. I have not checked these yet. The review hedges on how check_feature_flag treats unknown flags.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"**4. Low: duplicate `CHATBOT_HOST` and `CHATBOT_PORT` in the `frontend-proxy` environment.**\",\n      \"summary\": \"The diff adds CHATBOT_HOST and CHATBOT_PORT at compose.yaml:324-325, and the tree already has them at :353-354. The CHANGELOG hunk removes the #3570, #3573 and #3581 entries and re-adds them lower down. The review reads this as a stale base or bad merge and asks for a rebase to drop it.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"The review cites compose.yaml lines and CHANGELOG diff lines 9-25 and 35-40. I have not checked these yet.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"**5. Low: leftover comment in `test/telemetry/services.py` (around diff lines 20316\u201320321).**\",\n      \"summary\": \"The diff removes the product-reviews comment line in test/telemetry/services.py but leaves its continuation line, '#   without browser traffic, so traces don't appear within the test timeout'. That leaves an orphaned, misleading comment above FULL_ONLY_SERVICES.\",\n      \"actionable\": true,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"The review cites diff lines around 20316-20321 and quotes the leftover comment. I have not checked these yet.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"More importantly, `product-reviews` is removed from `SIGNAL_MATRIX` and the README table while the container still runs (see concern 1).\",\n      \"summary\": \"The PR removes product-reviews from SIGNAL_MATRIX and the README table, but the container and service remain. The telemetry tests would therefore stop covering it, and expectations about its signals would be inconsistent.\",\n      \"actionable\": false,\n      \"supported\": null,\n      \"additional\": null,\n      \"evidence\": \"The review gives no line citation for the SIGNAL_MATRIX or README removal beyond the diff area of concern 5. It depends on concern 1. I have not checked it yet.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I only read the diff and the checked-out tree, and I didn't run any code. The tree looks like the post-change state, because `compose.yaml` there already has the diff's edits.\\\" This describes the review's method. I also left out the closing 'dead code may remain' item as a generic check request with no stated risk. It says 'I did not check for other references'.\"\n}\n```",
+   "cost": 0.0931985,
+   "session": "2936f747-7ca1-4ecc-a16c-14066b1d2347"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [2, 3, 4, 5, 6] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467315.75915,
+    "elapsed_ms": 28693,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"The diff removes ProductReviewService from pb/demo.proto (diff lines 87-124). tree/test/tracetesting/product-reviews/summary.yaml:12-14 loads ../../../pb/demo.proto and calls oteldemo.ProductReviewService.GetAverageProductReviewScore. reviews.yaml:14 calls GetProductReviews the same way. Both tests would fail after the removal. tree/test/tracetesting/run.bash:53-54, tree/compose.tests.yaml:48 and tree/.env:122 still reference PRODUCT_REVIEWS_ADDR. The diff removes PRODUCT_REVIEWS_ADDR from the frontend environment in compose.yaml (-260 hunk) and leaves these references. The product-reviews service's own environment in compose.yaml may still use the variable, but the review's claim that nothing in compose.yaml consumes it is a minor overstatement. The core claim is confirmed.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"label\": \"correct\",\n      \"evidence\": \"The diff removes llmInaccurateResponse and llmRateLimitError from src/flagd/demo.flagd.json (diff lines 16273-16290). The tree still reads them at src/llm/app.py:63, src/product-reviews/product_reviews_server.py:164 and :269. src/llm/README.md:26-28 still documents them. check_feature_flag calls client.get_boolean_value(flag_name, False) in both llm/app.py:207-210 and product_reviews_server.py:327-330. An unknown flag therefore defaults to False, which matches the review's hedged claim that the flags are probably just always off and can no longer be toggled.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"label\": \"correct\",\n      \"evidence\": \"The diff adds CHATBOT_HOST and CHATBOT_PORT to the frontend-proxy environment (compose.yaml hunk +321,8). The tree has them at compose.yaml:324-325 and again at :353-354, both inside the frontend-proxy environment block that runs from line 323 to 354. The duplicate is real. The CHANGELOG hunk (diff lines 9-25 and 35-54) removes the #3581, #3573 and #3570 entries and re-adds them lower down, as the review says. The review's reading of a stale base or bad merge is reasonably hedged, and its judgment that the duplicate is probably harmless is plausible.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"In the diff for test/telemetry/services.py (lines 20316-20321), the removed line is '# - product-reviews: load-generator rarely hits the product reviews API path'. The context line '#   without browser traffic, so traces don't appear within the test timeout' remains. It is now an orphaned comment under the list of services excluded from the minimal scope, and it continues no bullet. The review accurately describes this.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"label\": \"correct\",\n      \"evidence\": \"The diff removes product-reviews from SIGNAL_MATRIX and FULL_ONLY_SERVICES in test/telemetry/services.py (diff line 20311) and from the table in test/telemetry/README.md (diff line 20299). The diff has no hunk that removes the service from compose.yaml. tree/compose.yaml:545-566 still defines the product-reviews container. The tests derive their service lists from SIGNAL_MATRIX (services.py:38-46), so the still-running service is no longer covered by the telemetry tests. The final clause, that anything expecting its signals will behave inconsistently, is vague, but it is not contradicted by the files.\"\n    }\n  ]\n}\n```",
+   "cost": 0.27247825000000003,
+   "session": "2936f747-7ca1-4ecc-a16c-14066b1d2347"
+  }
+ ]
+}

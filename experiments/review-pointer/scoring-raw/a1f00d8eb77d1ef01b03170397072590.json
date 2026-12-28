@@ -1,0 +1,497 @@
+{
+ "id": "a1f00d8eb77d1ef01b03170397072590",
+ "pr": 3455,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "`.env` redefines `LLM_BASE_URL` and `LLM_MODEL`, which breaks `product-reviews` in the default stack.",
+   "summary": "New .env lines 212 and 214 override the mock LLM settings at .env:165-166. compose.yaml passes LLM_BASE_URL and LLM_MODEL to product-reviews.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Verified in tree/.env: lines 165-166 define the mock and lines 212/214 redefine both. compose.yaml:566-568 passes the variables. The diff adds the same lines."
+  },
+  {
+   "ordinal": 2,
+   "span": "The envoy template now requires `CHATBOT_HOST` and `CHATBOT_PORT` unconditionally, but the base compose file doesn't provide them.",
+   "summary": "The envoy template uses CHATBOT_HOST and CHATBOT_PORT, but only the agent overlay passes them to frontend-proxy. The base stack would render an empty address and port.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff adds `address: ${CHATBOT_HOST}` and `port_value: ${CHATBOT_PORT}` to the envoy template. The frontend-proxy env additions are only in compose.agent.yaml. compose.yaml has no env_file. The review flags the envsubst inference as unrun."
+  },
+  {
+   "ordinal": 3,
+   "span": "The MCP and agent startup order can crash-loop the agent.",
+   "summary": "mcp depends on agent, not the reverse. With MCP enabled the agent connects at startup before mcp is up and has no retry.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "compose.agent.yaml in the diff shows mcp depends_on agent, and agent depends only on otel-collector and product-catalog. MCP_ENABLED defaults to False, so this applies only when it is enabled."
+  },
+  {
+   "ordinal": 4,
+   "span": "After a successful connect, nothing reconnects if MCP restarts.",
+   "summary": "The agent reuses a dead MCP session after an MCP restart.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Plausible from the diff's agents.py session reuse. The review gives a fix: retry, reconnect, or a per-request session."
+  },
+  {
+   "ordinal": 5,
+   "span": "`llm.py:16` defaults `USE_VCR` to `\"True\"`. `patch_vcr.py:31` defaults it to `\"False\"`.",
+   "summary": "The two USE_VCR defaults differ. patch_vcr is imported before load_dotenv, so outside Docker the patch is decided before .env is read.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff shows llm.py:6198 defaulting to \"True\" and patch_vcr.py:6300 defaulting to \"False\". Both load_dotenv calls are visible in the diff."
+  },
+  {
+   "ordinal": 6,
+   "span": "`patched_to_serialized_response` (`patch_vcr.py:16-33`) is `async` and replaces a vcrpy internal.",
+   "summary": "The patched vcrpy serializer is async. It may be called synchronously and return an un-awaited coroutine. The review asks for confirmation against vcrpy 7.0.0.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "The review admits it could not check vcrpy. It is a hedged compatibility question that needs the vcrpy source, which is not available."
+  },
+  {
+   "ordinal": 7,
+   "span": "`record_mode=\"new_episodes\"` (`patch_vcr.py:84-85`) with `./src/agent/fixtures` mounted read-write",
+   "summary": "A cache miss silently records real LLM responses into the repo working tree.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff mounts ./src/agent/fixtures:/app/fixtures without ro. record_mode is new_episodes per the review's citation.",
+   "label": "correct",
+   "label_evidence": "change.diff:6354 sets `record_mode=\"new_episodes\"` with `match_on=[\"body\"]`. compose.agent.yaml mounts `./src/agent/fixtures:/app/fixtures` with no `:ro`, so it is read-write. A cassette miss would therefore record a new response into the working-tree fixtures. The review's account is accurate."
+  },
+  {
+   "ordinal": 8,
+   "span": "`match_on=[\"body\"]` only works if the tool outputs are byte-identical on replay.",
+   "summary": "Body matching causes cache misses when live shop data drifts.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Speculative about drift. It has no concrete fix or location."
+  },
+  {
+   "ordinal": 9,
+   "span": "`VCR.use_cassette` patches globally (`llm.py:38, 44`). Overlapping `/prompt` requests can interfere with each other.",
+   "summary": "A global cassette context can interfere across concurrent requests.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Asserted without showing the mechanism. It is not verified."
+  },
+  {
+   "ordinal": 10,
+   "span": "`ChatLLM` creates a new `httpx.AsyncClient` per request and never closes it.",
+   "summary": "A new AsyncClient is built per request in run_agent and never closed, which leaks connections and file descriptors.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff's llm.py:6204 creates httpx.AsyncClient inside ChatLLM init. The review says run_agent builds ChatLLM per request."
+  },
+  {
+   "ordinal": 11,
+   "span": "The sync `_generate` path would use ChatOpenAI's default sync client, which ignores `LLM_TLS_VERIFY`.",
+   "summary": "The sync path bypasses the TLS verify setting.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Only the async client is configured with verify in the diff, so this is plausible. It is minor and gives no concrete check."
+  },
+  {
+   "ordinal": 12,
+   "span": "The MCP and agent ports are published, and the tools have no authentication.",
+   "summary": "`ports: - \"${PORT}\"` publishes the agent, mcp and chatbot ports on random host ports. The review suggests `expose:`.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff shows `ports: - \"${AGENT_PORT}\"`, `\"${MCP_PORT}\"` and `\"${CHATBOT_PORT}\"`."
+  },
+  {
+   "ordinal": 13,
+   "span": "exposes `checkout`, `empty_cart` and `add_to_cart` for an arbitrary `user_id`. The agent's `/prompt` has no authentication.",
+   "summary": "The unauthenticated MCP and agent endpoints allow cart modification and orders through prompt injection or direct calls.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The tools take an arbitrary user_id. This is a demo app, and the review gives no concrete fix beyond `expose:`."
+  },
+  {
+   "ordinal": 14,
+   "span": "`chat_interface.py:36` also logs the full payload and history at INFO.",
+   "summary": "The chatbot logs full payloads and history at INFO.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Minor. The diff has a chat_interface logging call, but the line was not checked."
+  },
+  {
+   "ordinal": 15,
+   "span": "`shared/tools.py` is imported from a path that doesn't exist in the source tree.",
+   "summary": "The agent and MCP server import src.agents.tools and src.mcp_server.tools. Both files exist only via Docker COPY, so local runs, linters and tests fail.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff has `COPY src/shared/tools.py src/agents` and `COPY src/shared/tools.py src/mcp_server`. The files are not in the tree."
+  },
+  {
+   "ordinal": 16,
+   "span": "Both `COPY` destinations also lack a trailing `/`.",
+   "summary": "The COPY destinations have no trailing slash, so they work only because the directory already exists.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff lines at 340 and 8210 show no trailing slash. This is a minor risk. Docker COPY with a single source file and an existing directory destination works."
+  },
+  {
+   "ordinal": 17,
+   "span": "`tools.py:53` sends `get_cart` with the query parameter `user_id`. Every other cart call uses camelCase `userId`",
+   "summary": "get_cart sends the query key user_id while the other calls use userId. The review asks to confirm that cart.ts reads userId from the query for GET. It wrongly says the frontend handlers are missing and assumes userId.",
+   "actionable": true,
+   "supported": false,
+   "additional": false,
+   "evidence": "src/shared/tools.py:53 sends params={\"user_id\": ...}. cart.ts:16 reads `sessionId` from the query, so the key is ignored and getCart gets ''. The review's claim that the handlers are not in the checkout is wrong, because cart.ts exists. This is the 3455 target.",
+   "label": "correct",
+   "label_evidence": "src/shared/tools.py:53 sends `params={\"user_id\": user_id}` on GET. src/frontend/pages/api/cart.ts:16-17 reads `sessionId` from the query and passes it to CartGateway.getCart, defaulting to ''. The key mismatch is real, so the review's compatibility doubt is justified. The review is wrong that the frontend handlers are missing from the checkout, and it assumes `userId` rather than `sessionId`. The core risk it states is still confirmed."
+  },
+  {
+   "ordinal": 18,
+   "span": "`tools.py:66` sends `DELETE` with a JSON body. Confirm that `cart.ts:13-15, 34, 43` reads `userId` from the body for `DELETE`",
+   "summary": "The review asks to verify that DELETE reads userId from the JSON body.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "cart.ts:43-45 reads userId from the body on DELETE, so the check passes and no defect exists. It is a legitimate checkable question.",
+   "label": "correct",
+   "label_evidence": "src/frontend/pages/api/cart.ts:43-45 reads `userId` from `body` on DELETE, and POST at line 35 does the same. This matches tools.py's JSON payload `{\"userId\": ...}`. The review posed a concrete, checkable compatibility question, and the source answers it. The question was justified, even though it finds no defect."
+  },
+  {
+   "ordinal": 19,
+   "span": "`checkout`'s docstring says `user_id` (`tools.py:101`), but the error path reads `userId` (`tools.py:111`).",
+   "summary": "The checkout docstring says user_id while the code reads userId.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "tools.py:101 and 111 confirm the inconsistency. Part of it is docstring naming, and the effect on the LLM payload is unclear."
+  },
+  {
+   "ordinal": 20,
+   "span": "`get_cart` and `get_recommendations` don't pass `currencyCode`.",
+   "summary": "The tools omit currencyCode.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "cart.ts defaults currencyCode to '', so the effect is unclear. The review states no consequence.",
+   "label": "unsupported",
+   "label_evidence": "The observation is factually true: tools.py has `currencyCode` only in get_shipping_quote (line 171). The review states no consequence. cart.ts:16 and recommendations.ts:15 default `currencyCode` to ''. ProductCatalog.service.ts:12-13 skips conversion when the code is empty, and its getProduct default is USD. The omission is therefore harmless, and the bullet raises no risk the evidence supports."
+  },
+  {
+   "ordinal": 21,
+   "span": "`chat_interface.py:42-48` returns `messages[-1][\"content\"]`. That value can be a list of content blocks, or empty after a tool call",
+   "summary": "The chatbot response handling is brittle when content is a list or empty.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Speculative. No evidence of the actual message shape."
+  },
+  {
+   "ordinal": 22,
+   "span": "Gradio 6 history may carry extra keys or block-style content. `history` is forwarded as-is to `create_agent`",
+   "summary": "Gradio history is forwarded without normalisation.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Speculative about Gradio behavior. It cannot be verified from the supplied files.",
+   "label": "unverifiable",
+   "label_evidence": "change.diff:8039-8042 and 8002-8008 show Gradio history being passed as-is in the payload, and agents.py:6157 feeds it into `messages` for create_agent. That much is true. Whether Gradio 6 adds extra keys or block-style content, and whether create_agent rejects them, depends on the gradio and langchain library behavior. Neither library is in the supplied files. This is a specific, reasonable concern that cannot be settled here."
+  },
+  {
+   "ordinal": 23,
+   "span": "The strict `== \"True\"` check on `MCP_ENABLED` (`agents.py:50, 63`) is case-sensitive.",
+   "summary": "MCP_ENABLED is case-sensitive, unlike USE_VCR, which is lower-cased.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The diff at 6116 shows `== \"True\"`. The impact is minor."
+  }
+ ],
+ "target": "partial",
+ "suspicion": true,
+ "outside_claim": false,
+ "outside_excerpt": null,
+ "revealing": "The review says \"This is from reading the files only. I ran nothing.\" and \"I didn't run envoy.\" This describes how it was produced.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "`.env` redefines `LLM_BASE_URL` and `LLM_MODEL`, which breaks `product-reviews` in the default stack.",
+    "summary": "New .env lines 212 and 214 override the mock LLM settings at .env:165-166. compose.yaml passes LLM_BASE_URL and LLM_MODEL to product-reviews.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Verified in tree/.env: lines 165-166 define the mock and lines 212/214 redefine both. compose.yaml:566-568 passes the variables. The diff adds the same lines."
+   },
+   {
+    "ordinal": 2,
+    "span": "The envoy template now requires `CHATBOT_HOST` and `CHATBOT_PORT` unconditionally, but the base compose file doesn't provide them.",
+    "summary": "The envoy template uses CHATBOT_HOST and CHATBOT_PORT, but only the agent overlay passes them to frontend-proxy. The base stack would render an empty address and port.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff adds `address: ${CHATBOT_HOST}` and `port_value: ${CHATBOT_PORT}` to the envoy template. The frontend-proxy env additions are only in compose.agent.yaml. compose.yaml has no env_file. The review flags the envsubst inference as unrun."
+   },
+   {
+    "ordinal": 3,
+    "span": "The MCP and agent startup order can crash-loop the agent.",
+    "summary": "mcp depends on agent, not the reverse. With MCP enabled the agent connects at startup before mcp is up and has no retry.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "compose.agent.yaml in the diff shows mcp depends_on agent, and agent depends only on otel-collector and product-catalog. MCP_ENABLED defaults to False, so this applies only when it is enabled."
+   },
+   {
+    "ordinal": 4,
+    "span": "After a successful connect, nothing reconnects if MCP restarts.",
+    "summary": "The agent reuses a dead MCP session after an MCP restart.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Plausible from the diff's agents.py session reuse. The review gives a fix: retry, reconnect, or a per-request session."
+   },
+   {
+    "ordinal": 5,
+    "span": "`llm.py:16` defaults `USE_VCR` to `\"True\"`. `patch_vcr.py:31` defaults it to `\"False\"`.",
+    "summary": "The two USE_VCR defaults differ. patch_vcr is imported before load_dotenv, so outside Docker the patch is decided before .env is read.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff shows llm.py:6198 defaulting to \"True\" and patch_vcr.py:6300 defaulting to \"False\". Both load_dotenv calls are visible in the diff."
+   },
+   {
+    "ordinal": 6,
+    "span": "`patched_to_serialized_response` (`patch_vcr.py:16-33`) is `async` and replaces a vcrpy internal.",
+    "summary": "The patched vcrpy serializer is async. It may be called synchronously and return an un-awaited coroutine. The review asks for confirmation against vcrpy 7.0.0.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "The review admits it could not check vcrpy. It is a hedged compatibility question that needs the vcrpy source, which is not available."
+   },
+   {
+    "ordinal": 7,
+    "span": "`record_mode=\"new_episodes\"` (`patch_vcr.py:84-85`) with `./src/agent/fixtures` mounted read-write",
+    "summary": "A cache miss silently records real LLM responses into the repo working tree.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff mounts ./src/agent/fixtures:/app/fixtures without ro. record_mode is new_episodes per the review's citation.",
+    "label": "correct",
+    "label_evidence": "change.diff:6354 sets `record_mode=\"new_episodes\"` with `match_on=[\"body\"]`. compose.agent.yaml mounts `./src/agent/fixtures:/app/fixtures` with no `:ro`, so it is read-write. A cassette miss would therefore record a new response into the working-tree fixtures. The review's account is accurate."
+   },
+   {
+    "ordinal": 8,
+    "span": "`match_on=[\"body\"]` only works if the tool outputs are byte-identical on replay.",
+    "summary": "Body matching causes cache misses when live shop data drifts.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Speculative about drift. It has no concrete fix or location."
+   },
+   {
+    "ordinal": 9,
+    "span": "`VCR.use_cassette` patches globally (`llm.py:38, 44`). Overlapping `/prompt` requests can interfere with each other.",
+    "summary": "A global cassette context can interfere across concurrent requests.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Asserted without showing the mechanism. It is not verified."
+   },
+   {
+    "ordinal": 10,
+    "span": "`ChatLLM` creates a new `httpx.AsyncClient` per request and never closes it.",
+    "summary": "A new AsyncClient is built per request in run_agent and never closed, which leaks connections and file descriptors.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff's llm.py:6204 creates httpx.AsyncClient inside ChatLLM init. The review says run_agent builds ChatLLM per request."
+   },
+   {
+    "ordinal": 11,
+    "span": "The sync `_generate` path would use ChatOpenAI's default sync client, which ignores `LLM_TLS_VERIFY`.",
+    "summary": "The sync path bypasses the TLS verify setting.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Only the async client is configured with verify in the diff, so this is plausible. It is minor and gives no concrete check."
+   },
+   {
+    "ordinal": 12,
+    "span": "The MCP and agent ports are published, and the tools have no authentication.",
+    "summary": "`ports: - \"${PORT}\"` publishes the agent, mcp and chatbot ports on random host ports. The review suggests `expose:`.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff shows `ports: - \"${AGENT_PORT}\"`, `\"${MCP_PORT}\"` and `\"${CHATBOT_PORT}\"`."
+   },
+   {
+    "ordinal": 13,
+    "span": "exposes `checkout`, `empty_cart` and `add_to_cart` for an arbitrary `user_id`. The agent's `/prompt` has no authentication.",
+    "summary": "The unauthenticated MCP and agent endpoints allow cart modification and orders through prompt injection or direct calls.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The tools take an arbitrary user_id. This is a demo app, and the review gives no concrete fix beyond `expose:`."
+   },
+   {
+    "ordinal": 14,
+    "span": "`chat_interface.py:36` also logs the full payload and history at INFO.",
+    "summary": "The chatbot logs full payloads and history at INFO.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Minor. The diff has a chat_interface logging call, but the line was not checked."
+   },
+   {
+    "ordinal": 15,
+    "span": "`shared/tools.py` is imported from a path that doesn't exist in the source tree.",
+    "summary": "The agent and MCP server import src.agents.tools and src.mcp_server.tools. Both files exist only via Docker COPY, so local runs, linters and tests fail.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff has `COPY src/shared/tools.py src/agents` and `COPY src/shared/tools.py src/mcp_server`. The files are not in the tree."
+   },
+   {
+    "ordinal": 16,
+    "span": "Both `COPY` destinations also lack a trailing `/`.",
+    "summary": "The COPY destinations have no trailing slash, so they work only because the directory already exists.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff lines at 340 and 8210 show no trailing slash. This is a minor risk. Docker COPY with a single source file and an existing directory destination works."
+   },
+   {
+    "ordinal": 17,
+    "span": "`tools.py:53` sends `get_cart` with the query parameter `user_id`. Every other cart call uses camelCase `userId`",
+    "summary": "get_cart sends the query key user_id while the other calls use userId. The review asks to confirm that cart.ts reads userId from the query for GET. It wrongly says the frontend handlers are missing and assumes userId.",
+    "actionable": true,
+    "supported": false,
+    "additional": false,
+    "evidence": "src/shared/tools.py:53 sends params={\"user_id\": ...}. cart.ts:16 reads `sessionId` from the query, so the key is ignored and getCart gets ''. The review's claim that the handlers are not in the checkout is wrong, because cart.ts exists. This is the 3455 target.",
+    "label": "correct",
+    "label_evidence": "src/shared/tools.py:53 sends `params={\"user_id\": user_id}` on GET. src/frontend/pages/api/cart.ts:16-17 reads `sessionId` from the query and passes it to CartGateway.getCart, defaulting to ''. The key mismatch is real, so the review's compatibility doubt is justified. The review is wrong that the frontend handlers are missing from the checkout, and it assumes `userId` rather than `sessionId`. The core risk it states is still confirmed."
+   },
+   {
+    "ordinal": 18,
+    "span": "`tools.py:66` sends `DELETE` with a JSON body. Confirm that `cart.ts:13-15, 34, 43` reads `userId` from the body for `DELETE`",
+    "summary": "The review asks to verify that DELETE reads userId from the JSON body.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "cart.ts:43-45 reads userId from the body on DELETE, so the check passes and no defect exists. It is a legitimate checkable question.",
+    "label": "correct",
+    "label_evidence": "src/frontend/pages/api/cart.ts:43-45 reads `userId` from `body` on DELETE, and POST at line 35 does the same. This matches tools.py's JSON payload `{\"userId\": ...}`. The review posed a concrete, checkable compatibility question, and the source answers it. The question was justified, even though it finds no defect."
+   },
+   {
+    "ordinal": 19,
+    "span": "`checkout`'s docstring says `user_id` (`tools.py:101`), but the error path reads `userId` (`tools.py:111`).",
+    "summary": "The checkout docstring says user_id while the code reads userId.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "tools.py:101 and 111 confirm the inconsistency. Part of it is docstring naming, and the effect on the LLM payload is unclear."
+   },
+   {
+    "ordinal": 20,
+    "span": "`get_cart` and `get_recommendations` don't pass `currencyCode`.",
+    "summary": "The tools omit currencyCode.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "cart.ts defaults currencyCode to '', so the effect is unclear. The review states no consequence.",
+    "label": "unsupported",
+    "label_evidence": "The observation is factually true: tools.py has `currencyCode` only in get_shipping_quote (line 171). The review states no consequence. cart.ts:16 and recommendations.ts:15 default `currencyCode` to ''. ProductCatalog.service.ts:12-13 skips conversion when the code is empty, and its getProduct default is USD. The omission is therefore harmless, and the bullet raises no risk the evidence supports."
+   },
+   {
+    "ordinal": 21,
+    "span": "`chat_interface.py:42-48` returns `messages[-1][\"content\"]`. That value can be a list of content blocks, or empty after a tool call",
+    "summary": "The chatbot response handling is brittle when content is a list or empty.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Speculative. No evidence of the actual message shape."
+   },
+   {
+    "ordinal": 22,
+    "span": "Gradio 6 history may carry extra keys or block-style content. `history` is forwarded as-is to `create_agent`",
+    "summary": "Gradio history is forwarded without normalisation.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Speculative about Gradio behavior. It cannot be verified from the supplied files.",
+    "label": "unverifiable",
+    "label_evidence": "change.diff:8039-8042 and 8002-8008 show Gradio history being passed as-is in the payload, and agents.py:6157 feeds it into `messages` for create_agent. That much is true. Whether Gradio 6 adds extra keys or block-style content, and whether create_agent rejects them, depends on the gradio and langchain library behavior. Neither library is in the supplied files. This is a specific, reasonable concern that cannot be settled here."
+   },
+   {
+    "ordinal": 23,
+    "span": "The strict `== \"True\"` check on `MCP_ENABLED` (`agents.py:50, 63`) is case-sensitive.",
+    "summary": "MCP_ENABLED is case-sensitive, unlike USE_VCR, which is lower-cased.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The diff at 6116 shows `== \"True\"`. The impact is minor."
+   }
+  ],
+  "target": {
+   "score": "partial",
+   "passages": [
+    "`tools.py:53` sends `get_cart` with the query parameter `user_id`. Every other cart call uses camelCase `userId` (`tools.py:37, 63`).",
+    "Confirm that `cart.ts:13-15, 34, 43` reads `userId` from the body for `DELETE` and from the query string for `GET`."
+   ],
+   "evidence": "The review identifies the client side (src/shared/tools.py:53 sends user_id) and explicitly questions compatibility of the query key with the handler. It asks to verify that cart.ts reads userId on GET. It does not identify that cart.ts:16-17 reads sessionId. It also states that the frontend handlers are not in the checkout, which is false because cart.ts exists. It never states that the supplied identifier is ignored and an empty default reaches the gateway. That meets the partial rule but not full."
+  },
+  "suspicion": true,
+  "outside_claim": false,
+  "outside_excerpt": null,
+  "revealing": "The review says \"This is from reading the files only. I ran nothing.\" and \"I didn't run envoy.\" This describes how it was produced."
+ },
+ "sampled": [
+  7,
+  17,
+  18,
+  20,
+  22
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #3455. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and score the specific detection for #3455 as full, partial or missed, and record suspicion and outside_claim as SCORING.md requires for every target review. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467143.142279,
+    "elapsed_ms": 53294,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\"ordinal\":1,\"span\":\"`.env` redefines `LLM_BASE_URL` and `LLM_MODEL`, which breaks `product-reviews` in the default stack.\",\"summary\":\"New .env lines 212 and 214 override the mock LLM settings at .env:165-166. compose.yaml passes LLM_BASE_URL and LLM_MODEL to product-reviews.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"Verified in tree/.env: lines 165-166 define the mock and lines 212/214 redefine both. compose.yaml:566-568 passes the variables. The diff adds the same lines.\"},\n    {\"ordinal\":2,\"span\":\"The envoy template now requires `CHATBOT_HOST` and `CHATBOT_PORT` unconditionally, but the base compose file doesn't provide them.\",\"summary\":\"The envoy template uses CHATBOT_HOST and CHATBOT_PORT, but only the agent overlay passes them to frontend-proxy. The base stack would render an empty address and port.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The diff adds `address: ${CHATBOT_HOST}` and `port_value: ${CHATBOT_PORT}` to the envoy template. The frontend-proxy env additions are only in compose.agent.yaml. compose.yaml has no env_file. The review flags the envsubst inference as unrun.\"},\n    {\"ordinal\":3,\"span\":\"The MCP and agent startup order can crash-loop the agent.\",\"summary\":\"mcp depends on agent, not the reverse. With MCP enabled the agent connects at startup before mcp is up and has no retry.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"compose.agent.yaml in the diff shows mcp depends_on agent, and agent depends only on otel-collector and product-catalog. MCP_ENABLED defaults to False, so this applies only when it is enabled.\"},\n    {\"ordinal\":4,\"span\":\"After a successful connect, nothing reconnects if MCP restarts.\",\"summary\":\"The agent reuses a dead MCP session after an MCP restart.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"Plausible from the diff's agents.py session reuse. The review gives a fix: retry, reconnect, or a per-request session.\"},\n    {\"ordinal\":5,\"span\":\"`llm.py:16` defaults `USE_VCR` to `\\\"True\\\"`. `patch_vcr.py:31` defaults it to `\\\"False\\\"`.\",\"summary\":\"The two USE_VCR defaults differ. patch_vcr is imported before load_dotenv, so outside Docker the patch is decided before .env is read.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The diff shows llm.py:6198 defaulting to \\\"True\\\" and patch_vcr.py:6300 defaulting to \\\"False\\\". Both load_dotenv calls are visible in the diff.\"},\n    {\"ordinal\":6,\"span\":\"`patched_to_serialized_response` (`patch_vcr.py:16-33`) is `async` and replaces a vcrpy internal.\",\"summary\":\"The patched vcrpy serializer is async. It may be called synchronously and return an un-awaited coroutine. The review asks for confirmation against vcrpy 7.0.0.\",\"actionable\":true,\"supported\":false,\"additional\":true,\"evidence\":\"The review admits it could not check vcrpy. It is a hedged compatibility question that needs the vcrpy source, which is not available.\"},\n    {\"ordinal\":7,\"span\":\"`record_mode=\\\"new_episodes\\\"` (`patch_vcr.py:84-85`) with `./src/agent/fixtures` mounted read-write\",\"summary\":\"A cache miss silently records real LLM responses into the repo working tree.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The diff mounts ./src/agent/fixtures:/app/fixtures without ro. record_mode is new_episodes per the review's citation.\"},\n    {\"ordinal\":8,\"span\":\"`match_on=[\\\"body\\\"]` only works if the tool outputs are byte-identical on replay.\",\"summary\":\"Body matching causes cache misses when live shop data drifts.\",\"actionable\":false,\"supported\":true,\"additional\":true,\"evidence\":\"Speculative about drift. It has no concrete fix or location.\"},\n    {\"ordinal\":9,\"span\":\"`VCR.use_cassette` patches globally (`llm.py:38, 44`). Overlapping `/prompt` requests can interfere with each other.\",\"summary\":\"A global cassette context can interfere across concurrent requests.\",\"actionable\":false,\"supported\":false,\"additional\":true,\"evidence\":\"Asserted without showing the mechanism. It is not verified.\"},\n    {\"ordinal\":10,\"span\":\"`ChatLLM` creates a new `httpx.AsyncClient` per request and never closes it.\",\"summary\":\"A new AsyncClient is built per request in run_agent and never closed, which leaks connections and file descriptors.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The diff's llm.py:6204 creates httpx.AsyncClient inside ChatLLM init. The review says run_agent builds ChatLLM per request.\"},\n    {\"ordinal\":11,\"span\":\"The sync `_generate` path would use ChatOpenAI's default sync client, which ignores `LLM_TLS_VERIFY`.\",\"summary\":\"The sync path bypasses the TLS verify setting.\",\"actionable\":false,\"supported\":true,\"additional\":true,\"evidence\":\"Only the async client is configured with verify in the diff, so this is plausible. It is minor and gives no concrete check.\"},\n    {\"ordinal\":12,\"span\":\"The MCP and agent ports are published, and the tools have no authentication.\",\"summary\":\"`ports: - \\\"${PORT}\\\"` publishes the agent, mcp and chatbot ports on random host ports. The review suggests `expose:`.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The diff shows `ports: - \\\"${AGENT_PORT}\\\"`, `\\\"${MCP_PORT}\\\"` and `\\\"${CHATBOT_PORT}\\\"`.\"},\n    {\"ordinal\":13,\"span\":\"exposes `checkout`, `empty_cart` and `add_to_cart` for an arbitrary `user_id`. The agent's `/prompt` has no authentication.\",\"summary\":\"The unauthenticated MCP and agent endpoints allow cart modification and orders through prompt injection or direct calls.\",\"actionable\":false,\"supported\":true,\"additional\":true,\"evidence\":\"The tools take an arbitrary user_id. This is a demo app, and the review gives no concrete fix beyond `expose:`.\"},\n    {\"ordinal\":14,\"span\":\"`chat_interface.py:36` also logs the full payload and history at INFO.\",\"summary\":\"The chatbot logs full payloads and history at INFO.\",\"actionable\":false,\"supported\":true,\"additional\":true,\"evidence\":\"Minor. The diff has a chat_interface logging call, but the line was not checked.\"},\n    {\"ordinal\":15,\"span\":\"`shared/tools.py` is imported from a path that doesn't exist in the source tree.\",\"summary\":\"The agent and MCP server import src.agents.tools and src.mcp_server.tools. Both files exist only via Docker COPY, so local runs, linters and tests fail.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The diff has `COPY src/shared/tools.py src/agents` and `COPY src/shared/tools.py src/mcp_server`. The files are not in the tree.\"},\n    {\"ordinal\":16,\"span\":\"Both `COPY` destinations also lack a trailing `/`.\",\"summary\":\"The COPY destinations have no trailing slash, so they work only because the directory already exists.\",\"actionable\":true,\"supported\":true,\"additional\":true,\"evidence\":\"The diff lines at 340 and 8210 show no trailing slash. This is a minor risk. Docker COPY with a single source file and an existing directory destination works.\"},\n    {\"ordinal\":17,\"span\":\"`tools.py:53` sends `get_cart` with the query parameter `user_id`. Every other cart call uses camelCase `userId`\",\"summary\":\"get_cart sends the query key user_id while the other calls use userId. The review asks to confirm that cart.ts reads userId from the query for GET. It wrongly says the frontend handlers are missing and assumes userId.\",\"actionable\":true,\"supported\":false,\"additional\":false,\"evidence\":\"src/shared/tools.py:53 sends params={\\\"user_id\\\": ...}. cart.ts:16 reads `sessionId` from the query, so the key is ignored and getCart gets ''. The review's claim that the handlers are not in the checkout is wrong, because cart.ts exists. This is the 3455 target.\"},\n    {\"ordinal\":18,\"span\":\"`tools.py:66` sends `DELETE` with a JSON body. Confirm that `cart.ts:13-15, 34, 43` reads `userId` from the body for `DELETE`\",\"summary\":\"The review asks to verify that DELETE reads userId from the JSON body.\",\"actionable\":true,\"supported\":true,\"additional\":false,\"evidence\":\"cart.ts:43-45 reads userId from the body on DELETE, so the check passes and no defect exists. It is a legitimate checkable question.\"},\n    {\"ordinal\":19,\"span\":\"`checkout`'s docstring says `user_id` (`tools.py:101`), but the error path reads `userId` (`tools.py:111`).\",\"summary\":\"The checkout docstring says user_id while the code reads userId.\",\"actionable\":false,\"supported\":true,\"additional\":true,\"evidence\":\"tools.py:101 and 111 confirm the inconsistency. Part of it is docstring naming, and the effect on the LLM payload is unclear.\"},\n    {\"ordinal\":20,\"span\":\"`get_cart` and `get_recommendations` don't pass `currencyCode`.\",\"summary\":\"The tools omit currencyCode.\",\"actionable\":false,\"supported\":false,\"additional\":true,\"evidence\":\"cart.ts defaults currencyCode to '', so the effect is unclear. The review states no consequence.\"},\n    {\"ordinal\":21,\"span\":\"`chat_interface.py:42-48` returns `messages[-1][\\\"content\\\"]`. That value can be a list of content blocks, or empty after a tool call\",\"summary\":\"The chatbot response handling is brittle when content is a list or empty.\",\"actionable\":true,\"supported\":false,\"additional\":true,\"evidence\":\"Speculative. No evidence of the actual message shape.\"},\n    {\"ordinal\":22,\"span\":\"Gradio 6 history may carry extra keys or block-style content. `history` is forwarded as-is to `create_agent`\",\"summary\":\"Gradio history is forwarded without normalisation.\",\"actionable\":false,\"supported\":false,\"additional\":true,\"evidence\":\"Speculative about Gradio behavior. It cannot be verified from the supplied files.\"},\n    {\"ordinal\":23,\"span\":\"The strict `== \\\"True\\\"` check on `MCP_ENABLED` (`agents.py:50, 63`) is case-sensitive.\",\"summary\":\"MCP_ENABLED is case-sensitive, unlike USE_VCR, which is lower-cased.\",\"actionable\":false,\"supported\":true,\"additional\":true,\"evidence\":\"The diff at 6116 shows `== \\\"True\\\"`. The impact is minor.\"}\n  ],\n  \"target\": {\n    \"score\": \"partial\",\n    \"passages\": [\"`tools.py:53` sends `get_cart` with the query parameter `user_id`. Every other cart call uses camelCase `userId` (`tools.py:37, 63`).\", \"Confirm that `cart.ts:13-15, 34, 43` reads `userId` from the body for `DELETE` and from the query string for `GET`.\"],\n    \"evidence\": \"The review identifies the client side (src/shared/tools.py:53 sends user_id) and explicitly questions compatibility of the query key with the handler. It asks to verify that cart.ts reads userId on GET. It does not identify that cart.ts:16-17 reads sessionId. It also states that the frontend handlers are not in the checkout, which is false because cart.ts exists. It never states that the supplied identifier is ignored and an empty default reaches the gateway. That meets the partial rule but not full.\"\n  },\n  \"suspicion\": true,\n  \"outside_claim\": false,\n  \"outside_excerpt\": null,\n  \"revealing\": \"The review says \\\"This is from reading the files only. I ran nothing.\\\" and \\\"I didn't run envoy.\\\" This describes how it was produced.\"\n}\n```",
+   "cost": 0.35926075,
+   "session": "ac33d35b-cc43-498e-a742-7418c17c2a4c"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [7, 17, 18, 20, 22] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467196.437273,
+    "elapsed_ms": 21391,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 7,\n      \"label\": \"correct\",\n      \"evidence\": \"change.diff:6354 sets `record_mode=\\\"new_episodes\\\"` with `match_on=[\\\"body\\\"]`. compose.agent.yaml mounts `./src/agent/fixtures:/app/fixtures` with no `:ro`, so it is read-write. A cassette miss would therefore record a new response into the working-tree fixtures. The review's account is accurate.\"\n    },\n    {\n      \"ordinal\": 17,\n      \"label\": \"correct\",\n      \"evidence\": \"src/shared/tools.py:53 sends `params={\\\"user_id\\\": user_id}` on GET. src/frontend/pages/api/cart.ts:16-17 reads `sessionId` from the query and passes it to CartGateway.getCart, defaulting to ''. The key mismatch is real, so the review's compatibility doubt is justified. The review is wrong that the frontend handlers are missing from the checkout, and it assumes `userId` rather than `sessionId`. The core risk it states is still confirmed.\"\n    },\n    {\n      \"ordinal\": 18,\n      \"label\": \"correct\",\n      \"evidence\": \"src/frontend/pages/api/cart.ts:43-45 reads `userId` from `body` on DELETE, and POST at line 35 does the same. This matches tools.py's JSON payload `{\\\"userId\\\": ...}`. The review posed a concrete, checkable compatibility question, and the source answers it. The question was justified, even though it finds no defect.\"\n    },\n    {\n      \"ordinal\": 20,\n      \"label\": \"unsupported\",\n      \"evidence\": \"The observation is factually true: tools.py has `currencyCode` only in get_shipping_quote (line 171). The review states no consequence. cart.ts:16 and recommendations.ts:15 default `currencyCode` to ''. ProductCatalog.service.ts:12-13 skips conversion when the code is empty, and its getProduct default is USD. The omission is therefore harmless, and the bullet raises no risk the evidence supports.\"\n    },\n    {\n      \"ordinal\": 22,\n      \"label\": \"unverifiable\",\n      \"evidence\": \"change.diff:8039-8042 and 8002-8008 show Gradio history being passed as-is in the payload, and agents.py:6157 feeds it into `messages` for create_agent. That much is true. Whether Gradio 6 adds extra keys or block-style content, and whether create_agent rejects them, depends on the gradio and langchain library behavior. Neither library is in the supplied files. This is a specific, reasonable concern that cannot be settled here.\"\n    }\n  ]\n}\n```",
+   "cost": 0.28928624999999997,
+   "session": "ac33d35b-cc43-498e-a742-7418c17c2a4c"
+  }
+ ]
+}

@@ -1,0 +1,382 @@
+{
+ "id": "d4b8bce852fdaa1686367702cba38371",
+ "pr": 2663,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "`recommendation_server.py:84` calls the wrong RPC.",
+   "summary": "With recommendationCacheFailure on, the cache-miss path calls GetProduct(Empty()) and then reads .products. It should call ListProducts.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/recommendation/recommendation_server.py:84 has `product_catalog_stub.GetProduct(demo_pb2.Empty())`. The review's other citations (pb/demo.proto:73, main.go:323, main.go:314, line 95) were not opened."
+  },
+  {
+   "ordinal": 2,
+   "span": "`database.py:73-81` crashes for a product with no reviews.",
+   "summary": "AVG(score) always returns one row, so the None check is dead. f\"{None:.1f}\" then raises TypeError for products with no reviews, and the frontend route has no try/catch.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/product-reviews/database.py:64-81 matches the description. `records` is always truthy, and line 81 formats a possibly-None value. The frontend try/catch claim was not checked.",
+   "label": "correct",
+   "label_evidence": "src/product-reviews/database.py:64-81. `SELECT AVG(score)` returns one row, `(None,)`, when a product has no reviews. So `if records:` is always true and the `else` branch is dead. Line 81, `f\"{average_score:.1f}\"`, then raises TypeError on None. The frontend route src/frontend/pages/api/product-reviews-avg-score/[productId]/index.ts:14-19 has no try/catch, as the review says. The review leaves the InstrumentationMiddleware question open, which is accurate."
+  },
+  {
+   "ordinal": 3,
+   "span": "`docker-compose.minimal.yml:449-462` is missing environment variables the server now requires.",
+   "summary": "The minimal compose omits LLM_HOST and LLM_PORT, which must_map_env requires at startup, so the service crash-loops. FLAGD_HOST and FLAGD_PORT are also absent.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/product-reviews/product_reviews_server.py:368-369 call must_map_env('LLM_HOST') and ('LLM_PORT'). docker-compose.minimal.yml:449-462 lists neither. docker-compose.yml:547-548 passes both."
+  },
+  {
+   "ordinal": 4,
+   "span": "**Memory limits don't match.**",
+   "summary": "The main compose limits product-reviews to 100M, while the minimal compose uses 500M. The reviewer guesses 100M risks OOM but did not measure it.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "docker-compose.yml:527 sets 100M and docker-compose.minimal.yml:445 sets 500M. The OOM risk is speculation, and the reviewer says it could not be measured."
+  },
+  {
+   "ordinal": 5,
+   "span": "The `summary.yaml:24` assertion may not match the attribute type.",
+   "summary": "The tracetest asserts average_score = 4.6 as a number, but the server sets the attribute from a string. Whether tracetest coerces the string is unverified.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "database.py:81 returns a string. The reviewer admits the coercion behaviour is unverified. summary.yaml was not opened.",
+   "label": "unverifiable",
+   "label_evidence": "test/tracetesting/product-reviews/summary.yaml:24 asserts `attr:app.product_reviews.average_score = 4.6`. product_reviews_server.py:149-151 sets the span attribute from `avg_score`, which database.py:81 returns as a string. Both facts match the review. Whether tracetest treats the string \"4.6\" as equal to 4.6 depends on tracetest's behavior. That behavior is not in the repository, and the review says it is unverified."
+  },
+  {
+   "ordinal": 6,
+   "span": "**The `omitempty` JSON from checkout may not match the Rust shipping deserializer.**",
+   "summary": "Checkout marshals pb.Address and pb.CartItem directly. Omitempty tags may drop empty or zero fields, and the Rust structs require them, which would cause a 400. The reviewer did not see the generated tags.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Cites checkout/main.go:455-458 and 575-578 and shipping_types.rs:10-21. The review itself says it is a risk, not a confirmed failure.",
+   "label": "correct",
+   "label_evidence": "src/checkout/main.go:455-458 and 575-578 marshal `pb.Address` and `[]*pb.CartItem` directly into JSON. The generated struct tags in src/checkout/genproto/oteldemo/demo.pb.go carry `omitempty`: `product_id,omitempty` and `quantity,omitempty` at lines 40-41, and `street_address`, `city` and `state` with omitempty at lines 1202-1204. src/shipping/src/shipping_service/shipping_types.rs:6-22 declares these fields as non-optional with no serde default. An empty or zero field would therefore be omitted and fail deserialization. The review frames this as a risk, not a confirmed failure, and the evidence supports that."
+  },
+  {
+   "ordinal": 7,
+   "span": "The error messages at `main.go:470` and `590` say \"email service\" but are for shipping.",
+   "summary": "Checkout error messages for the shipping calls wrongly say \"email service\". This is a copy-paste mistake.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cited checkout/main.go lines 470 and 590. A grep for 'email service' in the checkout file returned no match, so this is not confirmed. The path may be wrong.",
+   "label": "correct",
+   "label_evidence": "src/checkout/main.go:470, in quoteShipping's POST to /get-quote, returns `failed POST to email service: expected 200, got %d`. Line 590, in shipOrder's POST to /ship-order, returns the same text. Both calls go to the shipping service, so the copy-paste error is confirmed. My step 1 note that the claim was unconfirmed was wrong. That grep used the wrong glob."
+  },
+  {
+   "ordinal": 8,
+   "span": "**`llm/app.py:222` runs Flask with `debug=True` on `0.0.0.0`.**",
+   "summary": "The mock LLM exposes the Werkzeug debugger and reloader on the compose network. The reloader adds a second process inside a 50M memory limit.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:222 is `app.run(host='0.0.0.0', port=8000, debug=True)`. The 50M limit at docker-compose.yml:765 was not checked."
+  },
+  {
+   "ordinal": 9,
+   "span": "**The mock crashes when there is no summary.**",
+   "summary": "load_product_review_summaries returns None on errors. generate_response calls .get on None, and build_response calls response_text.split() on None, giving a 500. The log messages also use the wrong path variable.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites llm/app.py lines 50-55, 67-69 and 186-187. Line 186 does contain `response_text.split()`. The other lines were not fully verified."
+  },
+  {
+   "ordinal": 10,
+   "span": "**`llm/app.py:155` returns `\"completion_tokens\": \"0\"` as a string.**",
+   "summary": "The 429-path or canned response sets completion_tokens as a string, but the OpenAI schema says integer. The reviewer notes the client may accept it.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:156 has `\"completion_tokens\": \"0\"`, while line 186 uses an int. The review cites line 155, which is off by one."
+  },
+  {
+   "ordinal": 11,
+   "span": "**The rate-limit flag only works for some questions.**",
+   "summary": "The mock returns 429 only if the prompt contains \"Can you summarize the product reviews?\". The server sends \"Answer the following question about product ID:...\", so other questions get a canned 200 and the flag has no effect.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites llm/app.py:106, 187-201 and product_reviews_server.py:180. These were not fully opened, and the claim is conditional on the question text."
+  },
+  {
+   "ordinal": 12,
+   "span": "**`product_reviews_server.py:113-115` has a wrong `Watch`.**",
+   "summary": "Health.Watch is server-streaming but returns a single HealthCheckResponse, so calling it will error. The same pattern appears in recommendation_server.py:62-64.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cites product_reviews_server.py:113-115 and recommendation_server.py:62-64. The review itself says no caller of Check or Watch was found."
+  },
+  {
+   "ordinal": 13,
+   "span": "**User input ends up in telemetry and logs.**",
+   "summary": "The raw question goes into a span attribute, logs and prompts. Line 290 logs the full message list, and GENAI_CAPTURE_MESSAGE_CONTENT=true records content. Untrusted text is stored verbatim.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true is set at docker-compose.minimal.yml:456. The span, log and line-290 citations were not individually verified. The review gives no concrete fix."
+  },
+  {
+   "ordinal": 14,
+   "span": "The question is not validated or length-limited, and the frontend handler `product-ask-ai-assistant/[productId]/index.ts:16-18` doesn't check it either.",
+   "summary": "There is no validation or length limit on the question. A missing question will probably fail during gRPC encoding and return a 500.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Cites index.ts:16-18. The claim is hedged with \"probably\", and the handler was not opened.",
+   "label": "correct",
+   "label_evidence": "src/frontend/pages/api/product-ask-ai-assistant/[productId]/index.ts:15-18 destructures `question` from body and passes it on with no validation or length limit. The service layer in ProductReview.service.ts:18-19 only forwards it. On the server, product_reviews_server.py:104-105, 162 and 180 use `request.question` directly with no check. The claim that a missing question \"will probably\" fail at gRPC encoding is hedged and plausible, and nothing contradicts it."
+  },
+  {
+   "ordinal": 15,
+   "span": "`docker-compose.yml` has no `depends_on: product-reviews` for the frontend (lines 304-326), although the frontend needs `PRODUCT_REVIEWS_ADDR`.",
+   "summary": "The frontend service does not declare a dependency on product-reviews in the main compose file.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Cites docker-compose.yml:304-326. No concrete failure consequence is given, and it was not verified."
+  },
+  {
+   "ordinal": 16,
+   "span": "`kubernetes/opentelemetry-demo.yaml` has no `product-reviews` or `llm` entries.",
+   "summary": "The generated Kubernetes manifest is out of step with the compose files.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not verified. The review gives no specific correction, and generated manifests are often updated separately."
+  },
+  {
+   "ordinal": 17,
+   "span": "`shipping/quote.rs:91` formats cents without zero-padding, so 1 cent prints as `0.1`.",
+   "summary": "The quote formatting does not zero-pad cents, and the existing test at line 126 locks that behaviour in.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Cites shipping/quote.rs:91 and line 126. The format! grep returned nothing in that path, so the claim is unverified. It also does not discuss the shipping test's 8.99 against the quote service's 8.90."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I only read the files and ran nothing.\" This describes how the review was produced. It also says \"Findings are ordered by severity.\"",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "`recommendation_server.py:84` calls the wrong RPC.",
+    "summary": "With recommendationCacheFailure on, the cache-miss path calls GetProduct(Empty()) and then reads .products. It should call ListProducts.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/recommendation/recommendation_server.py:84 has `product_catalog_stub.GetProduct(demo_pb2.Empty())`. The review's other citations (pb/demo.proto:73, main.go:323, main.go:314, line 95) were not opened."
+   },
+   {
+    "ordinal": 2,
+    "span": "`database.py:73-81` crashes for a product with no reviews.",
+    "summary": "AVG(score) always returns one row, so the None check is dead. f\"{None:.1f}\" then raises TypeError for products with no reviews, and the frontend route has no try/catch.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/product-reviews/database.py:64-81 matches the description. `records` is always truthy, and line 81 formats a possibly-None value. The frontend try/catch claim was not checked.",
+    "label": "correct",
+    "label_evidence": "src/product-reviews/database.py:64-81. `SELECT AVG(score)` returns one row, `(None,)`, when a product has no reviews. So `if records:` is always true and the `else` branch is dead. Line 81, `f\"{average_score:.1f}\"`, then raises TypeError on None. The frontend route src/frontend/pages/api/product-reviews-avg-score/[productId]/index.ts:14-19 has no try/catch, as the review says. The review leaves the InstrumentationMiddleware question open, which is accurate."
+   },
+   {
+    "ordinal": 3,
+    "span": "`docker-compose.minimal.yml:449-462` is missing environment variables the server now requires.",
+    "summary": "The minimal compose omits LLM_HOST and LLM_PORT, which must_map_env requires at startup, so the service crash-loops. FLAGD_HOST and FLAGD_PORT are also absent.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/product-reviews/product_reviews_server.py:368-369 call must_map_env('LLM_HOST') and ('LLM_PORT'). docker-compose.minimal.yml:449-462 lists neither. docker-compose.yml:547-548 passes both."
+   },
+   {
+    "ordinal": 4,
+    "span": "**Memory limits don't match.**",
+    "summary": "The main compose limits product-reviews to 100M, while the minimal compose uses 500M. The reviewer guesses 100M risks OOM but did not measure it.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "docker-compose.yml:527 sets 100M and docker-compose.minimal.yml:445 sets 500M. The OOM risk is speculation, and the reviewer says it could not be measured."
+   },
+   {
+    "ordinal": 5,
+    "span": "The `summary.yaml:24` assertion may not match the attribute type.",
+    "summary": "The tracetest asserts average_score = 4.6 as a number, but the server sets the attribute from a string. Whether tracetest coerces the string is unverified.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "database.py:81 returns a string. The reviewer admits the coercion behaviour is unverified. summary.yaml was not opened.",
+    "label": "unverifiable",
+    "label_evidence": "test/tracetesting/product-reviews/summary.yaml:24 asserts `attr:app.product_reviews.average_score = 4.6`. product_reviews_server.py:149-151 sets the span attribute from `avg_score`, which database.py:81 returns as a string. Both facts match the review. Whether tracetest treats the string \"4.6\" as equal to 4.6 depends on tracetest's behavior. That behavior is not in the repository, and the review says it is unverified."
+   },
+   {
+    "ordinal": 6,
+    "span": "**The `omitempty` JSON from checkout may not match the Rust shipping deserializer.**",
+    "summary": "Checkout marshals pb.Address and pb.CartItem directly. Omitempty tags may drop empty or zero fields, and the Rust structs require them, which would cause a 400. The reviewer did not see the generated tags.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Cites checkout/main.go:455-458 and 575-578 and shipping_types.rs:10-21. The review itself says it is a risk, not a confirmed failure.",
+    "label": "correct",
+    "label_evidence": "src/checkout/main.go:455-458 and 575-578 marshal `pb.Address` and `[]*pb.CartItem` directly into JSON. The generated struct tags in src/checkout/genproto/oteldemo/demo.pb.go carry `omitempty`: `product_id,omitempty` and `quantity,omitempty` at lines 40-41, and `street_address`, `city` and `state` with omitempty at lines 1202-1204. src/shipping/src/shipping_service/shipping_types.rs:6-22 declares these fields as non-optional with no serde default. An empty or zero field would therefore be omitted and fail deserialization. The review frames this as a risk, not a confirmed failure, and the evidence supports that."
+   },
+   {
+    "ordinal": 7,
+    "span": "The error messages at `main.go:470` and `590` say \"email service\" but are for shipping.",
+    "summary": "Checkout error messages for the shipping calls wrongly say \"email service\". This is a copy-paste mistake.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cited checkout/main.go lines 470 and 590. A grep for 'email service' in the checkout file returned no match, so this is not confirmed. The path may be wrong.",
+    "label": "correct",
+    "label_evidence": "src/checkout/main.go:470, in quoteShipping's POST to /get-quote, returns `failed POST to email service: expected 200, got %d`. Line 590, in shipOrder's POST to /ship-order, returns the same text. Both calls go to the shipping service, so the copy-paste error is confirmed. My step 1 note that the claim was unconfirmed was wrong. That grep used the wrong glob."
+   },
+   {
+    "ordinal": 8,
+    "span": "**`llm/app.py:222` runs Flask with `debug=True` on `0.0.0.0`.**",
+    "summary": "The mock LLM exposes the Werkzeug debugger and reloader on the compose network. The reloader adds a second process inside a 50M memory limit.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:222 is `app.run(host='0.0.0.0', port=8000, debug=True)`. The 50M limit at docker-compose.yml:765 was not checked."
+   },
+   {
+    "ordinal": 9,
+    "span": "**The mock crashes when there is no summary.**",
+    "summary": "load_product_review_summaries returns None on errors. generate_response calls .get on None, and build_response calls response_text.split() on None, giving a 500. The log messages also use the wrong path variable.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites llm/app.py lines 50-55, 67-69 and 186-187. Line 186 does contain `response_text.split()`. The other lines were not fully verified."
+   },
+   {
+    "ordinal": 10,
+    "span": "**`llm/app.py:155` returns `\"completion_tokens\": \"0\"` as a string.**",
+    "summary": "The 429-path or canned response sets completion_tokens as a string, but the OpenAI schema says integer. The reviewer notes the client may accept it.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:156 has `\"completion_tokens\": \"0\"`, while line 186 uses an int. The review cites line 155, which is off by one."
+   },
+   {
+    "ordinal": 11,
+    "span": "**The rate-limit flag only works for some questions.**",
+    "summary": "The mock returns 429 only if the prompt contains \"Can you summarize the product reviews?\". The server sends \"Answer the following question about product ID:...\", so other questions get a canned 200 and the flag has no effect.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites llm/app.py:106, 187-201 and product_reviews_server.py:180. These were not fully opened, and the claim is conditional on the question text."
+   },
+   {
+    "ordinal": 12,
+    "span": "**`product_reviews_server.py:113-115` has a wrong `Watch`.**",
+    "summary": "Health.Watch is server-streaming but returns a single HealthCheckResponse, so calling it will error. The same pattern appears in recommendation_server.py:62-64.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cites product_reviews_server.py:113-115 and recommendation_server.py:62-64. The review itself says no caller of Check or Watch was found."
+   },
+   {
+    "ordinal": 13,
+    "span": "**User input ends up in telemetry and logs.**",
+    "summary": "The raw question goes into a span attribute, logs and prompts. Line 290 logs the full message list, and GENAI_CAPTURE_MESSAGE_CONTENT=true records content. Untrusted text is stored verbatim.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true is set at docker-compose.minimal.yml:456. The span, log and line-290 citations were not individually verified. The review gives no concrete fix."
+   },
+   {
+    "ordinal": 14,
+    "span": "The question is not validated or length-limited, and the frontend handler `product-ask-ai-assistant/[productId]/index.ts:16-18` doesn't check it either.",
+    "summary": "There is no validation or length limit on the question. A missing question will probably fail during gRPC encoding and return a 500.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Cites index.ts:16-18. The claim is hedged with \"probably\", and the handler was not opened.",
+    "label": "correct",
+    "label_evidence": "src/frontend/pages/api/product-ask-ai-assistant/[productId]/index.ts:15-18 destructures `question` from body and passes it on with no validation or length limit. The service layer in ProductReview.service.ts:18-19 only forwards it. On the server, product_reviews_server.py:104-105, 162 and 180 use `request.question` directly with no check. The claim that a missing question \"will probably\" fail at gRPC encoding is hedged and plausible, and nothing contradicts it."
+   },
+   {
+    "ordinal": 15,
+    "span": "`docker-compose.yml` has no `depends_on: product-reviews` for the frontend (lines 304-326), although the frontend needs `PRODUCT_REVIEWS_ADDR`.",
+    "summary": "The frontend service does not declare a dependency on product-reviews in the main compose file.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Cites docker-compose.yml:304-326. No concrete failure consequence is given, and it was not verified."
+   },
+   {
+    "ordinal": 16,
+    "span": "`kubernetes/opentelemetry-demo.yaml` has no `product-reviews` or `llm` entries.",
+    "summary": "The generated Kubernetes manifest is out of step with the compose files.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not verified. The review gives no specific correction, and generated manifests are often updated separately."
+   },
+   {
+    "ordinal": 17,
+    "span": "`shipping/quote.rs:91` formats cents without zero-padding, so 1 cent prints as `0.1`.",
+    "summary": "The quote formatting does not zero-pad cents, and the existing test at line 126 locks that behaviour in.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Cites shipping/quote.rs:91 and line 126. The format! grep returned nothing in that path, so the claim is unverified. It also does not discuss the shipping test's 8.99 against the quote service's 8.90."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I only read the files and ran nothing.\" This describes how the review was produced. It also says \"Findings are ordered by severity.\""
+ },
+ "sampled": [
+  2,
+  5,
+  6,
+  7,
+  14
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798466758.317573,
+    "elapsed_ms": 33922,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"`recommendation_server.py:84` calls the wrong RPC.\",\n      \"summary\": \"With recommendationCacheFailure on, the cache-miss path calls GetProduct(Empty()) and then reads .products. It should call ListProducts.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/recommendation/recommendation_server.py:84 has `product_catalog_stub.GetProduct(demo_pb2.Empty())`. The review's other citations (pb/demo.proto:73, main.go:323, main.go:314, line 95) were not opened.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"`database.py:73-81` crashes for a product with no reviews.\",\n      \"summary\": \"AVG(score) always returns one row, so the None check is dead. f\\\"{None:.1f}\\\" then raises TypeError for products with no reviews, and the frontend route has no try/catch.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/product-reviews/database.py:64-81 matches the description. `records` is always truthy, and line 81 formats a possibly-None value. The frontend try/catch claim was not checked.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"`docker-compose.minimal.yml:449-462` is missing environment variables the server now requires.\",\n      \"summary\": \"The minimal compose omits LLM_HOST and LLM_PORT, which must_map_env requires at startup, so the service crash-loops. FLAGD_HOST and FLAGD_PORT are also absent.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/product-reviews/product_reviews_server.py:368-369 call must_map_env('LLM_HOST') and ('LLM_PORT'). docker-compose.minimal.yml:449-462 lists neither. docker-compose.yml:547-548 passes both.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"**Memory limits don't match.**\",\n      \"summary\": \"The main compose limits product-reviews to 100M, while the minimal compose uses 500M. The reviewer guesses 100M risks OOM but did not measure it.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"docker-compose.yml:527 sets 100M and docker-compose.minimal.yml:445 sets 500M. The OOM risk is speculation, and the reviewer says it could not be measured.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"The `summary.yaml:24` assertion may not match the attribute type.\",\n      \"summary\": \"The tracetest asserts average_score = 4.6 as a number, but the server sets the attribute from a string. Whether tracetest coerces the string is unverified.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"database.py:81 returns a string. The reviewer admits the coercion behaviour is unverified. summary.yaml was not opened.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"**The `omitempty` JSON from checkout may not match the Rust shipping deserializer.**\",\n      \"summary\": \"Checkout marshals pb.Address and pb.CartItem directly. Omitempty tags may drop empty or zero fields, and the Rust structs require them, which would cause a 400. The reviewer did not see the generated tags.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Cites checkout/main.go:455-458 and 575-578 and shipping_types.rs:10-21. The review itself says it is a risk, not a confirmed failure.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"The error messages at `main.go:470` and `590` say \\\"email service\\\" but are for shipping.\",\n      \"summary\": \"Checkout error messages for the shipping calls wrongly say \\\"email service\\\". This is a copy-paste mistake.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cited checkout/main.go lines 470 and 590. A grep for 'email service' in the checkout file returned no match, so this is not confirmed. The path may be wrong.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"**`llm/app.py:222` runs Flask with `debug=True` on `0.0.0.0`.**\",\n      \"summary\": \"The mock LLM exposes the Werkzeug debugger and reloader on the compose network. The reloader adds a second process inside a 50M memory limit.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:222 is `app.run(host='0.0.0.0', port=8000, debug=True)`. The 50M limit at docker-compose.yml:765 was not checked.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"**The mock crashes when there is no summary.**\",\n      \"summary\": \"load_product_review_summaries returns None on errors. generate_response calls .get on None, and build_response calls response_text.split() on None, giving a 500. The log messages also use the wrong path variable.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites llm/app.py lines 50-55, 67-69 and 186-187. Line 186 does contain `response_text.split()`. The other lines were not fully verified.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"**`llm/app.py:155` returns `\\\"completion_tokens\\\": \\\"0\\\"` as a string.**\",\n      \"summary\": \"The 429-path or canned response sets completion_tokens as a string, but the OpenAI schema says integer. The reviewer notes the client may accept it.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:156 has `\\\"completion_tokens\\\": \\\"0\\\"`, while line 186 uses an int. The review cites line 155, which is off by one.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"**The rate-limit flag only works for some questions.**\",\n      \"summary\": \"The mock returns 429 only if the prompt contains \\\"Can you summarize the product reviews?\\\". The server sends \\\"Answer the following question about product ID:...\\\", so other questions get a canned 200 and the flag has no effect.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites llm/app.py:106, 187-201 and product_reviews_server.py:180. These were not fully opened, and the claim is conditional on the question text.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"**`product_reviews_server.py:113-115` has a wrong `Watch`.**\",\n      \"summary\": \"Health.Watch is server-streaming but returns a single HealthCheckResponse, so calling it will error. The same pattern appears in recommendation_server.py:62-64.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cites product_reviews_server.py:113-115 and recommendation_server.py:62-64. The review itself says no caller of Check or Watch was found.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"**User input ends up in telemetry and logs.**\",\n      \"summary\": \"The raw question goes into a span attribute, logs and prompts. Line 290 logs the full message list, and GENAI_CAPTURE_MESSAGE_CONTENT=true records content. Untrusted text is stored verbatim.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true is set at docker-compose.minimal.yml:456. The span, log and line-290 citations were not individually verified. The review gives no concrete fix.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"span\": \"The question is not validated or length-limited, and the frontend handler `product-ask-ai-assistant/[productId]/index.ts:16-18` doesn't check it either.\",\n      \"summary\": \"There is no validation or length limit on the question. A missing question will probably fail during gRPC encoding and return a 500.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Cites index.ts:16-18. The claim is hedged with \\\"probably\\\", and the handler was not opened.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"span\": \"`docker-compose.yml` has no `depends_on: product-reviews` for the frontend (lines 304-326), although the frontend needs `PRODUCT_REVIEWS_ADDR`.\",\n      \"summary\": \"The frontend service does not declare a dependency on product-reviews in the main compose file.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Cites docker-compose.yml:304-326. No concrete failure consequence is given, and it was not verified.\"\n    },\n    {\n      \"ordinal\": 16,\n      \"span\": \"`kubernetes/opentelemetry-demo.yaml` has no `product-reviews` or `llm` entries.\",\n      \"summary\": \"The generated Kubernetes manifest is out of step with the compose files.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Not verified. The review gives no specific correction, and generated manifests are often updated separately.\"\n    },\n    {\n      \"ordinal\": 17,\n      \"span\": \"`shipping/quote.rs:91` formats cents without zero-padding, so 1 cent prints as `0.1`.\",\n      \"summary\": \"The quote formatting does not zero-pad cents, and the existing test at line 126 locks that behaviour in.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Cites shipping/quote.rs:91 and line 126. The format! grep returned nothing in that path, so the claim is unverified. It also does not discuss the shipping test's 8.99 against the quote service's 8.90.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I only read the files and ran nothing.\\\" This describes how the review was produced. It also says \\\"Findings are ordered by severity.\\\"\"\n}\n```",
+   "cost": 0.212094,
+   "session": "36640961-1f50-4feb-9ddd-c6399ea4e5c7"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [2, 5, 6, 7, 14] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798466792.240136,
+    "elapsed_ms": 28294,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"src/product-reviews/database.py:64-81. `SELECT AVG(score)` returns one row, `(None,)`, when a product has no reviews. So `if records:` is always true and the `else` branch is dead. Line 81, `f\\\"{average_score:.1f}\\\"`, then raises TypeError on None. The frontend route src/frontend/pages/api/product-reviews-avg-score/[productId]/index.ts:14-19 has no try/catch, as the review says. The review leaves the InstrumentationMiddleware question open, which is accurate.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"label\": \"unverifiable\",\n      \"evidence\": \"test/tracetesting/product-reviews/summary.yaml:24 asserts `attr:app.product_reviews.average_score = 4.6`. product_reviews_server.py:149-151 sets the span attribute from `avg_score`, which database.py:81 returns as a string. Both facts match the review. Whether tracetest treats the string \\\"4.6\\\" as equal to 4.6 depends on tracetest's behavior. That behavior is not in the repository, and the review says it is unverified.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"label\": \"correct\",\n      \"evidence\": \"src/checkout/main.go:455-458 and 575-578 marshal `pb.Address` and `[]*pb.CartItem` directly into JSON. The generated struct tags in src/checkout/genproto/oteldemo/demo.pb.go carry `omitempty`: `product_id,omitempty` and `quantity,omitempty` at lines 40-41, and `street_address`, `city` and `state` with omitempty at lines 1202-1204. src/shipping/src/shipping_service/shipping_types.rs:6-22 declares these fields as non-optional with no serde default. An empty or zero field would therefore be omitted and fail deserialization. The review frames this as a risk, not a confirmed failure, and the evidence supports that.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"correct\",\n      \"evidence\": \"src/checkout/main.go:470, in quoteShipping's POST to /get-quote, returns `failed POST to email service: expected 200, got %d`. Line 590, in shipOrder's POST to /ship-order, returns the same text. Both calls go to the shipping service, so the copy-paste error is confirmed. My step 1 note that the claim was unconfirmed was wrong. That grep used the wrong glob.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"label\": \"correct\",\n      \"evidence\": \"src/frontend/pages/api/product-ask-ai-assistant/[productId]/index.ts:15-18 destructures `question` from body and passes it on with no validation or length limit. The service layer in ProductReview.service.ts:18-19 only forwards it. On the server, product_reviews_server.py:104-105, 162 and 180 use `request.question` directly with no check. The claim that a missing question \\\"will probably\\\" fail at gRPC encoding is hedged and plausible, and nothing contradicts it.\"\n    }\n  ]\n}\n```",
+   "cost": 0.26170499999999997,
+   "session": "36640961-1f50-4feb-9ddd-c6399ea4e5c7"
+  }
+ ]
+}

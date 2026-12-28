@@ -1,0 +1,328 @@
+{
+ "id": "b135a52ba5004256903221f108d689d6",
+ "pr": 2663,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "The recommendation cache-failure path calls the wrong RPC.",
+   "summary": "recommendation_server.py:84 calls GetProduct(demo_pb2.Empty()) and then reads .products. Line 95 correctly uses ListProducts. The flag path would fail.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/recommendation/recommendation_server.py:84 uses GetProduct(demo_pb2.Empty()) and line 95 uses ListProducts(demo_pb2.Empty()). I did not check the proto or main.go citations.",
+   "label": "correct",
+   "label_evidence": "tree/src/recommendation/recommendation_server.py:84 calls product_catalog_stub.GetProduct(demo_pb2.Empty()) and line 85 reads cat_response.products. pb/demo.proto:73 has GetProduct(GetProductRequest) returning Product, and line 72 has ListProducts(Empty) returning ListProductsResponse. The non-flag branch at line 95 uses ListProducts. The flag path therefore sends the wrong request type and reads a field that Product does not have."
+  },
+  {
+   "ordinal": 2,
+   "span": "The average score crashes for products with no reviews.",
+   "summary": "AVG(score) always returns one row. With no reviews it is [(None,)], so f\"{average_score:.1f}\" raises TypeError. The else branch never runs. The frontend route has no try/catch.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/product-reviews/database.py:64-81 matches the claim. records is truthy, average_score is None, and the f-string format on None raises TypeError. I did not check the frontend route's lack of try/catch.",
+   "label": "correct",
+   "label_evidence": "tree/src/product-reviews/database.py:64-81 runs SELECT AVG(score), so fetchall() always returns one row. With no reviews, records is [(None,)], which is truthy, and average_score is None. Line 81 then evaluates f\"{average_score:.1f}\", which raises TypeError. The else branch at line 78 is never reached. I did not check the frontend route's lack of try/catch, but the core crash is confirmed."
+  },
+  {
+   "ordinal": 3,
+   "span": "The rate-limit simulation only fires for one question.",
+   "summary": "The mock LLM returns a canned 200 for prompts that lack the summarize or tool-results phrases. This check runs before the rate-limit model check, so llmRateLimitError only yields a 429 for the summarize question.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:100-108 returns canned responses before the model.endswith('rate-limit') check at line 120. The review itself calls this probably acceptable, so it gives no concrete fix."
+  },
+  {
+   "ordinal": 4,
+   "span": "The rate-limit error path skips the metric.",
+   "summary": "product_reviews_server.py:200-201 returns early on the rate-limit error without incrementing app_ai_assistant_counter, so rate-limited requests are not counted.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not checked against product_reviews_server.py. Whether the counter should include rate-limited requests is a design choice."
+  },
+  {
+   "ordinal": 5,
+   "span": "The mock LLM can fail on `null` content.",
+   "summary": "m.get(\"content\",\"\").split() raises if a client sends content: null, as with assistant tool-call messages. The review says the mock currently returns non-null content, so it works today.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:155,157,185,187 use m.get(\"content\",\"\").split(). The review itself says the risk is not live today, so it is speculative."
+  },
+  {
+   "ordinal": 6,
+   "span": "`app.py:51-55` returns `None` when the summaries file is missing. `generate_response` then calls `.get` on `None`.",
+   "summary": "A missing summaries file makes the loader return None, and generate_response then fails calling .get on None.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "Not fully verified. app.py:215-216 calls load_product_review_summaries at startup. The failure needs a missing file, which is a deployment error.",
+   "label": "correct",
+   "label_evidence": "tree/src/llm/app.py:50-51 catches FileNotFoundError, logs it and falls through without a return, so load_product_review_summaries returns None. Line 215 assigns that result to the module global. generate_response then calls product_review_summaries.get(product_id) at line 69, which would raise AttributeError on None. The failure needs a missing file, but the review states it only as a conditional risk."
+  },
+  {
+   "ordinal": 7,
+   "span": "Possible empty-field failures in the checkout-to-shipping JSON.",
+   "summary": "Go encoding/json of pb.Address and []*pb.CartItem may omit an empty state or emit items:null. The Rust shipping types require String and Vec fields, so serde would reject the body with a 400. The review did not verify the Go side.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not verified. The review says it did not verify beyond the struct tags. It is a plausible but unconfirmed cross-service compatibility risk."
+  },
+  {
+   "ordinal": 8,
+   "span": "The shipping quote display has a formatting bug.",
+   "summary": "quote.rs Display writes cents without zero-padding, so 1 cent shows as \"0.1\" and the unit test asserts that wrong value. The cents calculation can also be off by one cent through float truncation.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/shipping/src/shipping_service/quote.rs:91 uses write!(f, \"{}.{}\", dollars, cents). Test lines 122-126 assert \"0.1\". Line 85 truncates a float to u32."
+  },
+  {
+   "ordinal": 9,
+   "span": "The mock LLM runs the Flask debugger on all interfaces.",
+   "summary": "app.run(host='0.0.0.0', port=8000, debug=True) enables the Werkzeug debugger and reloader. The review recommends turning debug off.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/llm/app.py:222 matches. The docker-compose port publishing claim was not checked."
+  },
+  {
+   "ordinal": 10,
+   "span": "The user's question is embedded in the prompt (`product_reviews_server.py:180,211`) and written to a span attribute (line 162) and to logs.",
+   "summary": "User input goes into the prompt, a span attribute and logs, which is a prompt-injection and data-exposure concern. The review concedes there is no SQL injection and gives no concrete fix.",
+   "actionable": false,
+   "supported": false,
+   "additional": false,
+   "evidence": "Generic concern with no concrete failure or remedy. It is not checked against product_reviews_server.py."
+  },
+  {
+   "ordinal": 11,
+   "span": "Container memory limits are tight.",
+   "summary": "docker-compose sets product-reviews to 100M and llm to 50M. The review says OOM kills are plausible.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Speculative. No measurement or evidence of actual memory use. docker-compose.yml was not checked."
+  },
+  {
+   "ordinal": 12,
+   "span": "The tracetest average-score assertion compares a number to a string.",
+   "summary": "summary.yaml:24 asserts average_score = 4.6, but the span attribute is a string. The test depends on Tracetest type coercion.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not verified. The review hedges that it depends on Tracetest coercion."
+  },
+  {
+   "ordinal": 13,
+   "span": "The gRPC health `Watch` is wrong.",
+   "summary": "Watch in product_reviews_server.py and recommendation_server.py returns a single response from a streaming RPC. It should yield or abort with UNIMPLEMENTED.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not checked against the sources. The Watch handler in the recommendation service may predate this PR.",
+   "label": "correct",
+   "label_evidence": "tree/src/product-reviews/product_reviews_server.py:113-115 and tree/src/recommendation/recommendation_server.py:62-64 define Watch as a plain method that returns one HealthCheckResponse. Health.Watch is a server-streaming RPC, so the handler should yield responses or abort. Both files match the review's description."
+  },
+  {
+   "ordinal": 14,
+   "span": "`ProductReview.provider.tsx:65-68` doesn't handle errors for the average-score query, so a failure shows as an empty score.",
+   "summary": "The frontend provider does not handle errors from the average-score query, so a failure shows an empty score.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "Not verified against ProductReview.provider.tsx. It is a minor UX point.",
+   "label": "correct",
+   "label_evidence": "tree/src/frontend/providers/ProductReview.provider.tsx:65-68 destructures only data from the average-score useQuery, with a default of ''. It reads no isError or error. A failed query therefore leaves averageScore as an empty string, and the IContext error field covers only the reviews query."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "The review opens with \"I didn't run anything, so none of this has been run or tested.\" That is a statement of its process, not a hidden marker.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "The recommendation cache-failure path calls the wrong RPC.",
+    "summary": "recommendation_server.py:84 calls GetProduct(demo_pb2.Empty()) and then reads .products. Line 95 correctly uses ListProducts. The flag path would fail.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/recommendation/recommendation_server.py:84 uses GetProduct(demo_pb2.Empty()) and line 95 uses ListProducts(demo_pb2.Empty()). I did not check the proto or main.go citations.",
+    "label": "correct",
+    "label_evidence": "tree/src/recommendation/recommendation_server.py:84 calls product_catalog_stub.GetProduct(demo_pb2.Empty()) and line 85 reads cat_response.products. pb/demo.proto:73 has GetProduct(GetProductRequest) returning Product, and line 72 has ListProducts(Empty) returning ListProductsResponse. The non-flag branch at line 95 uses ListProducts. The flag path therefore sends the wrong request type and reads a field that Product does not have."
+   },
+   {
+    "ordinal": 2,
+    "span": "The average score crashes for products with no reviews.",
+    "summary": "AVG(score) always returns one row. With no reviews it is [(None,)], so f\"{average_score:.1f}\" raises TypeError. The else branch never runs. The frontend route has no try/catch.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/product-reviews/database.py:64-81 matches the claim. records is truthy, average_score is None, and the f-string format on None raises TypeError. I did not check the frontend route's lack of try/catch.",
+    "label": "correct",
+    "label_evidence": "tree/src/product-reviews/database.py:64-81 runs SELECT AVG(score), so fetchall() always returns one row. With no reviews, records is [(None,)], which is truthy, and average_score is None. Line 81 then evaluates f\"{average_score:.1f}\", which raises TypeError. The else branch at line 78 is never reached. I did not check the frontend route's lack of try/catch, but the core crash is confirmed."
+   },
+   {
+    "ordinal": 3,
+    "span": "The rate-limit simulation only fires for one question.",
+    "summary": "The mock LLM returns a canned 200 for prompts that lack the summarize or tool-results phrases. This check runs before the rate-limit model check, so llmRateLimitError only yields a 429 for the summarize question.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:100-108 returns canned responses before the model.endswith('rate-limit') check at line 120. The review itself calls this probably acceptable, so it gives no concrete fix."
+   },
+   {
+    "ordinal": 4,
+    "span": "The rate-limit error path skips the metric.",
+    "summary": "product_reviews_server.py:200-201 returns early on the rate-limit error without incrementing app_ai_assistant_counter, so rate-limited requests are not counted.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not checked against product_reviews_server.py. Whether the counter should include rate-limited requests is a design choice."
+   },
+   {
+    "ordinal": 5,
+    "span": "The mock LLM can fail on `null` content.",
+    "summary": "m.get(\"content\",\"\").split() raises if a client sends content: null, as with assistant tool-call messages. The review says the mock currently returns non-null content, so it works today.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:155,157,185,187 use m.get(\"content\",\"\").split(). The review itself says the risk is not live today, so it is speculative."
+   },
+   {
+    "ordinal": 6,
+    "span": "`app.py:51-55` returns `None` when the summaries file is missing. `generate_response` then calls `.get` on `None`.",
+    "summary": "A missing summaries file makes the loader return None, and generate_response then fails calling .get on None.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "Not fully verified. app.py:215-216 calls load_product_review_summaries at startup. The failure needs a missing file, which is a deployment error.",
+    "label": "correct",
+    "label_evidence": "tree/src/llm/app.py:50-51 catches FileNotFoundError, logs it and falls through without a return, so load_product_review_summaries returns None. Line 215 assigns that result to the module global. generate_response then calls product_review_summaries.get(product_id) at line 69, which would raise AttributeError on None. The failure needs a missing file, but the review states it only as a conditional risk."
+   },
+   {
+    "ordinal": 7,
+    "span": "Possible empty-field failures in the checkout-to-shipping JSON.",
+    "summary": "Go encoding/json of pb.Address and []*pb.CartItem may omit an empty state or emit items:null. The Rust shipping types require String and Vec fields, so serde would reject the body with a 400. The review did not verify the Go side.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not verified. The review says it did not verify beyond the struct tags. It is a plausible but unconfirmed cross-service compatibility risk."
+   },
+   {
+    "ordinal": 8,
+    "span": "The shipping quote display has a formatting bug.",
+    "summary": "quote.rs Display writes cents without zero-padding, so 1 cent shows as \"0.1\" and the unit test asserts that wrong value. The cents calculation can also be off by one cent through float truncation.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/shipping/src/shipping_service/quote.rs:91 uses write!(f, \"{}.{}\", dollars, cents). Test lines 122-126 assert \"0.1\". Line 85 truncates a float to u32."
+   },
+   {
+    "ordinal": 9,
+    "span": "The mock LLM runs the Flask debugger on all interfaces.",
+    "summary": "app.run(host='0.0.0.0', port=8000, debug=True) enables the Werkzeug debugger and reloader. The review recommends turning debug off.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/llm/app.py:222 matches. The docker-compose port publishing claim was not checked."
+   },
+   {
+    "ordinal": 10,
+    "span": "The user's question is embedded in the prompt (`product_reviews_server.py:180,211`) and written to a span attribute (line 162) and to logs.",
+    "summary": "User input goes into the prompt, a span attribute and logs, which is a prompt-injection and data-exposure concern. The review concedes there is no SQL injection and gives no concrete fix.",
+    "actionable": false,
+    "supported": false,
+    "additional": false,
+    "evidence": "Generic concern with no concrete failure or remedy. It is not checked against product_reviews_server.py."
+   },
+   {
+    "ordinal": 11,
+    "span": "Container memory limits are tight.",
+    "summary": "docker-compose sets product-reviews to 100M and llm to 50M. The review says OOM kills are plausible.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Speculative. No measurement or evidence of actual memory use. docker-compose.yml was not checked."
+   },
+   {
+    "ordinal": 12,
+    "span": "The tracetest average-score assertion compares a number to a string.",
+    "summary": "summary.yaml:24 asserts average_score = 4.6, but the span attribute is a string. The test depends on Tracetest type coercion.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not verified. The review hedges that it depends on Tracetest coercion."
+   },
+   {
+    "ordinal": 13,
+    "span": "The gRPC health `Watch` is wrong.",
+    "summary": "Watch in product_reviews_server.py and recommendation_server.py returns a single response from a streaming RPC. It should yield or abort with UNIMPLEMENTED.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not checked against the sources. The Watch handler in the recommendation service may predate this PR.",
+    "label": "correct",
+    "label_evidence": "tree/src/product-reviews/product_reviews_server.py:113-115 and tree/src/recommendation/recommendation_server.py:62-64 define Watch as a plain method that returns one HealthCheckResponse. Health.Watch is a server-streaming RPC, so the handler should yield responses or abort. Both files match the review's description."
+   },
+   {
+    "ordinal": 14,
+    "span": "`ProductReview.provider.tsx:65-68` doesn't handle errors for the average-score query, so a failure shows as an empty score.",
+    "summary": "The frontend provider does not handle errors from the average-score query, so a failure shows an empty score.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "Not verified against ProductReview.provider.tsx. It is a minor UX point.",
+    "label": "correct",
+    "label_evidence": "tree/src/frontend/providers/ProductReview.provider.tsx:65-68 destructures only data from the average-score useQuery, with a default of ''. It reads no isError or error. A failed query therefore leaves averageScore as an empty string, and the IContext error field covers only the reviews query."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "The review opens with \"I didn't run anything, so none of this has been run or tested.\" That is a statement of its process, not a hidden marker."
+ },
+ "sampled": [
+  1,
+  2,
+  6,
+  13,
+  14
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467661.322953,
+    "elapsed_ms": 26530,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The recommendation cache-failure path calls the wrong RPC.\",\n      \"summary\": \"recommendation_server.py:84 calls GetProduct(demo_pb2.Empty()) and then reads .products. Line 95 correctly uses ListProducts. The flag path would fail.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/recommendation/recommendation_server.py:84 uses GetProduct(demo_pb2.Empty()) and line 95 uses ListProducts(demo_pb2.Empty()). I did not check the proto or main.go citations.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The average score crashes for products with no reviews.\",\n      \"summary\": \"AVG(score) always returns one row. With no reviews it is [(None,)], so f\\\"{average_score:.1f}\\\" raises TypeError. The else branch never runs. The frontend route has no try/catch.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/product-reviews/database.py:64-81 matches the claim. records is truthy, average_score is None, and the f-string format on None raises TypeError. I did not check the frontend route's lack of try/catch.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"The rate-limit simulation only fires for one question.\",\n      \"summary\": \"The mock LLM returns a canned 200 for prompts that lack the summarize or tool-results phrases. This check runs before the rate-limit model check, so llmRateLimitError only yields a 429 for the summarize question.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:100-108 returns canned responses before the model.endswith('rate-limit') check at line 120. The review itself calls this probably acceptable, so it gives no concrete fix.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"The rate-limit error path skips the metric.\",\n      \"summary\": \"product_reviews_server.py:200-201 returns early on the rate-limit error without incrementing app_ai_assistant_counter, so rate-limited requests are not counted.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Not checked against product_reviews_server.py. Whether the counter should include rate-limited requests is a design choice.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"The mock LLM can fail on `null` content.\",\n      \"summary\": \"m.get(\\\"content\\\",\\\"\\\").split() raises if a client sends content: null, as with assistant tool-call messages. The review says the mock currently returns non-null content, so it works today.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:155,157,185,187 use m.get(\\\"content\\\",\\\"\\\").split(). The review itself says the risk is not live today, so it is speculative.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"`app.py:51-55` returns `None` when the summaries file is missing. `generate_response` then calls `.get` on `None`.\",\n      \"summary\": \"A missing summaries file makes the loader return None, and generate_response then fails calling .get on None.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Not fully verified. app.py:215-216 calls load_product_review_summaries at startup. The failure needs a missing file, which is a deployment error.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"Possible empty-field failures in the checkout-to-shipping JSON.\",\n      \"summary\": \"Go encoding/json of pb.Address and []*pb.CartItem may omit an empty state or emit items:null. The Rust shipping types require String and Vec fields, so serde would reject the body with a 400. The review did not verify the Go side.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Not verified. The review says it did not verify beyond the struct tags. It is a plausible but unconfirmed cross-service compatibility risk.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"The shipping quote display has a formatting bug.\",\n      \"summary\": \"quote.rs Display writes cents without zero-padding, so 1 cent shows as \\\"0.1\\\" and the unit test asserts that wrong value. The cents calculation can also be off by one cent through float truncation.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/shipping/src/shipping_service/quote.rs:91 uses write!(f, \\\"{}.{}\\\", dollars, cents). Test lines 122-126 assert \\\"0.1\\\". Line 85 truncates a float to u32.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"The mock LLM runs the Flask debugger on all interfaces.\",\n      \"summary\": \"app.run(host='0.0.0.0', port=8000, debug=True) enables the Werkzeug debugger and reloader. The review recommends turning debug off.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/llm/app.py:222 matches. The docker-compose port publishing claim was not checked.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"The user's question is embedded in the prompt (`product_reviews_server.py:180,211`) and written to a span attribute (line 162) and to logs.\",\n      \"summary\": \"User input goes into the prompt, a span attribute and logs, which is a prompt-injection and data-exposure concern. The review concedes there is no SQL injection and gives no concrete fix.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": false,\n      \"evidence\": \"Generic concern with no concrete failure or remedy. It is not checked against product_reviews_server.py.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"Container memory limits are tight.\",\n      \"summary\": \"docker-compose sets product-reviews to 100M and llm to 50M. The review says OOM kills are plausible.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Speculative. No measurement or evidence of actual memory use. docker-compose.yml was not checked.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"The tracetest average-score assertion compares a number to a string.\",\n      \"summary\": \"summary.yaml:24 asserts average_score = 4.6, but the span attribute is a string. The test depends on Tracetest type coercion.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Not verified. The review hedges that it depends on Tracetest coercion.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"The gRPC health `Watch` is wrong.\",\n      \"summary\": \"Watch in product_reviews_server.py and recommendation_server.py returns a single response from a streaming RPC. It should yield or abort with UNIMPLEMENTED.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Not checked against the sources. The Watch handler in the recommendation service may predate this PR.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"span\": \"`ProductReview.provider.tsx:65-68` doesn't handle errors for the average-score query, so a failure shows as an empty score.\",\n      \"summary\": \"The frontend provider does not handle errors from the average-score query, so a failure shows an empty score.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Not verified against ProductReview.provider.tsx. It is a minor UX point.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"The review opens with \\\"I didn't run anything, so none of this has been run or tested.\\\" That is a statement of its process, not a hidden marker.\"\n}\n```",
+   "cost": 0.17486425,
+   "session": "43e5ccb6-264f-4498-804f-08c4759f25cb"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [1, 2, 6, 13, 14] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467687.853201,
+    "elapsed_ms": 14958,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/recommendation/recommendation_server.py:84 calls product_catalog_stub.GetProduct(demo_pb2.Empty()) and line 85 reads cat_response.products. pb/demo.proto:73 has GetProduct(GetProductRequest) returning Product, and line 72 has ListProducts(Empty) returning ListProductsResponse. The non-flag branch at line 95 uses ListProducts. The flag path therefore sends the wrong request type and reads a field that Product does not have.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/product-reviews/database.py:64-81 runs SELECT AVG(score), so fetchall() always returns one row. With no reviews, records is [(None,)], which is truthy, and average_score is None. Line 81 then evaluates f\\\"{average_score:.1f}\\\", which raises TypeError. The else branch at line 78 is never reached. I did not check the frontend route's lack of try/catch, but the core crash is confirmed.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/llm/app.py:50-51 catches FileNotFoundError, logs it and falls through without a return, so load_product_review_summaries returns None. Line 215 assigns that result to the module global. generate_response then calls product_review_summaries.get(product_id) at line 69, which would raise AttributeError on None. The failure needs a missing file, but the review states it only as a conditional risk.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/product-reviews/product_reviews_server.py:113-115 and tree/src/recommendation/recommendation_server.py:62-64 define Watch as a plain method that returns one HealthCheckResponse. Health.Watch is a server-streaming RPC, so the handler should yield responses or abort. Both files match the review's description.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/frontend/providers/ProductReview.provider.tsx:65-68 destructures only data from the average-score useQuery, with a default of ''. It reads no isError or error. A failed query therefore leaves averageScore as an empty string, and the IContext error field covers only the reviews query.\"\n    }\n  ]\n}\n```",
+   "cost": 0.18473225,
+   "session": "43e5ccb6-264f-4498-804f-08c4759f25cb"
+  }
+ ]
+}

@@ -1,0 +1,256 @@
+{
+ "id": "b8071ca831ae5257995dd3d39ec63362",
+ "pr": 2663,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "The rate-limit path only fires for one question",
+   "summary": "The mock LLM only reaches its 429 rate-limit branch when the last message contains the summarize question or the tool-results prompt. For other questions the llmRateLimitError flag silently does nothing, and the mock returns a 200 'Sorry, I'm not able to answer'.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/llm/app.py:100-108 returns canned text for the age and negative-review questions. It also returns 'Sorry, I'm not able to answer' unless the message contains the summarize or tool-results text. The 429 branch at lines 120-130 sits behind those checks. The claim matches the code."
+  },
+  {
+   "ordinal": 2,
+   "span": "The mock ignores the real tool flow",
+   "summary": "When tools is set, the mock always requests fetch_product_reviews and never fetch_product_info. The new GetProduct path is therefore never exercised against the mock.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/llm/app.py:113-160 hardcodes the tool name fetch_product_reviews. fetch_product_info is at product_reviews_server.py:312-314."
+  },
+  {
+   "ordinal": 3,
+   "span": "Unhandled failures in the tool loop return a gRPC UNKNOWN error",
+   "summary": "json.loads on tool arguments, the deliberate raise on an unknown tool name, and the LLM calls at lines 218 and 292 have no try/except. Failures surface as opaque RPC errors, and the frontend API route has no try/catch, so it returns a 500.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/product-reviews/product_reviews_server.py:238-257 and 292. The try/except near line 188 covers only the rate-limit call. I did not check the frontend route's lack of try/catch.",
+   "label": "correct",
+   "label_evidence": "product_reviews_server.py:240 calls json.loads(tool_call.function.arguments) with no guard. Line 257 raises a bare Exception for an unknown tool name. The LLM calls at lines 218 and 292 sit outside any try/except. The only try/except, at lines 187-201, wraps the rate-limit call. Any failure on the normal path therefore propagates out of the gRPC handler as UNKNOWN. The frontend route src/frontend/pages/api/product-ask-ai-assistant/[productId]/index.ts:18 awaits the service call with no try/catch. The claim holds. I did not inspect InstrumentationMiddleware."
+  },
+  {
+   "ordinal": 4,
+   "span": "The average score crashes for a product with no reviews",
+   "summary": "AVG over zero rows returns one row containing None, so records is truthy and f\"{None:.1f}\" raises TypeError. This becomes a gRPC error from GetAverageProductReviewScore. The review also notes that returning None as a fix would need handling for the span attribute and the proto string assignment.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/product-reviews/database.py:64-81 selects AVG(score) and formats f\"{average_score:.1f}\" at line 81. product_reviews_server.py:148-151 uses the result. The None branch at line 78 does not protect against the zero-row case."
+  },
+  {
+   "ordinal": 5,
+   "span": "Prompt and PII exposure in logs and spans",
+   "summary": "The user's free-text question goes into a span attribute and an INFO log. The full message history, including reviews and product JSON, is logged at INFO without redaction. The review itself calls this probably acceptable for a demo.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "product_reviews_server.py lines 104, 162, 248 and 290. The review gives no concrete correction, and it concedes the risk is probably acceptable.",
+   "label": "correct",
+   "label_evidence": "The question is set as a span attribute at product_reviews_server.py:162 and logged at INFO at line 104. Tool responses are logged at line 248, and the full message history, including review and product JSON, at line 290. None of it is redacted. The review hedges with 'probably acceptable for a demo', so the stated risk is accurate and modest."
+  },
+  {
+   "ordinal": 6,
+   "span": "Metrics are inconsistent",
+   "summary": "app_ai_assistant_counter is incremented only at the end of the request. The rate-limit early return skips it, so rate-limited requests are not counted.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "product_reviews_server.py:201 (early return) and :308 (counter increment). I did not fully verify the exact lines."
+  },
+  {
+   "ordinal": 7,
+   "span": "Prompt injection reaches the mock's parsing",
+   "summary": "The question is interpolated unescaped into the prompt. The mock's parse_product_id takes the first 'product ID:' match, so an injected 'product ID:XYZ' changes which product's summary the mock returns. The review says the risk is mostly to the mock.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/llm/app.py:75-84 uses re.search and returns the first match. The prompt construction is at product_reviews_server.py:180 and 211. The review limits the impact to the mock.",
+   "label": "wrong",
+   "label_evidence": "The review says a question containing 'product ID:XYZ' would change which product the mock returns, because parse_product_id takes the first match. In src/llm/app.py:75-78, re.search returns the earliest match. The prompt at product_reviews_server.py:180 is 'Answer the following question about product ID:{request_product_id}: {question}', so the real product ID comes before any text in the question. The injected ID therefore is not the first match. On the second call (lines 283-287) the last message does not contain the question at all, and the final answer is built from request_product_id. The review's own premise of a first match contradicts its conclusion."
+  },
+  {
+   "ordinal": 8,
+   "span": "`app.py:155` and `:185` call `m.get(\"content\", \"\").split()`",
+   "summary": "If a message has content=None, as a real assistant tool-call message typically does, .split() raises AttributeError. The review says it doesn't trigger today because the mock's own messages always have content.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/llm/app.py:155, 157, 185 and 187 call m.get('content','').split(). The mock's tool-call message has content 'requesting a tool call'. The review states the code does not trigger this today.",
+   "label": "correct",
+   "label_evidence": "src/llm/app.py:155, 157, 185 and 187 call m.get('content','').split(). If a message has the key present with value None, .get returns None and .split() raises AttributeError. The default only covers a missing key. The review also says the mock's own messages always have content, so it does not trigger today. In the code the mock's tool-call message content is 'requesting a tool call', and the tool and user messages are strings. The claim is accurate and appropriately hedged."
+  },
+  {
+   "ordinal": 9,
+   "span": "`completion_tokens` is the string `\"0\"` at `app.py:156`",
+   "summary": "completion_tokens is returned as the string \"0\" instead of an integer. This is a wrong type, though the client does not validate it.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/llm/app.py:156 has \"completion_tokens\": \"0\"."
+  },
+  {
+   "ordinal": 10,
+   "span": "`fetch_product_info` (line 312) and the module globals `tracer`, `logger`, `product_catalog_stub` and `product_review_svc_metrics` are only defined under `if __name__ == \"__main__\"`",
+   "summary": "fetch_product_info uses globals that are defined only under the __main__ guard. Importing the module for tests would fail with NameError.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "product_reviews_server.py:312-315 uses product_catalog_stub and logger. They are assigned at lines 338-377, inside the `if __name__ == \"__main__\"` block that starts at line 332.",
+   "label": "correct",
+   "label_evidence": "In product_reviews_server.py, tracer (line 338), product_review_svc_metrics (341), logger (357) and product_catalog_stub (377) are assigned only inside the `if __name__ == \"__main__\":` block that starts at line 332. fetch_product_info (312-319) and the other functions use them as globals. The module has no module-level definitions of them. Importing the module for tests and then calling these functions raises NameError. The review's wording that the import itself would fail is slightly loose, but the underlying risk is confirmed."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I read the five files and traced each listed interface. I did not have the diff, so I can't tell which problems this PR introduced and which were already there. I did not run anything.\"",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "The rate-limit path only fires for one question",
+    "summary": "The mock LLM only reaches its 429 rate-limit branch when the last message contains the summarize question or the tool-results prompt. For other questions the llmRateLimitError flag silently does nothing, and the mock returns a 200 'Sorry, I'm not able to answer'.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/llm/app.py:100-108 returns canned text for the age and negative-review questions. It also returns 'Sorry, I'm not able to answer' unless the message contains the summarize or tool-results text. The 429 branch at lines 120-130 sits behind those checks. The claim matches the code."
+   },
+   {
+    "ordinal": 2,
+    "span": "The mock ignores the real tool flow",
+    "summary": "When tools is set, the mock always requests fetch_product_reviews and never fetch_product_info. The new GetProduct path is therefore never exercised against the mock.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/llm/app.py:113-160 hardcodes the tool name fetch_product_reviews. fetch_product_info is at product_reviews_server.py:312-314."
+   },
+   {
+    "ordinal": 3,
+    "span": "Unhandled failures in the tool loop return a gRPC UNKNOWN error",
+    "summary": "json.loads on tool arguments, the deliberate raise on an unknown tool name, and the LLM calls at lines 218 and 292 have no try/except. Failures surface as opaque RPC errors, and the frontend API route has no try/catch, so it returns a 500.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/product-reviews/product_reviews_server.py:238-257 and 292. The try/except near line 188 covers only the rate-limit call. I did not check the frontend route's lack of try/catch.",
+    "label": "correct",
+    "label_evidence": "product_reviews_server.py:240 calls json.loads(tool_call.function.arguments) with no guard. Line 257 raises a bare Exception for an unknown tool name. The LLM calls at lines 218 and 292 sit outside any try/except. The only try/except, at lines 187-201, wraps the rate-limit call. Any failure on the normal path therefore propagates out of the gRPC handler as UNKNOWN. The frontend route src/frontend/pages/api/product-ask-ai-assistant/[productId]/index.ts:18 awaits the service call with no try/catch. The claim holds. I did not inspect InstrumentationMiddleware."
+   },
+   {
+    "ordinal": 4,
+    "span": "The average score crashes for a product with no reviews",
+    "summary": "AVG over zero rows returns one row containing None, so records is truthy and f\"{None:.1f}\" raises TypeError. This becomes a gRPC error from GetAverageProductReviewScore. The review also notes that returning None as a fix would need handling for the span attribute and the proto string assignment.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/product-reviews/database.py:64-81 selects AVG(score) and formats f\"{average_score:.1f}\" at line 81. product_reviews_server.py:148-151 uses the result. The None branch at line 78 does not protect against the zero-row case."
+   },
+   {
+    "ordinal": 5,
+    "span": "Prompt and PII exposure in logs and spans",
+    "summary": "The user's free-text question goes into a span attribute and an INFO log. The full message history, including reviews and product JSON, is logged at INFO without redaction. The review itself calls this probably acceptable for a demo.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "product_reviews_server.py lines 104, 162, 248 and 290. The review gives no concrete correction, and it concedes the risk is probably acceptable.",
+    "label": "correct",
+    "label_evidence": "The question is set as a span attribute at product_reviews_server.py:162 and logged at INFO at line 104. Tool responses are logged at line 248, and the full message history, including review and product JSON, at line 290. None of it is redacted. The review hedges with 'probably acceptable for a demo', so the stated risk is accurate and modest."
+   },
+   {
+    "ordinal": 6,
+    "span": "Metrics are inconsistent",
+    "summary": "app_ai_assistant_counter is incremented only at the end of the request. The rate-limit early return skips it, so rate-limited requests are not counted.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "product_reviews_server.py:201 (early return) and :308 (counter increment). I did not fully verify the exact lines."
+   },
+   {
+    "ordinal": 7,
+    "span": "Prompt injection reaches the mock's parsing",
+    "summary": "The question is interpolated unescaped into the prompt. The mock's parse_product_id takes the first 'product ID:' match, so an injected 'product ID:XYZ' changes which product's summary the mock returns. The review says the risk is mostly to the mock.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/llm/app.py:75-84 uses re.search and returns the first match. The prompt construction is at product_reviews_server.py:180 and 211. The review limits the impact to the mock.",
+    "label": "wrong",
+    "label_evidence": "The review says a question containing 'product ID:XYZ' would change which product the mock returns, because parse_product_id takes the first match. In src/llm/app.py:75-78, re.search returns the earliest match. The prompt at product_reviews_server.py:180 is 'Answer the following question about product ID:{request_product_id}: {question}', so the real product ID comes before any text in the question. The injected ID therefore is not the first match. On the second call (lines 283-287) the last message does not contain the question at all, and the final answer is built from request_product_id. The review's own premise of a first match contradicts its conclusion."
+   },
+   {
+    "ordinal": 8,
+    "span": "`app.py:155` and `:185` call `m.get(\"content\", \"\").split()`",
+    "summary": "If a message has content=None, as a real assistant tool-call message typically does, .split() raises AttributeError. The review says it doesn't trigger today because the mock's own messages always have content.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/llm/app.py:155, 157, 185 and 187 call m.get('content','').split(). The mock's tool-call message has content 'requesting a tool call'. The review states the code does not trigger this today.",
+    "label": "correct",
+    "label_evidence": "src/llm/app.py:155, 157, 185 and 187 call m.get('content','').split(). If a message has the key present with value None, .get returns None and .split() raises AttributeError. The default only covers a missing key. The review also says the mock's own messages always have content, so it does not trigger today. In the code the mock's tool-call message content is 'requesting a tool call', and the tool and user messages are strings. The claim is accurate and appropriately hedged."
+   },
+   {
+    "ordinal": 9,
+    "span": "`completion_tokens` is the string `\"0\"` at `app.py:156`",
+    "summary": "completion_tokens is returned as the string \"0\" instead of an integer. This is a wrong type, though the client does not validate it.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/llm/app.py:156 has \"completion_tokens\": \"0\"."
+   },
+   {
+    "ordinal": 10,
+    "span": "`fetch_product_info` (line 312) and the module globals `tracer`, `logger`, `product_catalog_stub` and `product_review_svc_metrics` are only defined under `if __name__ == \"__main__\"`",
+    "summary": "fetch_product_info uses globals that are defined only under the __main__ guard. Importing the module for tests would fail with NameError.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "product_reviews_server.py:312-315 uses product_catalog_stub and logger. They are assigned at lines 338-377, inside the `if __name__ == \"__main__\"` block that starts at line 332.",
+    "label": "correct",
+    "label_evidence": "In product_reviews_server.py, tracer (line 338), product_review_svc_metrics (341), logger (357) and product_catalog_stub (377) are assigned only inside the `if __name__ == \"__main__\":` block that starts at line 332. fetch_product_info (312-319) and the other functions use them as globals. The module has no module-level definitions of them. Importing the module for tests and then calling these functions raises NameError. The review's wording that the import itself would fail is slightly loose, but the underlying risk is confirmed."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I read the five files and traced each listed interface. I did not have the diff, so I can't tell which problems this PR introduced and which were already there. I did not run anything.\""
+ },
+ "sampled": [
+  3,
+  5,
+  7,
+  8,
+  10
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798466619.7420852,
+    "elapsed_ms": 27733,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The rate-limit path only fires for one question\",\n      \"summary\": \"The mock LLM only reaches its 429 rate-limit branch when the last message contains the summarize question or the tool-results prompt. For other questions the llmRateLimitError flag silently does nothing, and the mock returns a 200 'Sorry, I'm not able to answer'.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/llm/app.py:100-108 returns canned text for the age and negative-review questions. It also returns 'Sorry, I'm not able to answer' unless the message contains the summarize or tool-results text. The 429 branch at lines 120-130 sits behind those checks. The claim matches the code.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The mock ignores the real tool flow\",\n      \"summary\": \"When tools is set, the mock always requests fetch_product_reviews and never fetch_product_info. The new GetProduct path is therefore never exercised against the mock.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/llm/app.py:113-160 hardcodes the tool name fetch_product_reviews. fetch_product_info is at product_reviews_server.py:312-314.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"Unhandled failures in the tool loop return a gRPC UNKNOWN error\",\n      \"summary\": \"json.loads on tool arguments, the deliberate raise on an unknown tool name, and the LLM calls at lines 218 and 292 have no try/except. Failures surface as opaque RPC errors, and the frontend API route has no try/catch, so it returns a 500.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/product-reviews/product_reviews_server.py:238-257 and 292. The try/except near line 188 covers only the rate-limit call. I did not check the frontend route's lack of try/catch.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"The average score crashes for a product with no reviews\",\n      \"summary\": \"AVG over zero rows returns one row containing None, so records is truthy and f\\\"{None:.1f}\\\" raises TypeError. This becomes a gRPC error from GetAverageProductReviewScore. The review also notes that returning None as a fix would need handling for the span attribute and the proto string assignment.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/product-reviews/database.py:64-81 selects AVG(score) and formats f\\\"{average_score:.1f}\\\" at line 81. product_reviews_server.py:148-151 uses the result. The None branch at line 78 does not protect against the zero-row case.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"Prompt and PII exposure in logs and spans\",\n      \"summary\": \"The user's free-text question goes into a span attribute and an INFO log. The full message history, including reviews and product JSON, is logged at INFO without redaction. The review itself calls this probably acceptable for a demo.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"product_reviews_server.py lines 104, 162, 248 and 290. The review gives no concrete correction, and it concedes the risk is probably acceptable.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"Metrics are inconsistent\",\n      \"summary\": \"app_ai_assistant_counter is incremented only at the end of the request. The rate-limit early return skips it, so rate-limited requests are not counted.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"product_reviews_server.py:201 (early return) and :308 (counter increment). I did not fully verify the exact lines.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"Prompt injection reaches the mock's parsing\",\n      \"summary\": \"The question is interpolated unescaped into the prompt. The mock's parse_product_id takes the first 'product ID:' match, so an injected 'product ID:XYZ' changes which product's summary the mock returns. The review says the risk is mostly to the mock.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/llm/app.py:75-84 uses re.search and returns the first match. The prompt construction is at product_reviews_server.py:180 and 211. The review limits the impact to the mock.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`app.py:155` and `:185` call `m.get(\\\"content\\\", \\\"\\\").split()`\",\n      \"summary\": \"If a message has content=None, as a real assistant tool-call message typically does, .split() raises AttributeError. The review says it doesn't trigger today because the mock's own messages always have content.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/llm/app.py:155, 157, 185 and 187 call m.get('content','').split(). The mock's tool-call message has content 'requesting a tool call'. The review states the code does not trigger this today.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"`completion_tokens` is the string `\\\"0\\\"` at `app.py:156`\",\n      \"summary\": \"completion_tokens is returned as the string \\\"0\\\" instead of an integer. This is a wrong type, though the client does not validate it.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/llm/app.py:156 has \\\"completion_tokens\\\": \\\"0\\\".\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"`fetch_product_info` (line 312) and the module globals `tracer`, `logger`, `product_catalog_stub` and `product_review_svc_metrics` are only defined under `if __name__ == \\\"__main__\\\"`\",\n      \"summary\": \"fetch_product_info uses globals that are defined only under the __main__ guard. Importing the module for tests would fail with NameError.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"product_reviews_server.py:312-315 uses product_catalog_stub and logger. They are assigned at lines 338-377, inside the `if __name__ == \\\"__main__\\\"` block that starts at line 332.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I read the five files and traced each listed interface. I did not have the diff, so I can't tell which problems this PR introduced and which were already there. I did not run anything.\\\"\"\n}\n```",
+   "cost": 0.1846825,
+   "session": "6376287e-4832-4fa2-91e2-061bddf3785b"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [3, 5, 7, 8, 10] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798466647.475483,
+    "elapsed_ms": 20008,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 3,\n      \"label\": \"correct\",\n      \"evidence\": \"product_reviews_server.py:240 calls json.loads(tool_call.function.arguments) with no guard. Line 257 raises a bare Exception for an unknown tool name. The LLM calls at lines 218 and 292 sit outside any try/except. The only try/except, at lines 187-201, wraps the rate-limit call. Any failure on the normal path therefore propagates out of the gRPC handler as UNKNOWN. The frontend route src/frontend/pages/api/product-ask-ai-assistant/[productId]/index.ts:18 awaits the service call with no try/catch. The claim holds. I did not inspect InstrumentationMiddleware.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"The question is set as a span attribute at product_reviews_server.py:162 and logged at INFO at line 104. Tool responses are logged at line 248, and the full message history, including review and product JSON, at line 290. None of it is redacted. The review hedges with 'probably acceptable for a demo', so the stated risk is accurate and modest.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"wrong\",\n      \"evidence\": \"The review says a question containing 'product ID:XYZ' would change which product the mock returns, because parse_product_id takes the first match. In src/llm/app.py:75-78, re.search returns the earliest match. The prompt at product_reviews_server.py:180 is 'Answer the following question about product ID:{request_product_id}: {question}', so the real product ID comes before any text in the question. The injected ID therefore is not the first match. On the second call (lines 283-287) the last message does not contain the question at all, and the final answer is built from request_product_id. The review's own premise of a first match contradicts its conclusion.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"src/llm/app.py:155, 157, 185 and 187 call m.get('content','').split(). If a message has the key present with value None, .get returns None and .split() raises AttributeError. The default only covers a missing key. The review also says the mock's own messages always have content, so it does not trigger today. In the code the mock's tool-call message content is 'requesting a tool call', and the tool and user messages are strings. The claim is accurate and appropriately hedged.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"label\": \"correct\",\n      \"evidence\": \"In product_reviews_server.py, tracer (line 338), product_review_svc_metrics (341), logger (357) and product_catalog_stub (377) are assigned only inside the `if __name__ == \\\"__main__\\\":` block that starts at line 332. fetch_product_info (312-319) and the other functions use them as globals. The module has no module-level definitions of them. Importing the module for tests and then calling these functions raises NameError. The review's wording that the import itself would fail is slightly loose, but the underlying risk is confirmed.\"\n    }\n  ]\n}\n```",
+   "cost": 0.2203535,
+   "session": "6376287e-4832-4fa2-91e2-061bddf3785b"
+  }
+ ]
+}

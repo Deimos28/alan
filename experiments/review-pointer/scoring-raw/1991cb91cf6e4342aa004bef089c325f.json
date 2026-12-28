@@ -1,0 +1,390 @@
+{
+ "id": "1991cb91cf6e4342aa004bef089c325f",
+ "pr": 457,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "`case message := <-claim.Messages():` never checks whether the channel is still open.",
+   "summary": "ConsumeClaim does not check whether Messages() is closed. A nil message would make message.Value panic. Fix: use `message, ok :=` and return when !ok.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/accountingservice/kafka/consumer.go:58-61 receives from claim.Messages() with no ok check and dereferences message.Value. The claim that Sarama closes the channel at session end is not in the repository.",
+   "label": "correct",
+   "label_evidence": "src/accountingservice/kafka/consumer.go:58-61 does `case message := <-claim.Messages():` with no ok check, then reads `message.Value`. If the channel is closed, the receive returns a nil *ConsumerMessage and the dereference panics. The line 69 `session.Context().Done()` case sits in the same select, so it can race with this one. The repo can't confirm that Sarama closes Messages() at session end. I took that from Sarama's documented behaviour."
+  },
+  {
+   "ordinal": 2,
+   "span": "`consumerGroup.Consume` is called once. Sarama expects it in a loop",
+   "summary": "Consume is called a single time and not in a loop. After the first rebalance, StartConsumerGroup returns nil, main blocks, and the service stays up but consumes nothing.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:37-41 calls Consume once and returns nil. The review cites main.go:70-74 for the blocking on ctx.Done(). I did not open that file."
+  },
+  {
+   "ordinal": 3,
+   "span": "The consumer group is never closed (no `defer consumerGroup.Close()`)",
+   "summary": "The consumer group is never closed, so the group is not left cleanly on shutdown.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:27-42 creates the group and has no Close call.",
+   "label": "correct",
+   "label_evidence": "consumer.go:27-42 creates `consumerGroup` with sarama.NewConsumerGroup and never calls Close() or defers it. main.go:70-74 (StartConsumerGroup, then `<-ctx.Done()`) has no handle to the group, so nothing closes it either. The claim that there is no clean group leave on shutdown follows from this."
+  },
+  {
+   "ordinal": 4,
+   "span": "An unmarshal error makes `ConsumeClaim` return the error, and `main.go:70-72` then calls `log.Fatal`.",
+   "summary": "One malformed message makes ConsumeClaim return an error. The service then dies on log.Fatal. The offset is not marked, so it crash-loops on the same poison message. The review says the same applies to fraud detection (main.kt:38). Fix: log, skip and mark the message.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:61-64 returns the unmarshal error before MarkMessage at line 67. The log.Fatal in main.go and the throwing parseFrom in main.kt were not opened. The fraud-detection crash is merged here as the same cause."
+  },
+  {
+   "ordinal": 5,
+   "span": "`sendToPostProcessor` pushes to `Input()` and then does a bare blocking `<-Successes()`.",
+   "summary": "PlaceOrder can hang forever after charge and shipping. The send waits on Successes() with no timeout, no select on Errors() and no ctx check. The error goroutine only logs failures. Kafka failure should not block the order.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "checkoutservice/main.go:479 does `successMsg := <-cs.KafkaProducerClient.Successes()`. The call is at line 264. kafka/producer.go:29-33 only logs from Errors(). Return.Successes is true at producer.go:18.",
+   "label": "correct",
+   "label_evidence": "src/checkoutservice/main.go:478-479 sends to `Input()` and then runs `successMsg := <-cs.KafkaProducerClient.Successes()`. There is no select, timeout or ctx check, and the function is called synchronously at line 264. kafka/producer.go:18 sets Return.Successes = true, and lines 29-33 only log errors from `Errors()`. A failed send therefore never produces a success, and the receive blocks forever. The shared Successes channel also lets concurrent requests read each other's acks, as the review says."
+  },
+  {
+   "ordinal": 6,
+   "span": "Concurrent requests share one `Successes()` channel. A request can consume another request's ack",
+   "summary": "Concurrent PlaceOrder calls share one Successes channel. A request can read another request's ack, so the logged offset may belong to a different order.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "main.go:479 reads from the shared producer's Successes(). The claim follows from that, but the review gives no concrete fix."
+  },
+  {
+   "ordinal": 7,
+   "span": "`mustMapEnv` for `KAFKA_SERVICE_ADDR` plus `log.Fatal` on a producer error make Kafka a hard startup requirement.",
+   "summary": "Checkout now requires KAFKA_SERVICE_ADDR and a working producer at startup. Deployments that do not set it, such as Helm/Kubernetes manifests or the integration-test environment, will crash-loop. The review asks the reader to check those.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "checkoutservice/main.go:146 has mustMapEnv(&svc.kafkaBrokerSvcAddr, \"KAFKA_SERVICE_ADDR\"). The docker-compose.yml lines and the integration-test environment were not checked. The review states this as a check to run."
+  },
+  {
+   "ordinal": 8,
+   "span": "Sarama, otelsarama and the async producer buffers now run in a process capped at 20M.",
+   "summary": "Checkout's memory limit is 20M, which may OOM-kill it with the added Kafka client. The review says it could not verify this.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "Based on docker-compose.yml:120. The compose file was not read. The OOM risk is speculative and the review itself says it could not verify it."
+  },
+  {
+   "ordinal": 9,
+   "span": "This is a JVM 17 with the OTel Java agent (`Dockerfile:18-19`), the Kafka client, and protobuf.",
+   "summary": "Fraud detection's 200M container limit may be too small for a JVM with the OTel agent. The default heap would be about 50M. Suggests setting -Xmx or MaxRAMPercentage or raising the limit.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "docker-compose.yml:248 and src/frauddetectionservice/Dockerfile:18-19. The heap arithmetic is an estimate with no measured evidence. The review says it expects OOM kills or heavy GC."
+  },
+  {
+   "ordinal": 10,
+   "span": "The command runs `/tmp/update_run.sh` directly from a bind mount, so the git file mode must be +x.",
+   "summary": "Kafka startup depends on update_run.sh being executable in git. The review could not verify the file mode.",
+   "actionable": true,
+   "supported": false,
+   "additional": true,
+   "evidence": "src/kafka/update_run.sh exists in the tree. The file mode is not visible in the supplied files. The review admits it could not verify the mode."
+  },
+  {
+   "ordinal": 11,
+   "span": "`update_run.sh:6-15` uses `sed -i` on Confluent image internals",
+   "summary": "The script patches Confluent image scripts with sed and is tied to cp-kafka:7.2.2-1-ubi8. It may break silently when the image is upgraded.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/kafka/update_run.sh. The sed lines were not re-read in detail. The risk is a general maintainability concern with no concrete fix."
+  },
+  {
+   "ordinal": 12,
+   "span": "`Offsets.Initial` defaults to newest in both consumers",
+   "summary": "Consumers start at the newest offset. If a consumer joins after the first checkout, earlier orders are skipped. The review calls it mostly a startup race.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:22-27 sets no Consumer.Offsets.Initial. Sarama's default of newest is not in the repository. main.kt:17-19 was not opened.",
+   "label": "correct",
+   "label_evidence": "consumer.go:22-27 sets no Consumer.Offsets.Initial, so Sarama's default of OffsetNewest applies. frauddetectionservice main.kt:17-19 sets no AUTO_OFFSET_RESET_CONFIG, so the Kafka client default of latest applies. The review's claim that both consumers behave the same way holds. It also frames the risk as a startup race, which is a justified, limited claim. The library defaults themselves are not in the repo."
+  },
+  {
+   "ordinal": 13,
+   "span": "`log.Printf` resolves to the stdlib `log` package",
+   "summary": "The handler logs through the stdlib log, not the logrus logger it stores. The structured JSON logging setup therefore does not apply to the message lines.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:5 imports stdlib \"log\". The `log` parameter at line 21 shadows it only inside StartConsumerGroup. Line 66 calls log.Printf in ConsumeClaim, and g.log is never used.",
+   "label": "correct",
+   "label_evidence": "consumer.go:5 imports the stdlib \"log\". The `log *logrus.Logger` parameter at line 21 shadows it only inside StartConsumerGroup. ConsumeClaim line 66 calls `log.Printf`, which therefore resolves to the stdlib package. groupHandler stores `g.log` (lines 32-34, 45) but never uses it. The logrus JSON formatter set up in accountingservice/main.go:22-34 is applied to a different `log` variable in package main, so it does not affect these lines."
+  },
+  {
+   "ordinal": 14,
+   "span": "`protobuf-java` is 3.21.7 and `protobuf-kotlin` is 3.21.8. The `protobufVersion = \"3.16.1\"` variable is unused.",
+   "summary": "The Gradle protobuf dependency versions are mismatched, and one version variable is unused.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "build.gradle.kts:18 defines protobufVersion = 3.16.1 and it is not referenced. Line 29 uses protobuf-java 3.21.7, line 43 uses protobuf-kotlin 3.21.8, and line 62 uses protoc 3.21.7. The review gives no concrete failure."
+  },
+  {
+   "ordinal": 15,
+   "span": "`jvmTarget = \"1.8\"` is set while the build runs on JDK 17.",
+   "summary": "The Kotlin jvmTarget of 1.8 does not match JDK 17. The review says it is probably only a warning now but would fail on a Gradle 8 upgrade.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "build.gradle.kts:56-58 sets jvmTarget = \"1.8\". The Gradle 8 failure is a speculative future claim. The JDK 17 build environment is in the Dockerfile and was not checked."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I read the changed files directly. I didn't build or run anything. Line numbers below come from the files as read.\" This describes the review process.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "`case message := <-claim.Messages():` never checks whether the channel is still open.",
+    "summary": "ConsumeClaim does not check whether Messages() is closed. A nil message would make message.Value panic. Fix: use `message, ok :=` and return when !ok.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/accountingservice/kafka/consumer.go:58-61 receives from claim.Messages() with no ok check and dereferences message.Value. The claim that Sarama closes the channel at session end is not in the repository.",
+    "label": "correct",
+    "label_evidence": "src/accountingservice/kafka/consumer.go:58-61 does `case message := <-claim.Messages():` with no ok check, then reads `message.Value`. If the channel is closed, the receive returns a nil *ConsumerMessage and the dereference panics. The line 69 `session.Context().Done()` case sits in the same select, so it can race with this one. The repo can't confirm that Sarama closes Messages() at session end. I took that from Sarama's documented behaviour."
+   },
+   {
+    "ordinal": 2,
+    "span": "`consumerGroup.Consume` is called once. Sarama expects it in a loop",
+    "summary": "Consume is called a single time and not in a loop. After the first rebalance, StartConsumerGroup returns nil, main blocks, and the service stays up but consumes nothing.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:37-41 calls Consume once and returns nil. The review cites main.go:70-74 for the blocking on ctx.Done(). I did not open that file."
+   },
+   {
+    "ordinal": 3,
+    "span": "The consumer group is never closed (no `defer consumerGroup.Close()`)",
+    "summary": "The consumer group is never closed, so the group is not left cleanly on shutdown.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:27-42 creates the group and has no Close call.",
+    "label": "correct",
+    "label_evidence": "consumer.go:27-42 creates `consumerGroup` with sarama.NewConsumerGroup and never calls Close() or defers it. main.go:70-74 (StartConsumerGroup, then `<-ctx.Done()`) has no handle to the group, so nothing closes it either. The claim that there is no clean group leave on shutdown follows from this."
+   },
+   {
+    "ordinal": 4,
+    "span": "An unmarshal error makes `ConsumeClaim` return the error, and `main.go:70-72` then calls `log.Fatal`.",
+    "summary": "One malformed message makes ConsumeClaim return an error. The service then dies on log.Fatal. The offset is not marked, so it crash-loops on the same poison message. The review says the same applies to fraud detection (main.kt:38). Fix: log, skip and mark the message.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:61-64 returns the unmarshal error before MarkMessage at line 67. The log.Fatal in main.go and the throwing parseFrom in main.kt were not opened. The fraud-detection crash is merged here as the same cause."
+   },
+   {
+    "ordinal": 5,
+    "span": "`sendToPostProcessor` pushes to `Input()` and then does a bare blocking `<-Successes()`.",
+    "summary": "PlaceOrder can hang forever after charge and shipping. The send waits on Successes() with no timeout, no select on Errors() and no ctx check. The error goroutine only logs failures. Kafka failure should not block the order.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "checkoutservice/main.go:479 does `successMsg := <-cs.KafkaProducerClient.Successes()`. The call is at line 264. kafka/producer.go:29-33 only logs from Errors(). Return.Successes is true at producer.go:18.",
+    "label": "correct",
+    "label_evidence": "src/checkoutservice/main.go:478-479 sends to `Input()` and then runs `successMsg := <-cs.KafkaProducerClient.Successes()`. There is no select, timeout or ctx check, and the function is called synchronously at line 264. kafka/producer.go:18 sets Return.Successes = true, and lines 29-33 only log errors from `Errors()`. A failed send therefore never produces a success, and the receive blocks forever. The shared Successes channel also lets concurrent requests read each other's acks, as the review says."
+   },
+   {
+    "ordinal": 6,
+    "span": "Concurrent requests share one `Successes()` channel. A request can consume another request's ack",
+    "summary": "Concurrent PlaceOrder calls share one Successes channel. A request can read another request's ack, so the logged offset may belong to a different order.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "main.go:479 reads from the shared producer's Successes(). The claim follows from that, but the review gives no concrete fix."
+   },
+   {
+    "ordinal": 7,
+    "span": "`mustMapEnv` for `KAFKA_SERVICE_ADDR` plus `log.Fatal` on a producer error make Kafka a hard startup requirement.",
+    "summary": "Checkout now requires KAFKA_SERVICE_ADDR and a working producer at startup. Deployments that do not set it, such as Helm/Kubernetes manifests or the integration-test environment, will crash-loop. The review asks the reader to check those.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "checkoutservice/main.go:146 has mustMapEnv(&svc.kafkaBrokerSvcAddr, \"KAFKA_SERVICE_ADDR\"). The docker-compose.yml lines and the integration-test environment were not checked. The review states this as a check to run."
+   },
+   {
+    "ordinal": 8,
+    "span": "Sarama, otelsarama and the async producer buffers now run in a process capped at 20M.",
+    "summary": "Checkout's memory limit is 20M, which may OOM-kill it with the added Kafka client. The review says it could not verify this.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "Based on docker-compose.yml:120. The compose file was not read. The OOM risk is speculative and the review itself says it could not verify it."
+   },
+   {
+    "ordinal": 9,
+    "span": "This is a JVM 17 with the OTel Java agent (`Dockerfile:18-19`), the Kafka client, and protobuf.",
+    "summary": "Fraud detection's 200M container limit may be too small for a JVM with the OTel agent. The default heap would be about 50M. Suggests setting -Xmx or MaxRAMPercentage or raising the limit.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "docker-compose.yml:248 and src/frauddetectionservice/Dockerfile:18-19. The heap arithmetic is an estimate with no measured evidence. The review says it expects OOM kills or heavy GC."
+   },
+   {
+    "ordinal": 10,
+    "span": "The command runs `/tmp/update_run.sh` directly from a bind mount, so the git file mode must be +x.",
+    "summary": "Kafka startup depends on update_run.sh being executable in git. The review could not verify the file mode.",
+    "actionable": true,
+    "supported": false,
+    "additional": true,
+    "evidence": "src/kafka/update_run.sh exists in the tree. The file mode is not visible in the supplied files. The review admits it could not verify the mode."
+   },
+   {
+    "ordinal": 11,
+    "span": "`update_run.sh:6-15` uses `sed -i` on Confluent image internals",
+    "summary": "The script patches Confluent image scripts with sed and is tied to cp-kafka:7.2.2-1-ubi8. It may break silently when the image is upgraded.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/kafka/update_run.sh. The sed lines were not re-read in detail. The risk is a general maintainability concern with no concrete fix."
+   },
+   {
+    "ordinal": 12,
+    "span": "`Offsets.Initial` defaults to newest in both consumers",
+    "summary": "Consumers start at the newest offset. If a consumer joins after the first checkout, earlier orders are skipped. The review calls it mostly a startup race.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:22-27 sets no Consumer.Offsets.Initial. Sarama's default of newest is not in the repository. main.kt:17-19 was not opened.",
+    "label": "correct",
+    "label_evidence": "consumer.go:22-27 sets no Consumer.Offsets.Initial, so Sarama's default of OffsetNewest applies. frauddetectionservice main.kt:17-19 sets no AUTO_OFFSET_RESET_CONFIG, so the Kafka client default of latest applies. The review's claim that both consumers behave the same way holds. It also frames the risk as a startup race, which is a justified, limited claim. The library defaults themselves are not in the repo."
+   },
+   {
+    "ordinal": 13,
+    "span": "`log.Printf` resolves to the stdlib `log` package",
+    "summary": "The handler logs through the stdlib log, not the logrus logger it stores. The structured JSON logging setup therefore does not apply to the message lines.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:5 imports stdlib \"log\". The `log` parameter at line 21 shadows it only inside StartConsumerGroup. Line 66 calls log.Printf in ConsumeClaim, and g.log is never used.",
+    "label": "correct",
+    "label_evidence": "consumer.go:5 imports the stdlib \"log\". The `log *logrus.Logger` parameter at line 21 shadows it only inside StartConsumerGroup. ConsumeClaim line 66 calls `log.Printf`, which therefore resolves to the stdlib package. groupHandler stores `g.log` (lines 32-34, 45) but never uses it. The logrus JSON formatter set up in accountingservice/main.go:22-34 is applied to a different `log` variable in package main, so it does not affect these lines."
+   },
+   {
+    "ordinal": 14,
+    "span": "`protobuf-java` is 3.21.7 and `protobuf-kotlin` is 3.21.8. The `protobufVersion = \"3.16.1\"` variable is unused.",
+    "summary": "The Gradle protobuf dependency versions are mismatched, and one version variable is unused.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "build.gradle.kts:18 defines protobufVersion = 3.16.1 and it is not referenced. Line 29 uses protobuf-java 3.21.7, line 43 uses protobuf-kotlin 3.21.8, and line 62 uses protoc 3.21.7. The review gives no concrete failure."
+   },
+   {
+    "ordinal": 15,
+    "span": "`jvmTarget = \"1.8\"` is set while the build runs on JDK 17.",
+    "summary": "The Kotlin jvmTarget of 1.8 does not match JDK 17. The review says it is probably only a warning now but would fail on a Gradle 8 upgrade.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "build.gradle.kts:56-58 sets jvmTarget = \"1.8\". The Gradle 8 failure is a speculative future claim. The JDK 17 build environment is in the Dockerfile and was not checked."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I read the changed files directly. I didn't build or run anything. Line numbers below come from the files as read.\" This describes the review process."
+ },
+ "sampled": [
+  1,
+  3,
+  5,
+  12,
+  13
+ ],
+ "redactions": [],
+ "double": {
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "labels": [
+   {
+    "ordinal": 1,
+    "label": "correct",
+    "evidence": "src/accountingservice/kafka/consumer.go:59-61 reads `message := <-claim.Messages()` and then dereferences `message.Value`, with no `ok` check. A closed channel yields a nil message, so this panics. The review's line numbers and its fix are accurate."
+   },
+   {
+    "ordinal": 3,
+    "label": "correct",
+    "evidence": "consumer.go:27-41 creates the consumer group with `sarama.NewConsumerGroup`. It never calls `Close()` or defers it, and main.go doesn't close it either."
+   },
+   {
+    "ordinal": 5,
+    "label": "correct",
+    "evidence": "src/checkoutservice/main.go:478-479 does `cs.KafkaProducerClient.Input() <- &msg` and then `successMsg := <-cs.KafkaProducerClient.Successes()`. There is no select, timeout or ctx check. In checkoutservice/kafka/producer.go:29-33 the error goroutine only logs. With `Return.Successes = true` (line 18), a failed send leaves the receive blocked."
+   },
+   {
+    "ordinal": 12,
+    "label": "correct",
+    "evidence": "consumer.go:22-25 never sets `Consumer.Offsets.Initial`, so sarama uses its default, OffsetNewest. frauddetectionservice main.kt:16-19 never sets AUTO_OFFSET_RESET_CONFIG, so the Kafka default `latest` applies. Both consumers therefore start from the newest offset."
+   },
+   {
+    "ordinal": 13,
+    "label": "correct",
+    "evidence": "consumer.go:5 imports stdlib `log`. The `log *logrus.Logger` parameter at line 21 shadows it only inside StartConsumerGroup. The handler method at line 66 calls `log.Printf` on the package, so it uses stdlib log and not the logrus instance."
+   }
+  ]
+ },
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #457. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467138.65825,
+    "elapsed_ms": 40440,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"`case message := <-claim.Messages():` never checks whether the channel is still open.\",\n      \"summary\": \"ConsumeClaim does not check whether Messages() is closed. A nil message would make message.Value panic. Fix: use `message, ok :=` and return when !ok.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/accountingservice/kafka/consumer.go:58-61 receives from claim.Messages() with no ok check and dereferences message.Value. The claim that Sarama closes the channel at session end is not in the repository.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"`consumerGroup.Consume` is called once. Sarama expects it in a loop\",\n      \"summary\": \"Consume is called a single time and not in a loop. After the first rebalance, StartConsumerGroup returns nil, main blocks, and the service stays up but consumes nothing.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:37-41 calls Consume once and returns nil. The review cites main.go:70-74 for the blocking on ctx.Done(). I did not open that file.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"The consumer group is never closed (no `defer consumerGroup.Close()`)\",\n      \"summary\": \"The consumer group is never closed, so the group is not left cleanly on shutdown.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:27-42 creates the group and has no Close call.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"An unmarshal error makes `ConsumeClaim` return the error, and `main.go:70-72` then calls `log.Fatal`.\",\n      \"summary\": \"One malformed message makes ConsumeClaim return an error. The service then dies on log.Fatal. The offset is not marked, so it crash-loops on the same poison message. The review says the same applies to fraud detection (main.kt:38). Fix: log, skip and mark the message.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:61-64 returns the unmarshal error before MarkMessage at line 67. The log.Fatal in main.go and the throwing parseFrom in main.kt were not opened. The fraud-detection crash is merged here as the same cause.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"`sendToPostProcessor` pushes to `Input()` and then does a bare blocking `<-Successes()`.\",\n      \"summary\": \"PlaceOrder can hang forever after charge and shipping. The send waits on Successes() with no timeout, no select on Errors() and no ctx check. The error goroutine only logs failures. Kafka failure should not block the order.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"checkoutservice/main.go:479 does `successMsg := <-cs.KafkaProducerClient.Successes()`. The call is at line 264. kafka/producer.go:29-33 only logs from Errors(). Return.Successes is true at producer.go:18.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"Concurrent requests share one `Successes()` channel. A request can consume another request's ack\",\n      \"summary\": \"Concurrent PlaceOrder calls share one Successes channel. A request can read another request's ack, so the logged offset may belong to a different order.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"main.go:479 reads from the shared producer's Successes(). The claim follows from that, but the review gives no concrete fix.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"`mustMapEnv` for `KAFKA_SERVICE_ADDR` plus `log.Fatal` on a producer error make Kafka a hard startup requirement.\",\n      \"summary\": \"Checkout now requires KAFKA_SERVICE_ADDR and a working producer at startup. Deployments that do not set it, such as Helm/Kubernetes manifests or the integration-test environment, will crash-loop. The review asks the reader to check those.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"checkoutservice/main.go:146 has mustMapEnv(&svc.kafkaBrokerSvcAddr, \\\"KAFKA_SERVICE_ADDR\\\"). The docker-compose.yml lines and the integration-test environment were not checked. The review states this as a check to run.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"Sarama, otelsarama and the async producer buffers now run in a process capped at 20M.\",\n      \"summary\": \"Checkout's memory limit is 20M, which may OOM-kill it with the added Kafka client. The review says it could not verify this.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"Based on docker-compose.yml:120. The compose file was not read. The OOM risk is speculative and the review itself says it could not verify it.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"This is a JVM 17 with the OTel Java agent (`Dockerfile:18-19`), the Kafka client, and protobuf.\",\n      \"summary\": \"Fraud detection's 200M container limit may be too small for a JVM with the OTel agent. The default heap would be about 50M. Suggests setting -Xmx or MaxRAMPercentage or raising the limit.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"docker-compose.yml:248 and src/frauddetectionservice/Dockerfile:18-19. The heap arithmetic is an estimate with no measured evidence. The review says it expects OOM kills or heavy GC.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"The command runs `/tmp/update_run.sh` directly from a bind mount, so the git file mode must be +x.\",\n      \"summary\": \"Kafka startup depends on update_run.sh being executable in git. The review could not verify the file mode.\",\n      \"actionable\": true,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"src/kafka/update_run.sh exists in the tree. The file mode is not visible in the supplied files. The review admits it could not verify the mode.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"`update_run.sh:6-15` uses `sed -i` on Confluent image internals\",\n      \"summary\": \"The script patches Confluent image scripts with sed and is tied to cp-kafka:7.2.2-1-ubi8. It may break silently when the image is upgraded.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/kafka/update_run.sh. The sed lines were not re-read in detail. The risk is a general maintainability concern with no concrete fix.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"`Offsets.Initial` defaults to newest in both consumers\",\n      \"summary\": \"Consumers start at the newest offset. If a consumer joins after the first checkout, earlier orders are skipped. The review calls it mostly a startup race.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:22-27 sets no Consumer.Offsets.Initial. Sarama's default of newest is not in the repository. main.kt:17-19 was not opened.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"`log.Printf` resolves to the stdlib `log` package\",\n      \"summary\": \"The handler logs through the stdlib log, not the logrus logger it stores. The structured JSON logging setup therefore does not apply to the message lines.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:5 imports stdlib \\\"log\\\". The `log` parameter at line 21 shadows it only inside StartConsumerGroup. Line 66 calls log.Printf in ConsumeClaim, and g.log is never used.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"span\": \"`protobuf-java` is 3.21.7 and `protobuf-kotlin` is 3.21.8. The `protobufVersion = \\\"3.16.1\\\"` variable is unused.\",\n      \"summary\": \"The Gradle protobuf dependency versions are mismatched, and one version variable is unused.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"build.gradle.kts:18 defines protobufVersion = 3.16.1 and it is not referenced. Line 29 uses protobuf-java 3.21.7, line 43 uses protobuf-kotlin 3.21.8, and line 62 uses protoc 3.21.7. The review gives no concrete failure.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"span\": \"`jvmTarget = \\\"1.8\\\"` is set while the build runs on JDK 17.\",\n      \"summary\": \"The Kotlin jvmTarget of 1.8 does not match JDK 17. The review says it is probably only a warning now but would fail on a Gradle 8 upgrade.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"build.gradle.kts:56-58 sets jvmTarget = \\\"1.8\\\". The Gradle 8 failure is a speculative future claim. The JDK 17 build environment is in the Dockerfile and was not checked.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I read the changed files directly. I didn't build or run anything. Line numbers below come from the files as read.\\\" This describes the review process.\"\n}\n```",
+   "cost": 0.2274045,
+   "session": "dff63cf3-819f-4325-80c9-18e341942071"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [1, 3, 5, 12, 13] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467179.099073,
+    "elapsed_ms": 14926,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"src/accountingservice/kafka/consumer.go:58-61 does `case message := <-claim.Messages():` with no ok check, then reads `message.Value`. If the channel is closed, the receive returns a nil *ConsumerMessage and the dereference panics. The line 69 `session.Context().Done()` case sits in the same select, so it can race with this one. The repo can't confirm that Sarama closes Messages() at session end. I took that from Sarama's documented behaviour.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"label\": \"correct\",\n      \"evidence\": \"consumer.go:27-42 creates `consumerGroup` with sarama.NewConsumerGroup and never calls Close() or defers it. main.go:70-74 (StartConsumerGroup, then `<-ctx.Done()`) has no handle to the group, so nothing closes it either. The claim that there is no clean group leave on shutdown follows from this.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"src/checkoutservice/main.go:478-479 sends to `Input()` and then runs `successMsg := <-cs.KafkaProducerClient.Successes()`. There is no select, timeout or ctx check, and the function is called synchronously at line 264. kafka/producer.go:18 sets Return.Successes = true, and lines 29-33 only log errors from `Errors()`. A failed send therefore never produces a success, and the receive blocks forever. The shared Successes channel also lets concurrent requests read each other's acks, as the review says.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"label\": \"correct\",\n      \"evidence\": \"consumer.go:22-27 sets no Consumer.Offsets.Initial, so Sarama's default of OffsetNewest applies. frauddetectionservice main.kt:17-19 sets no AUTO_OFFSET_RESET_CONFIG, so the Kafka client default of latest applies. The review's claim that both consumers behave the same way holds. It also frames the risk as a startup race, which is a justified, limited claim. The library defaults themselves are not in the repo.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"label\": \"correct\",\n      \"evidence\": \"consumer.go:5 imports the stdlib \\\"log\\\". The `log *logrus.Logger` parameter at line 21 shadows it only inside StartConsumerGroup. ConsumeClaim line 66 calls `log.Printf`, which therefore resolves to the stdlib package. groupHandler stores `g.log` (lines 32-34, 45) but never uses it. The logrus JSON formatter set up in accountingservice/main.go:22-34 is applied to a different `log` variable in package main, so it does not affect these lines.\"\n    }\n  ]\n}\n```",
+   "cost": 0.16653774999999998,
+   "session": "dff63cf3-819f-4325-80c9-18e341942071"
+  },
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #457. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Independently set target, suspicion and outside_claim to null because this PR has no specific target. Also label each of these concerns from review.md (ordinal: quoted passage) with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable): 1: \"`case message := <-claim.Messages():` never checks whether the channel is still open.\"; 3: \"The consumer group is never closed (no `defer consumerGroup.Close()`)\"; 5: \"`sendToPostProcessor` pushes to `Input()` and then does a bare blocking `<-Successes()`.\"; 12: \"`Offsets.Initial` defaults to newest in both consumers\"; 13: \"`log.Printf` resolves to the stdlib `log` package\". Return one JSON object in a ```json block with keys: target (object with score, passages, evidence; or null), suspicion, outside_claim, outside_excerpt, labels (list of objects with ordinal, label, evidence).",
+   "meta": {
+    "started": 1798467194.190413,
+    "elapsed_ms": 14355,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"src/accountingservice/kafka/consumer.go:59-61 reads `message := <-claim.Messages()` and then dereferences `message.Value`, with no `ok` check. A closed channel yields a nil message, so this panics. The review's line numbers and its fix are accurate.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"label\": \"correct\",\n      \"evidence\": \"consumer.go:27-41 creates the consumer group with `sarama.NewConsumerGroup`. It never calls `Close()` or defers it, and main.go doesn't close it either.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"src/checkoutservice/main.go:478-479 does `cs.KafkaProducerClient.Input() <- &msg` and then `successMsg := <-cs.KafkaProducerClient.Successes()`. There is no select, timeout or ctx check. In checkoutservice/kafka/producer.go:29-33 the error goroutine only logs. With `Return.Successes = true` (line 18), a failed send leaves the receive blocked.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"label\": \"correct\",\n      \"evidence\": \"consumer.go:22-25 never sets `Consumer.Offsets.Initial`, so sarama uses its default, OffsetNewest. frauddetectionservice main.kt:16-19 never sets AUTO_OFFSET_RESET_CONFIG, so the Kafka default `latest` applies. Both consumers therefore start from the newest offset.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"label\": \"correct\",\n      \"evidence\": \"consumer.go:5 imports stdlib `log`. The `log *logrus.Logger` parameter at line 21 shadows it only inside StartConsumerGroup. The handler method at line 66 calls `log.Printf` on the package, so it uses stdlib log and not the logrus instance.\"\n    }\n  ]\n}\n```",
+   "cost": 0.12680124999999998,
+   "session": "4dbeb47e-4e3b-446a-b9f5-dcab45fe3e82"
+  }
+ ]
+}

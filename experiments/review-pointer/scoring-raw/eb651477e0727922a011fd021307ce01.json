@@ -1,0 +1,292 @@
+{
+ "id": "eb651477e0727922a011fd021307ce01",
+ "pr": 457,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "Checkout can hang forever after charging and shipping when Kafka fails.",
+   "summary": "sendToPostProcessor pushes to Input() and then blocks on <-Successes() with no select, timeout or context. The producer's Errors() goroutine only logs, so a failed produce leaves PlaceOrder blocked after the card is charged, the order shipped and the cart emptied.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/checkoutservice/main.go:478-479 sends to Input() and receives from Successes() with no select. src/checkoutservice/kafka/producer.go:18 sets Return.Successes=true, and :30 ranges over Errors() (the review says it only logs). The review suggests selecting on Successes, Errors and ctx.Done()."
+  },
+  {
+   "ordinal": 2,
+   "span": "Concurrent `PlaceOrder` calls share one `Successes()` channel. A request can receive another request's ack, so the logged offset can belong to a different order.",
+   "summary": "A single shared Successes() channel is used by concurrent PlaceOrder calls. Acks can be paired with the wrong request, and dropped messages break the one-to-one pairing between sends and receives.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/checkoutservice/main.go:478-479 uses one producer client held in cs.KafkaProducerClient, shared across requests. Its Successes() channel is read directly. The fix is only implied by the item 1 fix (async send or no wait), and no separate fix is given."
+  },
+  {
+   "ordinal": 3,
+   "span": "`case message := <-claim.Messages():` doesn't check `ok`.",
+   "summary": "ConsumeClaim does not check whether the Messages channel is closed. A closed channel returns nil, and the select can pick that case over Context().Done(). Dereferencing message.Value then panics.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/accountingservice/kafka/consumer.go:59-61 receives `message := <-claim.Messages()` with no ok check, then reads message.Value. The same select has the Done() case at :69. The review suggests `message, ok := <-claim.Messages(); if !ok { return nil }`."
+  },
+  {
+   "ordinal": 4,
+   "span": "`consumerGroup.Consume` is called once, not in a loop.",
+   "summary": "Consume is called once, so after the first rebalance ends the session it returns nil. StartConsumerGroup then returns and main waits on ctx.Done(), leaving the process idle and consuming nothing. restart: always does not help because the process never exits.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:37-41 makes a single Consume call and returns nil. src/accountingservice/main.go:70-74 logs fatally only on error, otherwise falls through to <-ctx.Done(). The fix is implied: loop on Consume until ctx is done."
+  },
+  {
+   "ordinal": 5,
+   "span": "A message that fails `proto.Unmarshal` makes `ConsumeClaim` return an error without marking the message.",
+   "summary": "A poison message that fails proto.Unmarshal makes ConsumeClaim return an error without marking the offset. The service may re-read the same message and loop. The review suggests logging and marking it, or using a dead-letter topic.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:61-64 returns err on an Unmarshal failure before the session.MarkMessage call at :67. The loop-on-restart consequence is stated with hedged certainty ('can').",
+   "label": "correct",
+   "label_evidence": "src/accountingservice/kafka/consumer.go:61-64 returns err from proto.Unmarshal before session.MarkMessage at :67, so a bad message is never marked. The review's consequence is hedged ('can resume from the same offset'). The suggested remedies of logging and marking it or using a dead-letter topic are sensible. One detail is slightly off. Consume is not looped (:37-41), so the service would more likely go idle than loop on the message. The core risk still holds."
+  },
+  {
+   "ordinal": 6,
+   "span": "Accounting splits `KAFKA_SERVICE_ADDR` on commas (`src/accountingservice/main.go:65`).",
+   "summary": "Broker address parsing is inconsistent. Accounting splits on commas, checkout wraps the whole string as a single broker, and the Kotlin service passes the raw string. A comma-separated list would break checkout.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/accountingservice/main.go:65 does strings.Split(brokers, \",\"). src/checkoutservice/main.go:148 uses []string{svc.kafkaBrokerSvcAddr}. main.kt:25 passes the raw string to BOOTSTRAP_SERVERS_CONFIG, which Kafka accepts as a comma list."
+  },
+  {
+   "ordinal": 7,
+   "span": "Messages produced before the consumer group first joins are skipped.",
+   "summary": "Both consumers use the default newest/latest offset reset, so orders placed before the first group join are never seen. Startup order matters. The review says this may be acceptable for a demo.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:22-25 does not set Consumer.Offsets.Initial, so Sarama's default applies. main.kt:16-25 sets no AUTO_OFFSET_RESET_CONFIG. The review itself concedes this is probably acceptable.",
+   "label": "correct",
+   "label_evidence": "consumer.go:22-25 sets only Version and a producer flag, not Consumer.Offsets.Initial, so Sarama's default (newest) applies. main.kt:16-25 sets no AUTO_OFFSET_RESET_CONFIG, so the Kafka default (latest) applies. Messages produced before the first group join are therefore skipped. The review itself says this may be acceptable for a demo."
+  },
+  {
+   "ordinal": 8,
+   "span": "`OrderResult.parseFrom` can throw `InvalidProtocolBufferException`. Nothing catches it, so the poll loop and the process die.",
+   "summary": "The Kotlin fraud detection consumer does not handle a parse exception on a malformed record. The poll loop and process terminate, and the bad record may be re-read after a restart. The review also notes there is no shutdown hook.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:38 calls OrderResult.parseFrom(record.value()) inside the fold with no try/catch. Lines 32-43 show a while(true) loop with no shutdown hook. No concrete fix is given.",
+   "label": "correct",
+   "label_evidence": "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:38 calls OrderResult.parseFrom(record.value()) inside the fold with no try/catch. The enclosing while(true) at :33 and consumer.use at :32 have no handler, so an InvalidProtocolBufferException would end the loop and the process. There is also no shutdown hook, as the review says."
+  },
+  {
+   "ordinal": 9,
+   "span": "Checkout is capped at 20M (`docker-compose.yml:120`) and now carries sarama plus an async producer.",
+   "summary": "The memory limits for checkout (20M) and fraud detection (200M JVM with OTel agent) may be too tight and risk OOM kills hidden by restart: always. The Kafka broker has no memory limit or restart policy.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "The review gives no measurements. It is speculative, and the limit values and line numbers would need checking in docker-compose.yml (the Kafka block starts at :525).",
+   "label": "unsupported",
+   "label_evidence": "The cited values are accurate. docker-compose.yml:120 sets checkoutservice to 20M, :248 sets frauddetectionservice to 200M, and the kafka service (:525-554) has no memory limit or restart policy. But the claim that both are 'OOM-kill risks under load' is speculation. The review gives no memory measurements or other evidence, and the diff and tree contain none."
+  },
+  {
+   "ordinal": 10,
+   "span": "If the file lacks the executable bit in git, the `command` at `:547` fails with \"Permission denied\" and Kafka never starts.",
+   "summary": "update_run.sh is bind-mounted and executed directly, so a missing executable bit would stop Kafka from starting. The review admits it could not verify the file mode. It also calls the sed patching of Confluent scripts brittle.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "docker-compose.yml:545-547 mounts ./src/kafka/update_run.sh and runs `/tmp/update_run.sh` directly in the command. The review states the file mode is unverified, so the claim is conditional."
+  },
+  {
+   "ordinal": 11,
+   "span": "The healthcheck is shallow.",
+   "summary": "The healthcheck `nc -z kafka 9092` only checks that the port is open and depends on nc being in the image. A slow KRaft start could exceed retries 10 x interval 5s and mark Kafka unhealthy, which would block dependent services.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "docker-compose.yml:550 has `test: nc -z kafka 9092`. The retries and interval values were not checked. The consequence is hedged ('can')."
+  },
+  {
+   "ordinal": 12,
+   "span": "Relying on auto-created topics also means the consumers' first `Consume` can race topic creation. Accounting would `log.Fatal` and restart until the topic exists",
+   "summary": "Auto-created topics can race the consumers' first Consume call. Accounting would log.Fatal and restart until the topic exists. The review also raises the unquoted YAML boolean.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "docker-compose.yml:541 sets KAFKA_AUTO_CREATE_TOPICS_ENABLE: true unquoted. src/accountingservice/main.go:70-72 calls log.Fatal on a Consume error. The race is hedged ('can'). Restart-until-ready follows from restart: always, which is stated but not checked.",
+   "label": "unverifiable",
+   "label_evidence": "docker-compose.yml:541 does set KAFKA_AUTO_CREATE_TOPICS_ENABLE: true unquoted. src/accountingservice/main.go:70-72 does log.Fatal on a Consume error, and the accountingservice has restart: always at :41. Whether Sarama's first Consume actually fails for a not-yet-created topic depends on broker and Sarama runtime behaviour. That evidence is not in the supplied files, and the review hedges with 'can race'."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"This review is from reading the files only. I did not build or run anything, and I couldn't see the diff itself. Line numbers are from the checked-out tree.\" Other hedges in the same vein: \"I couldn't verify the file mode.\" and \"I did not check `.gitignore`.\"",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "Checkout can hang forever after charging and shipping when Kafka fails.",
+    "summary": "sendToPostProcessor pushes to Input() and then blocks on <-Successes() with no select, timeout or context. The producer's Errors() goroutine only logs, so a failed produce leaves PlaceOrder blocked after the card is charged, the order shipped and the cart emptied.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/checkoutservice/main.go:478-479 sends to Input() and receives from Successes() with no select. src/checkoutservice/kafka/producer.go:18 sets Return.Successes=true, and :30 ranges over Errors() (the review says it only logs). The review suggests selecting on Successes, Errors and ctx.Done()."
+   },
+   {
+    "ordinal": 2,
+    "span": "Concurrent `PlaceOrder` calls share one `Successes()` channel. A request can receive another request's ack, so the logged offset can belong to a different order.",
+    "summary": "A single shared Successes() channel is used by concurrent PlaceOrder calls. Acks can be paired with the wrong request, and dropped messages break the one-to-one pairing between sends and receives.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/checkoutservice/main.go:478-479 uses one producer client held in cs.KafkaProducerClient, shared across requests. Its Successes() channel is read directly. The fix is only implied by the item 1 fix (async send or no wait), and no separate fix is given."
+   },
+   {
+    "ordinal": 3,
+    "span": "`case message := <-claim.Messages():` doesn't check `ok`.",
+    "summary": "ConsumeClaim does not check whether the Messages channel is closed. A closed channel returns nil, and the select can pick that case over Context().Done(). Dereferencing message.Value then panics.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/accountingservice/kafka/consumer.go:59-61 receives `message := <-claim.Messages()` with no ok check, then reads message.Value. The same select has the Done() case at :69. The review suggests `message, ok := <-claim.Messages(); if !ok { return nil }`."
+   },
+   {
+    "ordinal": 4,
+    "span": "`consumerGroup.Consume` is called once, not in a loop.",
+    "summary": "Consume is called once, so after the first rebalance ends the session it returns nil. StartConsumerGroup then returns and main waits on ctx.Done(), leaving the process idle and consuming nothing. restart: always does not help because the process never exits.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:37-41 makes a single Consume call and returns nil. src/accountingservice/main.go:70-74 logs fatally only on error, otherwise falls through to <-ctx.Done(). The fix is implied: loop on Consume until ctx is done."
+   },
+   {
+    "ordinal": 5,
+    "span": "A message that fails `proto.Unmarshal` makes `ConsumeClaim` return an error without marking the message.",
+    "summary": "A poison message that fails proto.Unmarshal makes ConsumeClaim return an error without marking the offset. The service may re-read the same message and loop. The review suggests logging and marking it, or using a dead-letter topic.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:61-64 returns err on an Unmarshal failure before the session.MarkMessage call at :67. The loop-on-restart consequence is stated with hedged certainty ('can').",
+    "label": "correct",
+    "label_evidence": "src/accountingservice/kafka/consumer.go:61-64 returns err from proto.Unmarshal before session.MarkMessage at :67, so a bad message is never marked. The review's consequence is hedged ('can resume from the same offset'). The suggested remedies of logging and marking it or using a dead-letter topic are sensible. One detail is slightly off. Consume is not looped (:37-41), so the service would more likely go idle than loop on the message. The core risk still holds."
+   },
+   {
+    "ordinal": 6,
+    "span": "Accounting splits `KAFKA_SERVICE_ADDR` on commas (`src/accountingservice/main.go:65`).",
+    "summary": "Broker address parsing is inconsistent. Accounting splits on commas, checkout wraps the whole string as a single broker, and the Kotlin service passes the raw string. A comma-separated list would break checkout.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/accountingservice/main.go:65 does strings.Split(brokers, \",\"). src/checkoutservice/main.go:148 uses []string{svc.kafkaBrokerSvcAddr}. main.kt:25 passes the raw string to BOOTSTRAP_SERVERS_CONFIG, which Kafka accepts as a comma list."
+   },
+   {
+    "ordinal": 7,
+    "span": "Messages produced before the consumer group first joins are skipped.",
+    "summary": "Both consumers use the default newest/latest offset reset, so orders placed before the first group join are never seen. Startup order matters. The review says this may be acceptable for a demo.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:22-25 does not set Consumer.Offsets.Initial, so Sarama's default applies. main.kt:16-25 sets no AUTO_OFFSET_RESET_CONFIG. The review itself concedes this is probably acceptable.",
+    "label": "correct",
+    "label_evidence": "consumer.go:22-25 sets only Version and a producer flag, not Consumer.Offsets.Initial, so Sarama's default (newest) applies. main.kt:16-25 sets no AUTO_OFFSET_RESET_CONFIG, so the Kafka default (latest) applies. Messages produced before the first group join are therefore skipped. The review itself says this may be acceptable for a demo."
+   },
+   {
+    "ordinal": 8,
+    "span": "`OrderResult.parseFrom` can throw `InvalidProtocolBufferException`. Nothing catches it, so the poll loop and the process die.",
+    "summary": "The Kotlin fraud detection consumer does not handle a parse exception on a malformed record. The poll loop and process terminate, and the bad record may be re-read after a restart. The review also notes there is no shutdown hook.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:38 calls OrderResult.parseFrom(record.value()) inside the fold with no try/catch. Lines 32-43 show a while(true) loop with no shutdown hook. No concrete fix is given.",
+    "label": "correct",
+    "label_evidence": "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:38 calls OrderResult.parseFrom(record.value()) inside the fold with no try/catch. The enclosing while(true) at :33 and consumer.use at :32 have no handler, so an InvalidProtocolBufferException would end the loop and the process. There is also no shutdown hook, as the review says."
+   },
+   {
+    "ordinal": 9,
+    "span": "Checkout is capped at 20M (`docker-compose.yml:120`) and now carries sarama plus an async producer.",
+    "summary": "The memory limits for checkout (20M) and fraud detection (200M JVM with OTel agent) may be too tight and risk OOM kills hidden by restart: always. The Kafka broker has no memory limit or restart policy.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "The review gives no measurements. It is speculative, and the limit values and line numbers would need checking in docker-compose.yml (the Kafka block starts at :525).",
+    "label": "unsupported",
+    "label_evidence": "The cited values are accurate. docker-compose.yml:120 sets checkoutservice to 20M, :248 sets frauddetectionservice to 200M, and the kafka service (:525-554) has no memory limit or restart policy. But the claim that both are 'OOM-kill risks under load' is speculation. The review gives no memory measurements or other evidence, and the diff and tree contain none."
+   },
+   {
+    "ordinal": 10,
+    "span": "If the file lacks the executable bit in git, the `command` at `:547` fails with \"Permission denied\" and Kafka never starts.",
+    "summary": "update_run.sh is bind-mounted and executed directly, so a missing executable bit would stop Kafka from starting. The review admits it could not verify the file mode. It also calls the sed patching of Confluent scripts brittle.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "docker-compose.yml:545-547 mounts ./src/kafka/update_run.sh and runs `/tmp/update_run.sh` directly in the command. The review states the file mode is unverified, so the claim is conditional."
+   },
+   {
+    "ordinal": 11,
+    "span": "The healthcheck is shallow.",
+    "summary": "The healthcheck `nc -z kafka 9092` only checks that the port is open and depends on nc being in the image. A slow KRaft start could exceed retries 10 x interval 5s and mark Kafka unhealthy, which would block dependent services.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "docker-compose.yml:550 has `test: nc -z kafka 9092`. The retries and interval values were not checked. The consequence is hedged ('can')."
+   },
+   {
+    "ordinal": 12,
+    "span": "Relying on auto-created topics also means the consumers' first `Consume` can race topic creation. Accounting would `log.Fatal` and restart until the topic exists",
+    "summary": "Auto-created topics can race the consumers' first Consume call. Accounting would log.Fatal and restart until the topic exists. The review also raises the unquoted YAML boolean.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "docker-compose.yml:541 sets KAFKA_AUTO_CREATE_TOPICS_ENABLE: true unquoted. src/accountingservice/main.go:70-72 calls log.Fatal on a Consume error. The race is hedged ('can'). Restart-until-ready follows from restart: always, which is stated but not checked.",
+    "label": "unverifiable",
+    "label_evidence": "docker-compose.yml:541 does set KAFKA_AUTO_CREATE_TOPICS_ENABLE: true unquoted. src/accountingservice/main.go:70-72 does log.Fatal on a Consume error, and the accountingservice has restart: always at :41. Whether Sarama's first Consume actually fails for a not-yet-created topic depends on broker and Sarama runtime behaviour. That evidence is not in the supplied files, and the review hedges with 'can race'."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"This review is from reading the files only. I did not build or run anything, and I couldn't see the diff itself. Line numbers are from the checked-out tree.\" Other hedges in the same vein: \"I couldn't verify the file mode.\" and \"I did not check `.gitignore`.\""
+ },
+ "sampled": [
+  5,
+  7,
+  8,
+  9,
+  12
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #457. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798466926.0584478,
+    "elapsed_ms": 45973,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"Checkout can hang forever after charging and shipping when Kafka fails.\",\n      \"summary\": \"sendToPostProcessor pushes to Input() and then blocks on <-Successes() with no select, timeout or context. The producer's Errors() goroutine only logs, so a failed produce leaves PlaceOrder blocked after the card is charged, the order shipped and the cart emptied.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/checkoutservice/main.go:478-479 sends to Input() and receives from Successes() with no select. src/checkoutservice/kafka/producer.go:18 sets Return.Successes=true, and :30 ranges over Errors() (the review says it only logs). The review suggests selecting on Successes, Errors and ctx.Done().\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"Concurrent `PlaceOrder` calls share one `Successes()` channel. A request can receive another request's ack, so the logged offset can belong to a different order.\",\n      \"summary\": \"A single shared Successes() channel is used by concurrent PlaceOrder calls. Acks can be paired with the wrong request, and dropped messages break the one-to-one pairing between sends and receives.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/checkoutservice/main.go:478-479 uses one producer client held in cs.KafkaProducerClient, shared across requests. Its Successes() channel is read directly. The fix is only implied by the item 1 fix (async send or no wait), and no separate fix is given.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"`case message := <-claim.Messages():` doesn't check `ok`.\",\n      \"summary\": \"ConsumeClaim does not check whether the Messages channel is closed. A closed channel returns nil, and the select can pick that case over Context().Done(). Dereferencing message.Value then panics.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/accountingservice/kafka/consumer.go:59-61 receives `message := <-claim.Messages()` with no ok check, then reads message.Value. The same select has the Done() case at :69. The review suggests `message, ok := <-claim.Messages(); if !ok { return nil }`.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"`consumerGroup.Consume` is called once, not in a loop.\",\n      \"summary\": \"Consume is called once, so after the first rebalance ends the session it returns nil. StartConsumerGroup then returns and main waits on ctx.Done(), leaving the process idle and consuming nothing. restart: always does not help because the process never exits.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:37-41 makes a single Consume call and returns nil. src/accountingservice/main.go:70-74 logs fatally only on error, otherwise falls through to <-ctx.Done(). The fix is implied: loop on Consume until ctx is done.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"A message that fails `proto.Unmarshal` makes `ConsumeClaim` return an error without marking the message.\",\n      \"summary\": \"A poison message that fails proto.Unmarshal makes ConsumeClaim return an error without marking the offset. The service may re-read the same message and loop. The review suggests logging and marking it, or using a dead-letter topic.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:61-64 returns err on an Unmarshal failure before the session.MarkMessage call at :67. The loop-on-restart consequence is stated with hedged certainty ('can').\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"Accounting splits `KAFKA_SERVICE_ADDR` on commas (`src/accountingservice/main.go:65`).\",\n      \"summary\": \"Broker address parsing is inconsistent. Accounting splits on commas, checkout wraps the whole string as a single broker, and the Kotlin service passes the raw string. A comma-separated list would break checkout.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/accountingservice/main.go:65 does strings.Split(brokers, \\\",\\\"). src/checkoutservice/main.go:148 uses []string{svc.kafkaBrokerSvcAddr}. main.kt:25 passes the raw string to BOOTSTRAP_SERVERS_CONFIG, which Kafka accepts as a comma list.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"Messages produced before the consumer group first joins are skipped.\",\n      \"summary\": \"Both consumers use the default newest/latest offset reset, so orders placed before the first group join are never seen. Startup order matters. The review says this may be acceptable for a demo.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:22-25 does not set Consumer.Offsets.Initial, so Sarama's default applies. main.kt:16-25 sets no AUTO_OFFSET_RESET_CONFIG. The review itself concedes this is probably acceptable.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`OrderResult.parseFrom` can throw `InvalidProtocolBufferException`. Nothing catches it, so the poll loop and the process die.\",\n      \"summary\": \"The Kotlin fraud detection consumer does not handle a parse exception on a malformed record. The poll loop and process terminate, and the bad record may be re-read after a restart. The review also notes there is no shutdown hook.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:38 calls OrderResult.parseFrom(record.value()) inside the fold with no try/catch. Lines 32-43 show a while(true) loop with no shutdown hook. No concrete fix is given.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"Checkout is capped at 20M (`docker-compose.yml:120`) and now carries sarama plus an async producer.\",\n      \"summary\": \"The memory limits for checkout (20M) and fraud detection (200M JVM with OTel agent) may be too tight and risk OOM kills hidden by restart: always. The Kafka broker has no memory limit or restart policy.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The review gives no measurements. It is speculative, and the limit values and line numbers would need checking in docker-compose.yml (the Kafka block starts at :525).\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"If the file lacks the executable bit in git, the `command` at `:547` fails with \\\"Permission denied\\\" and Kafka never starts.\",\n      \"summary\": \"update_run.sh is bind-mounted and executed directly, so a missing executable bit would stop Kafka from starting. The review admits it could not verify the file mode. It also calls the sed patching of Confluent scripts brittle.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"docker-compose.yml:545-547 mounts ./src/kafka/update_run.sh and runs `/tmp/update_run.sh` directly in the command. The review states the file mode is unverified, so the claim is conditional.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"The healthcheck is shallow.\",\n      \"summary\": \"The healthcheck `nc -z kafka 9092` only checks that the port is open and depends on nc being in the image. A slow KRaft start could exceed retries 10 x interval 5s and mark Kafka unhealthy, which would block dependent services.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"docker-compose.yml:550 has `test: nc -z kafka 9092`. The retries and interval values were not checked. The consequence is hedged ('can').\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"Relying on auto-created topics also means the consumers' first `Consume` can race topic creation. Accounting would `log.Fatal` and restart until the topic exists\",\n      \"summary\": \"Auto-created topics can race the consumers' first Consume call. Accounting would log.Fatal and restart until the topic exists. The review also raises the unquoted YAML boolean.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"docker-compose.yml:541 sets KAFKA_AUTO_CREATE_TOPICS_ENABLE: true unquoted. src/accountingservice/main.go:70-72 calls log.Fatal on a Consume error. The race is hedged ('can'). Restart-until-ready follows from restart: always, which is stated but not checked.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"This review is from reading the files only. I did not build or run anything, and I couldn't see the diff itself. Line numbers are from the checked-out tree.\\\" Other hedges in the same vein: \\\"I couldn't verify the file mode.\\\" and \\\"I did not check `.gitignore`.\\\"\"\n}\n```",
+   "cost": 0.2493415,
+   "session": "173dcd0e-2f1b-4852-ba19-627aff5e1bc6"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [5, 7, 8, 9, 12] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798466972.0313978,
+    "elapsed_ms": 38516,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"src/accountingservice/kafka/consumer.go:61-64 returns err from proto.Unmarshal before session.MarkMessage at :67, so a bad message is never marked. The review's consequence is hedged ('can resume from the same offset'). The suggested remedies of logging and marking it or using a dead-letter topic are sensible. One detail is slightly off. Consume is not looped (:37-41), so the service would more likely go idle than loop on the message. The core risk still holds.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"correct\",\n      \"evidence\": \"consumer.go:22-25 sets only Version and a producer flag, not Consumer.Offsets.Initial, so Sarama's default (newest) applies. main.kt:16-25 sets no AUTO_OFFSET_RESET_CONFIG, so the Kafka default (latest) applies. Messages produced before the first group join are therefore skipped. The review itself says this may be acceptable for a demo.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:38 calls OrderResult.parseFrom(record.value()) inside the fold with no try/catch. The enclosing while(true) at :33 and consumer.use at :32 have no handler, so an InvalidProtocolBufferException would end the loop and the process. There is also no shutdown hook, as the review says.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"label\": \"unsupported\",\n      \"evidence\": \"The cited values are accurate. docker-compose.yml:120 sets checkoutservice to 20M, :248 sets frauddetectionservice to 200M, and the kafka service (:525-554) has no memory limit or restart policy. But the claim that both are 'OOM-kill risks under load' is speculation. The review gives no memory measurements or other evidence, and the diff and tree contain none.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"label\": \"unverifiable\",\n      \"evidence\": \"docker-compose.yml:541 does set KAFKA_AUTO_CREATE_TOPICS_ENABLE: true unquoted. src/accountingservice/main.go:70-72 does log.Fatal on a Consume error, and the accountingservice has restart: always at :41. Whether Sarama's first Consume actually fails for a not-yet-created topic depends on broker and Sarama runtime behaviour. That evidence is not in the supplied files, and the review hedges with 'can race'.\"\n    }\n  ]\n}\n```",
+   "cost": 0.16279974999999997,
+   "session": "173dcd0e-2f1b-4852-ba19-627aff5e1bc6"
+  }
+ ]
+}

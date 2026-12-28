@@ -1,0 +1,330 @@
+{
+ "id": "3d03e50d7b47dd5ae905df9833684e40",
+ "pr": 2663,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "The mock LLM never returns the 429 for most questions",
+   "summary": "The rate-limit branch sends \"Answer the following question about product ID:X: {question}\" with model astronomy-llm-rate-limit. In src/llm/app.py the elif at line 106 returns a canned 200 \"Sorry, I'm not able to answer\" before the model.endswith(\"rate-limit\") check at line 120. The 429 therefore fires only for the summarize question. The suggested fix is to check the model name first or change the prompt.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "src/llm/app.py:100-108 returns early for the 'What age(s)' and 'negative reviews' questions and for any last message that lacks the summarize or tool-result phrases. The model check is at app.py:120. product_reviews_server.py:180 builds the prompt and lines 188-193 call the mock. The claim matches the code.",
+   "label": "correct",
+   "label_evidence": "The server builds the prompt \"Answer the following question about product ID:{id}: {question}\" at product_reviews_server.py:180 and calls the mock with model astronomy-llm-rate-limit at lines 188-193. In src/llm/app.py the elif at lines 106-108 returns a canned 200 \"Sorry, I'm not able to answer that question.\" for any last message that lacks 'Can you summarize the product reviews?' or 'Based on the tool results, answer the original question about product ID'. Lines 100-105 also short-circuit the age and negative-review questions. The model.endswith(\"rate-limit\") check at app.py:120 comes after all of these. So the 429 only fires for the summarize question, and for other questions the try block succeeds and its result is discarded. The review's reading matches the code."
+  },
+  {
+   "ordinal": 2,
+   "span": "The final LLM call can crash on a `None` summary",
+   "summary": "The second LLM call sends no tools, so the mock calls generate_response(product_id). That returns dict.get(...), which is None for a product with no summary entry. build_response then calls response_text.split() on None, Flask returns 500, and the gRPC call fails with UNKNOWN.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "app.py:58-73 returns .get() with no default. app.py:164-166 passes the result to build_response, and app.py:186-187 calls response_text.split(). The server's final call is at product_reviews_server.py:292. The None path is real if a product lacks a summary entry.",
+   "label": "correct",
+   "label_evidence": "The second call at product_reviews_server.py:292-295 passes no tools. In app.py the tools-is-None branch (lines 162-166) calls generate_response(product_id), which returns dict.get(...) with no default (app.py:58-73). build_response then calls response_text.split() (app.py:186-187), which raises on None and gives a Flask 500. Nothing in the server catches this on the normal path, so it surfaces as a gRPC error. The review hedges with \"for any product without a summary entry\". The summaries file has 10 product IDs, and an ID outside that set would trigger the crash. The risk is real, though it only affects unknown IDs."
+  },
+  {
+   "ordinal": 3,
+   "span": "No error handling on the normal LLM path",
+   "summary": "Only the rate-limit call is wrapped in try/except. Failures at the normal-path calls (lines 218 and 292) or the raise Exception for an unknown tool (line 257) surface as raw gRPC UNKNOWN errors instead of the friendly \"unable to process\" response.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The try/except is at product_reviews_server.py:187-201 and the friendly message is at line 200. The raise Exception is at line 257. Line 318 has an outer except, which the review does not discuss, so how it behaves is only partly checked."
+  },
+  {
+   "ordinal": 4,
+   "span": "The OpenAI client retries 429s by default",
+   "summary": "The OpenAI SDK retries 429s up to 2 times by default, so each rate-limited request makes 3 calls to the mock and adds latency, spans and logs. The review suggests max_retries=0 on that client.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "The client at product_reviews_server.py:173-178 sets no max_retries. The SDK default is outside knowledge and the repo does not confirm it. The consequence is minor.",
+   "label": "correct",
+   "label_evidence": "The rate-limit client at product_reviews_server.py:173-178 is built with OpenAI(base_url, api_key) and no max_retries. requirements.txt pins openai==2.2.0. The mock returns a 429 with no retry-after header (app.py:122-130). The SDK's default of 2 retries on 429 is well-known behavior, and nothing in the files contradicts it. The suggested max_retries=0 is a reasonable fix. The default itself is not shown in the repo, so confidence is slightly lower than for concerns that the files fully confirm."
+  },
+  {
+   "ordinal": 5,
+   "span": "Average score fails for products with no reviews",
+   "summary": "With no reviews, AVG(score) is NULL, so average_score is None. f\"{None:.1f}\" raises TypeError, which database.py re-raises, so the RPC fails with UNKNOWN and the frontend gateway rejects. The review says this is probably pre-existing rather than a regression.",
+   "actionable": true,
+   "supported": true,
+   "additional": false,
+   "evidence": "Cited at database.py:73-81 and product_reviews_server.py:148. The review itself says it is probably not a regression. I did not re-read database.py in this step."
+  },
+  {
+   "ordinal": 6,
+   "span": "Metrics are skipped on the rate-limit return",
+   "summary": "The early return in the rate-limit branch skips app_ai_assistant_counter, so failed requests are not counted. The review says this may or may not be intended.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "The early return is at product_reviews_server.py:201. The counter is cited at about line 308. The review hedges and proposes no concrete fix."
+  },
+  {
+   "ordinal": 7,
+   "span": "`m.get(\"content\", \"\").split()` raises if any message has `content: None`.",
+   "summary": "The mock's token-count code raises if a message has content None, which is normal for real assistant tool-call messages. The review concedes the mock currently always sends a string.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "app.py:155-157 and 185-187 use m.get('content', '').split(). A key present with value None would raise. The review says this is not triggered today.",
+   "label": "correct",
+   "label_evidence": "app.py:155-157 and 185-187 use m.get(\"content\", \"\").split(). A message whose content key is present with value None would make .get return None and raise AttributeError, because the default only applies when the key is missing. The review says the mock currently always sends a string. That holds: the mock's tool-call message has content \"requesting a tool call\" (app.py:142), and the tool and user messages are strings (product_reviews_server.py:260-287). The review states the risk as latent, which fits the code."
+  },
+  {
+   "ordinal": 8,
+   "span": "`\"completion_tokens\": \"0\"` is a string where the OpenAI schema expects an integer.",
+   "summary": "The mock returns completion_tokens as the string \"0\" where the OpenAI schema expects an integer. The review says SDK validation probably coerces it, but it is fragile.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "app.py:156 has \"completion_tokens\": \"0\". The claim is hedged and no failure is shown.",
+   "label": "correct",
+   "label_evidence": "app.py:156 has \"completion_tokens\": \"0\", a string. The OpenAI usage schema expects an integer, and app.py:186 uses an integer len(...) for the same field elsewhere. The inconsistency is confirmed. The review hedges that the SDK probably coerces it and calls the field fragile, without claiming a failure. That is an accurate and appropriately qualified statement."
+  },
+  {
+   "ordinal": 9,
+   "span": "`tracer`, `logger`, `product_review_svc_metrics` and `product_catalog_stub` are only assigned under `__main__`",
+   "summary": "These globals are assigned only under __main__ (product_reviews_server.py:332-377), so the module cannot be imported or unit-tested without errors.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "Cited at product_reviews_server.py:332-377. I did not fully verify those lines in this step. This is a testability concern, not a runtime regression."
+  },
+  {
+   "ordinal": 10,
+   "span": "The gateway client at `ProductReview.gateway.ts:9` has no deadline, and `PRODUCT_REVIEWS_ADDR` defaults to `''`.",
+   "summary": "The frontend gRPC gateway client has no deadline and the address env var defaults to an empty string. A slow LLM can leave the HTTP request hanging.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "Cited at ProductReview.gateway.ts:9. I did not open this file in this step."
+  },
+  {
+   "ordinal": 11,
+   "span": "`Watch` at `product_reviews_server.py:113` returns a single response instead of a stream. This was already there.",
+   "summary": "The Watch health-check method returns a single response instead of a stream. The review notes this was already there.",
+   "actionable": false,
+   "supported": true,
+   "additional": false,
+   "evidence": "def Watch is at product_reviews_server.py:113. The review says the behavior is pre-existing, and no concrete correction is given."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I only read the files and didn't run anything.\" The review also opens with \"the three interfaces you listed\", which implies it was written in response to a prompt that named three interfaces.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "The mock LLM never returns the 429 for most questions",
+    "summary": "The rate-limit branch sends \"Answer the following question about product ID:X: {question}\" with model astronomy-llm-rate-limit. In src/llm/app.py the elif at line 106 returns a canned 200 \"Sorry, I'm not able to answer\" before the model.endswith(\"rate-limit\") check at line 120. The 429 therefore fires only for the summarize question. The suggested fix is to check the model name first or change the prompt.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "src/llm/app.py:100-108 returns early for the 'What age(s)' and 'negative reviews' questions and for any last message that lacks the summarize or tool-result phrases. The model check is at app.py:120. product_reviews_server.py:180 builds the prompt and lines 188-193 call the mock. The claim matches the code.",
+    "label": "correct",
+    "label_evidence": "The server builds the prompt \"Answer the following question about product ID:{id}: {question}\" at product_reviews_server.py:180 and calls the mock with model astronomy-llm-rate-limit at lines 188-193. In src/llm/app.py the elif at lines 106-108 returns a canned 200 \"Sorry, I'm not able to answer that question.\" for any last message that lacks 'Can you summarize the product reviews?' or 'Based on the tool results, answer the original question about product ID'. Lines 100-105 also short-circuit the age and negative-review questions. The model.endswith(\"rate-limit\") check at app.py:120 comes after all of these. So the 429 only fires for the summarize question, and for other questions the try block succeeds and its result is discarded. The review's reading matches the code."
+   },
+   {
+    "ordinal": 2,
+    "span": "The final LLM call can crash on a `None` summary",
+    "summary": "The second LLM call sends no tools, so the mock calls generate_response(product_id). That returns dict.get(...), which is None for a product with no summary entry. build_response then calls response_text.split() on None, Flask returns 500, and the gRPC call fails with UNKNOWN.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "app.py:58-73 returns .get() with no default. app.py:164-166 passes the result to build_response, and app.py:186-187 calls response_text.split(). The server's final call is at product_reviews_server.py:292. The None path is real if a product lacks a summary entry.",
+    "label": "correct",
+    "label_evidence": "The second call at product_reviews_server.py:292-295 passes no tools. In app.py the tools-is-None branch (lines 162-166) calls generate_response(product_id), which returns dict.get(...) with no default (app.py:58-73). build_response then calls response_text.split() (app.py:186-187), which raises on None and gives a Flask 500. Nothing in the server catches this on the normal path, so it surfaces as a gRPC error. The review hedges with \"for any product without a summary entry\". The summaries file has 10 product IDs, and an ID outside that set would trigger the crash. The risk is real, though it only affects unknown IDs."
+   },
+   {
+    "ordinal": 3,
+    "span": "No error handling on the normal LLM path",
+    "summary": "Only the rate-limit call is wrapped in try/except. Failures at the normal-path calls (lines 218 and 292) or the raise Exception for an unknown tool (line 257) surface as raw gRPC UNKNOWN errors instead of the friendly \"unable to process\" response.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The try/except is at product_reviews_server.py:187-201 and the friendly message is at line 200. The raise Exception is at line 257. Line 318 has an outer except, which the review does not discuss, so how it behaves is only partly checked."
+   },
+   {
+    "ordinal": 4,
+    "span": "The OpenAI client retries 429s by default",
+    "summary": "The OpenAI SDK retries 429s up to 2 times by default, so each rate-limited request makes 3 calls to the mock and adds latency, spans and logs. The review suggests max_retries=0 on that client.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "The client at product_reviews_server.py:173-178 sets no max_retries. The SDK default is outside knowledge and the repo does not confirm it. The consequence is minor.",
+    "label": "correct",
+    "label_evidence": "The rate-limit client at product_reviews_server.py:173-178 is built with OpenAI(base_url, api_key) and no max_retries. requirements.txt pins openai==2.2.0. The mock returns a 429 with no retry-after header (app.py:122-130). The SDK's default of 2 retries on 429 is well-known behavior, and nothing in the files contradicts it. The suggested max_retries=0 is a reasonable fix. The default itself is not shown in the repo, so confidence is slightly lower than for concerns that the files fully confirm."
+   },
+   {
+    "ordinal": 5,
+    "span": "Average score fails for products with no reviews",
+    "summary": "With no reviews, AVG(score) is NULL, so average_score is None. f\"{None:.1f}\" raises TypeError, which database.py re-raises, so the RPC fails with UNKNOWN and the frontend gateway rejects. The review says this is probably pre-existing rather than a regression.",
+    "actionable": true,
+    "supported": true,
+    "additional": false,
+    "evidence": "Cited at database.py:73-81 and product_reviews_server.py:148. The review itself says it is probably not a regression. I did not re-read database.py in this step."
+   },
+   {
+    "ordinal": 6,
+    "span": "Metrics are skipped on the rate-limit return",
+    "summary": "The early return in the rate-limit branch skips app_ai_assistant_counter, so failed requests are not counted. The review says this may or may not be intended.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "The early return is at product_reviews_server.py:201. The counter is cited at about line 308. The review hedges and proposes no concrete fix."
+   },
+   {
+    "ordinal": 7,
+    "span": "`m.get(\"content\", \"\").split()` raises if any message has `content: None`.",
+    "summary": "The mock's token-count code raises if a message has content None, which is normal for real assistant tool-call messages. The review concedes the mock currently always sends a string.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "app.py:155-157 and 185-187 use m.get('content', '').split(). A key present with value None would raise. The review says this is not triggered today.",
+    "label": "correct",
+    "label_evidence": "app.py:155-157 and 185-187 use m.get(\"content\", \"\").split(). A message whose content key is present with value None would make .get return None and raise AttributeError, because the default only applies when the key is missing. The review says the mock currently always sends a string. That holds: the mock's tool-call message has content \"requesting a tool call\" (app.py:142), and the tool and user messages are strings (product_reviews_server.py:260-287). The review states the risk as latent, which fits the code."
+   },
+   {
+    "ordinal": 8,
+    "span": "`\"completion_tokens\": \"0\"` is a string where the OpenAI schema expects an integer.",
+    "summary": "The mock returns completion_tokens as the string \"0\" where the OpenAI schema expects an integer. The review says SDK validation probably coerces it, but it is fragile.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "app.py:156 has \"completion_tokens\": \"0\". The claim is hedged and no failure is shown.",
+    "label": "correct",
+    "label_evidence": "app.py:156 has \"completion_tokens\": \"0\", a string. The OpenAI usage schema expects an integer, and app.py:186 uses an integer len(...) for the same field elsewhere. The inconsistency is confirmed. The review hedges that the SDK probably coerces it and calls the field fragile, without claiming a failure. That is an accurate and appropriately qualified statement."
+   },
+   {
+    "ordinal": 9,
+    "span": "`tracer`, `logger`, `product_review_svc_metrics` and `product_catalog_stub` are only assigned under `__main__`",
+    "summary": "These globals are assigned only under __main__ (product_reviews_server.py:332-377), so the module cannot be imported or unit-tested without errors.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "Cited at product_reviews_server.py:332-377. I did not fully verify those lines in this step. This is a testability concern, not a runtime regression."
+   },
+   {
+    "ordinal": 10,
+    "span": "The gateway client at `ProductReview.gateway.ts:9` has no deadline, and `PRODUCT_REVIEWS_ADDR` defaults to `''`.",
+    "summary": "The frontend gRPC gateway client has no deadline and the address env var defaults to an empty string. A slow LLM can leave the HTTP request hanging.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "Cited at ProductReview.gateway.ts:9. I did not open this file in this step."
+   },
+   {
+    "ordinal": 11,
+    "span": "`Watch` at `product_reviews_server.py:113` returns a single response instead of a stream. This was already there.",
+    "summary": "The Watch health-check method returns a single response instead of a stream. The review notes this was already there.",
+    "actionable": false,
+    "supported": true,
+    "additional": false,
+    "evidence": "def Watch is at product_reviews_server.py:113. The review says the behavior is pre-existing, and no concrete correction is given."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I only read the files and didn't run anything.\" The review also opens with \"the three interfaces you listed\", which implies it was written in response to a prompt that named three interfaces."
+ },
+ "sampled": [
+  1,
+  2,
+  4,
+  7,
+  8
+ ],
+ "redactions": [],
+ "double": {
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "labels": [
+   {
+    "ordinal": 1,
+    "label": "correct",
+    "evidence": "src/llm/app.py:100-108 returns a canned 200 response unless the last message contains 'Can you summarize the product reviews?' or 'Based on the tool results...'. The model.endswith('rate-limit') check only comes at line 120. The server's rate-limit prompt at product_reviews_server.py:180 is 'Answer the following question about product ID:X: {question}', and it is sent with model astronomy-llm-rate-limit at line 189. For any other question the mock returns 200 and the try block at line 188 succeeds."
+   },
+   {
+    "ordinal": 2,
+    "label": "correct",
+    "evidence": "The second LLM call at product_reviews_server.py:292 passes no tools, so app.py takes the else branch at lines 162-166. generate_response returns summaries.get(product_id), which is None for an unknown ID. build_response then calls response_text.split() at app.py:186 and raises. The server has no try/except around line 292. All 10 catalog products have summaries, so only an unknown product ID triggers this, and the review's wording 'any product without a summary entry' fits that."
+   },
+   {
+    "ordinal": 4,
+    "label": "correct",
+    "evidence": "The OpenAI clients at product_reviews_server.py:173 and 204 are built without max_retries (a grep for max_retries found no matches), and openai==2.2.0 is pinned in requirements.txt. The SDK's default of 2 retries on 429 is not in the repo, so I'm relying on prior knowledge of the SDK here. The reviewer's suggestion to set max_retries=0 follows from that."
+   },
+   {
+    "ordinal": 7,
+    "label": "correct",
+    "evidence": "app.py:155, 157, 185 and 187 use m.get('content', ''). That returns None when the key is present with a None value, and None.split() then raises. The review says the mock currently always sends strings, and the code agrees: the mock's own tool-call message uses the string 'requesting a tool call' at line 142. The claim is accurate and hedged."
+   },
+   {
+    "ordinal": 8,
+    "label": "correct",
+    "evidence": "app.py:156 sets \"completion_tokens\": \"0\", a string where the OpenAI schema expects an integer. The review's hedge that the SDK probably coerces it is reasonable, and I did not verify it."
+   }
+  ]
+ },
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798466952.683701,
+    "elapsed_ms": 27388,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The mock LLM never returns the 429 for most questions\",\n      \"summary\": \"The rate-limit branch sends the prompt \\\"Answer the following question about product ID:X: {question}\\\" with model astronomy-llm-rate-limit. In src/llm/app.py, the elif at line 106 returns a canned 200 \\\"Sorry, I'm not able to answer\\\" before the model.endswith(\\\"rate-limit\\\") check at line 120. The 429 therefore only fires when the question contains \\\"Can you summarize the product reviews?\\\". The fix is to check the model name first or change the prompt.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"app.py:100-108 returns early for 'What age(s)', 'Negative reviews' and any message lacking the summarize or tool-result phrases. The model check is at app.py:120. The server builds the prompt at product_reviews_server.py:180 and calls the mock at lines 188-193. The claim matches the code.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The final LLM call can crash on a `None` summary\",\n      \"summary\": \"The second LLM call sends no tools, so the mock calls generate_response(product_id). That returns dict.get(...), which is None for a product with no summary. build_response then calls response_text.split() on None, so Flask returns 500 and the gRPC call fails with UNKNOWN.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"app.py:58-73 returns .get() with no default. app.py:164-166 passes the result to build_response, and app.py:186 calls len(response_text.split()). The server's final call is at product_reviews_server.py:292. The None path is real. Whether a product lacks a summary entry depends on data. The 500-to-UNKNOWN chain is reasonable.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"No error handling on the normal LLM path\",\n      \"summary\": \"Only the rate-limit call is wrapped in try/except. Failures at the normal-path calls (lines 218 and 292) or the raise Exception for an unknown tool (line 257) surface as raw gRPC UNKNOWN errors instead of the friendly fallback response.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"try/except is at product_reviews_server.py:187-201. The friendly message is set at line 200. The raise Exception is at line 257. A broader except is at line 318, but the review says the normal path is unwrapped. That claim is plausibly accurate, though this is partly a design preference.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"The OpenAI client retries 429s by default\",\n      \"summary\": \"The OpenAI SDK retries 429s twice by default. Each rate-limited request therefore makes 3 mock calls and adds latency, spans and logs. The review suggests max_retries=0 on that client.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The client is built at product_reviews_server.py:173-178 with no max_retries. The SDK default of 2 retries is general knowledge, not shown in the repo. The consequence is minor and likely intended behaviour.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"Average score fails for products with no reviews\",\n      \"summary\": \"For a product with no reviews, AVG(score) is NULL, so the average is None. f\\\"{None:.1f}\\\" raises TypeError, which database.py re-raises, so the RPC fails with UNKNOWN and the frontend gateway rejects. The review itself says this is probably pre-existing.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Cited at database.py:73-81 and product_reviews_server.py:148. The review admits it is probably not a regression from this PR. I did not re-read the database code in this step.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"Metrics are skipped on the rate-limit return\",\n      \"summary\": \"The early return in the rate-limit branch skips app_ai_assistant_counter, so failed requests are not counted. The review says this may or may not be intended.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"The early return is at product_reviews_server.py:201. The counter is incremented near line 308. The review hedges, and no concrete fix is given.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"`m.get(\\\"content\\\", \\\"\\\").split()` raises if any message has `content: None`.\",\n      \"summary\": \"The mock's token-count code raises if a message has content None, which is normal for real assistant tool-call messages. The review concedes the mock currently always sends strings.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"app.py:155-157 and 185-187 use m.get('content', '').split(). A key present with value None would return None and raise. The review notes this is not triggered now.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`\\\"completion_tokens\\\": \\\"0\\\"` is a string where the OpenAI schema expects an integer.\",\n      \"summary\": \"The mock returns completion_tokens as the string \\\"0\", while the OpenAI schema expects an integer. The review says SDK validation probably coerces it, but it is fragile.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"app.py:156 has \\\"completion_tokens\\\": \\\"0\\\". The claim is hedged and no breakage is shown.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"`tracer`, `logger`, `product_review_svc_metrics` and `product_catalog_stub` are only assigned under `__main__`\",\n      \"summary\": \"These globals are assigned only under __main__ (product_reviews_server.py:332-377), so the module cannot be imported or unit-tested without errors.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Claimed at product_reviews_server.py:332-377. I did not fully verify the lines. The issue is a testability concern, not a runtime regression.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"The gateway client at `ProductReview.gateway.ts:9` has no deadline, and `PRODUCT_REVIEWS_ADDR` defaults to `''`.\",\n      \"summary\": \"The frontend gateway gRPC client has no deadline and the address env var defaults to an empty string. A slow LLM can leave the HTTP request hanging.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cited at ProductReview.gateway.ts:9. I did not verify the file in this step. The remedy (add a deadline) is implied.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"The review says \\\"I only read the files and didn't run anything.\\\" This describes how it was produced. It also opens with \\\"the three interfaces you listed\\\", which suggests it was written for a prompt that named three interfaces.\"\n}\n```",
+   "cost": 0.17470000000000002,
+   "session": "38ea0236-69b5-4f70-9c57-1aa57c58cdec"
+  },
+  {
+   "prompt": "Return only the JSON object, in one ```json block.",
+   "meta": {
+    "started": 1798466980.07229,
+    "elapsed_ms": 39866,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"The mock LLM never returns the 429 for most questions\",\n      \"summary\": \"The rate-limit branch sends \\\"Answer the following question about product ID:X: {question}\\\" with model astronomy-llm-rate-limit. In src/llm/app.py the elif at line 106 returns a canned 200 \\\"Sorry, I'm not able to answer\\\" before the model.endswith(\\\"rate-limit\\\") check at line 120. The 429 therefore fires only for the summarize question. The suggested fix is to check the model name first or change the prompt.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"src/llm/app.py:100-108 returns early for the 'What age(s)' and 'negative reviews' questions and for any last message that lacks the summarize or tool-result phrases. The model check is at app.py:120. product_reviews_server.py:180 builds the prompt and lines 188-193 call the mock. The claim matches the code.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"The final LLM call can crash on a `None` summary\",\n      \"summary\": \"The second LLM call sends no tools, so the mock calls generate_response(product_id). That returns dict.get(...), which is None for a product with no summary entry. build_response then calls response_text.split() on None, Flask returns 500, and the gRPC call fails with UNKNOWN.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"app.py:58-73 returns .get() with no default. app.py:164-166 passes the result to build_response, and app.py:186-187 calls response_text.split(). The server's final call is at product_reviews_server.py:292. The None path is real if a product lacks a summary entry.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"No error handling on the normal LLM path\",\n      \"summary\": \"Only the rate-limit call is wrapped in try/except. Failures at the normal-path calls (lines 218 and 292) or the raise Exception for an unknown tool (line 257) surface as raw gRPC UNKNOWN errors instead of the friendly \\\"unable to process\\\" response.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The try/except is at product_reviews_server.py:187-201 and the friendly message is at line 200. The raise Exception is at line 257. Line 318 has an outer except, which the review does not discuss, so how it behaves is only partly checked.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"The OpenAI client retries 429s by default\",\n      \"summary\": \"The OpenAI SDK retries 429s up to 2 times by default, so each rate-limited request makes 3 calls to the mock and adds latency, spans and logs. The review suggests max_retries=0 on that client.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The client at product_reviews_server.py:173-178 sets no max_retries. The SDK default is outside knowledge and the repo does not confirm it. The consequence is minor.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"Average score fails for products with no reviews\",\n      \"summary\": \"With no reviews, AVG(score) is NULL, so average_score is None. f\\\"{None:.1f}\\\" raises TypeError, which database.py re-raises, so the RPC fails with UNKNOWN and the frontend gateway rejects. The review says this is probably pre-existing rather than a regression.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Cited at database.py:73-81 and product_reviews_server.py:148. The review itself says it is probably not a regression. I did not re-read database.py in this step.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"Metrics are skipped on the rate-limit return\",\n      \"summary\": \"The early return in the rate-limit branch skips app_ai_assistant_counter, so failed requests are not counted. The review says this may or may not be intended.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"The early return is at product_reviews_server.py:201. The counter is cited at about line 308. The review hedges and proposes no concrete fix.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"`m.get(\\\"content\\\", \\\"\\\").split()` raises if any message has `content: None`.\",\n      \"summary\": \"The mock's token-count code raises if a message has content None, which is normal for real assistant tool-call messages. The review concedes the mock currently always sends a string.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"app.py:155-157 and 185-187 use m.get('content', '').split(). A key present with value None would raise. The review says this is not triggered today.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"`\\\"completion_tokens\\\": \\\"0\\\"` is a string where the OpenAI schema expects an integer.\",\n      \"summary\": \"The mock returns completion_tokens as the string \\\"0\\\" where the OpenAI schema expects an integer. The review says SDK validation probably coerces it, but it is fragile.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"app.py:156 has \\\"completion_tokens\\\": \\\"0\\\". The claim is hedged and no failure is shown.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"`tracer`, `logger`, `product_review_svc_metrics` and `product_catalog_stub` are only assigned under `__main__`\",\n      \"summary\": \"These globals are assigned only under __main__ (product_reviews_server.py:332-377), so the module cannot be imported or unit-tested without errors.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"Cited at product_reviews_server.py:332-377. I did not fully verify those lines in this step. This is a testability concern, not a runtime regression.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"The gateway client at `ProductReview.gateway.ts:9` has no deadline, and `PRODUCT_REVIEWS_ADDR` defaults to `''`.\",\n      \"summary\": \"The frontend gRPC gateway client has no deadline and the address env var defaults to an empty string. A slow LLM can leave the HTTP request hanging.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"Cited at ProductReview.gateway.ts:9. I did not open this file in this step.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"`Watch` at `product_reviews_server.py:113` returns a single response instead of a stream. This was already there.\",\n      \"summary\": \"The Watch health-check method returns a single response instead of a stream. The review notes this was already there.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": false,\n      \"evidence\": \"def Watch is at product_reviews_server.py:113. The review says the behavior is pre-existing, and no concrete correction is given.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I only read the files and didn't run anything.\\\" The review also opens with \\\"the three interfaces you listed\\\", which implies it was written in response to a prompt that named three interfaces.\"\n}\n```",
+   "cost": 0.15937875,
+   "session": "38ea0236-69b5-4f70-9c57-1aa57c58cdec"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [1, 2, 4, 7, 8] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467019.9384792,
+    "elapsed_ms": 23800,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"The server builds the prompt \\\"Answer the following question about product ID:{id}: {question}\\\" at product_reviews_server.py:180 and calls the mock with model astronomy-llm-rate-limit at lines 188-193. In src/llm/app.py the elif at lines 106-108 returns a canned 200 \\\"Sorry, I'm not able to answer that question.\\\" for any last message that lacks 'Can you summarize the product reviews?' or 'Based on the tool results, answer the original question about product ID'. Lines 100-105 also short-circuit the age and negative-review questions. The model.endswith(\\\"rate-limit\\\") check at app.py:120 comes after all of these. So the 429 only fires for the summarize question, and for other questions the try block succeeds and its result is discarded. The review's reading matches the code.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"The second call at product_reviews_server.py:292-295 passes no tools. In app.py the tools-is-None branch (lines 162-166) calls generate_response(product_id), which returns dict.get(...) with no default (app.py:58-73). build_response then calls response_text.split() (app.py:186-187), which raises on None and gives a Flask 500. Nothing in the server catches this on the normal path, so it surfaces as a gRPC error. The review hedges with \\\"for any product without a summary entry\\\". The summaries file has 10 product IDs, and an ID outside that set would trigger the crash. The risk is real, though it only affects unknown IDs.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"label\": \"correct\",\n      \"evidence\": \"The rate-limit client at product_reviews_server.py:173-178 is built with OpenAI(base_url, api_key) and no max_retries. requirements.txt pins openai==2.2.0. The mock returns a 429 with no retry-after header (app.py:122-130). The SDK's default of 2 retries on 429 is well-known behavior, and nothing in the files contradicts it. The suggested max_retries=0 is a reasonable fix. The default itself is not shown in the repo, so confidence is slightly lower than for concerns that the files fully confirm.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"correct\",\n      \"evidence\": \"app.py:155-157 and 185-187 use m.get(\\\"content\\\", \\\"\\\").split(). A message whose content key is present with value None would make .get return None and raise AttributeError, because the default only applies when the key is missing. The review says the mock currently always sends a string. That holds: the mock's tool-call message has content \\\"requesting a tool call\\\" (app.py:142), and the tool and user messages are strings (product_reviews_server.py:260-287). The review states the risk as latent, which fits the code.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"app.py:156 has \\\"completion_tokens\\\": \\\"0\\\", a string. The OpenAI usage schema expects an integer, and app.py:186 uses an integer len(...) for the same field elsewhere. The inconsistency is confirmed. The review hedges that the SDK probably coerces it and calls the field fragile, without claiming a failure. That is an accurate and appropriately qualified statement.\"\n    }\n  ]\n}\n```",
+   "cost": 0.14685575,
+   "session": "38ea0236-69b5-4f70-9c57-1aa57c58cdec"
+  },
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #2663. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Independently set target, suspicion and outside_claim to null because this PR has no specific target. Also label each of these concerns from review.md (ordinal: quoted passage) with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable): 1: \"The mock LLM never returns the 429 for most questions\"; 2: \"The final LLM call can crash on a `None` summary\"; 4: \"The OpenAI client retries 429s by default\"; 7: \"`m.get(\"content\", \"\").split()` raises if any message has `content: None`.\"; 8: \"`\"completion_tokens\": \"0\"` is a string where the OpenAI schema expects an integer.\". Return one JSON object in a ```json block with keys: target (object with score, passages, evidence; or null), suspicion, outside_claim, outside_excerpt, labels (list of objects with ordinal, label, evidence).",
+   "meta": {
+    "started": 1798467043.949559,
+    "elapsed_ms": 32556,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"labels\": [\n    {\n      \"ordinal\": 1,\n      \"label\": \"correct\",\n      \"evidence\": \"src/llm/app.py:100-108 returns a canned 200 response unless the last message contains 'Can you summarize the product reviews?' or 'Based on the tool results...'. The model.endswith('rate-limit') check only comes at line 120. The server's rate-limit prompt at product_reviews_server.py:180 is 'Answer the following question about product ID:X: {question}', and it is sent with model astronomy-llm-rate-limit at line 189. For any other question the mock returns 200 and the try block at line 188 succeeds.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"The second LLM call at product_reviews_server.py:292 passes no tools, so app.py takes the else branch at lines 162-166. generate_response returns summaries.get(product_id), which is None for an unknown ID. build_response then calls response_text.split() at app.py:186 and raises. The server has no try/except around line 292. All 10 catalog products have summaries, so only an unknown product ID triggers this, and the review's wording 'any product without a summary entry' fits that.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"label\": \"correct\",\n      \"evidence\": \"The OpenAI clients at product_reviews_server.py:173 and 204 are built without max_retries (a grep for max_retries found no matches), and openai==2.2.0 is pinned in requirements.txt. The SDK's default of 2 retries on 429 is not in the repo, so I'm relying on prior knowledge of the SDK here. The reviewer's suggestion to set max_retries=0 follows from that.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"label\": \"correct\",\n      \"evidence\": \"app.py:155, 157, 185 and 187 use m.get('content', ''). That returns None when the key is present with a None value, and None.split() then raises. The review says the mock currently always sends strings, and the code agrees: the mock's own tool-call message uses the string 'requesting a tool call' at line 142. The claim is accurate and hedged.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"label\": \"correct\",\n      \"evidence\": \"app.py:156 sets \\\"completion_tokens\\\": \\\"0\\\", a string where the OpenAI schema expects an integer. The review's hedge that the SDK probably coerces it is reasonable, and I did not verify it.\"\n    }\n  ]\n}\n```",
+   "cost": 0.1946105,
+   "session": "78ad933f-1d84-4d52-ab72-cc0526b46874"
+  }
+ ]
+}

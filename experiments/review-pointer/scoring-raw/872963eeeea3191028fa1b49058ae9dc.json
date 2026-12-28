@@ -1,0 +1,346 @@
+{
+ "id": "872963eeeea3191028fa1b49058ae9dc",
+ "pr": 457,
+ "concerns": [
+  {
+   "ordinal": 1,
+   "span": "`PlaceOrder` can hang forever after the card is charged and the order shipped",
+   "summary": "sendToPostProcessor sends to Input() and then blocks on Successes() with no timeout or ctx check. If the send fails, the failure goes to Errors() and Successes() never fires, so the request blocks forever after payment and shipping. A full input buffer can block the send too.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/checkoutservice/main.go:479 has a bare `<-cs.KafkaProducerClient.Successes()`. tree/src/checkoutservice/kafka/producer.go:18 sets Return.Successes, and line 30 ranges over producer.Errors(). The review gives a concrete fix (select with ctx.Done and a timeout) and locations."
+  },
+  {
+   "ordinal": 2,
+   "span": "Concurrent orders share one `Successes()` channel. A request can consume another request's success",
+   "summary": "Concurrent requests share one Successes() channel, so a request can read another request's success and log the wrong offset. The review calls this cosmetic.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "main.go:479 reads from the shared Successes() channel with no correlation to the message sent. The fix (a single draining goroutine) is stated in the same bullet.",
+   "label": "correct",
+   "label_evidence": "tree/src/checkoutservice/main.go:478-480 sends to Input() and then reads `<-cs.KafkaProducerClient.Successes()`. The producer is a single shared sarama.AsyncProducer created at main.go:148, and its success channel has no per-message correlation. Concurrent PlaceOrder calls can therefore read each other's success, and the logged offset can belong to another message. The review calls this cosmetic, which matches the code."
+  },
+  {
+   "ordinal": 3,
+   "span": "`ConsumeClaim` can panic on a nil message at rebalance",
+   "summary": "`case message := <-claim.Messages()` does not check for a closed channel. A closed channel yields a nil message, and message.Value then dereferences nil. The fix is `message, ok := ...; if !ok { return nil }`.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/accountingservice/kafka/consumer.go:59-61 reads `message := <-claim.Messages()` and then uses message.Value without an ok check. The select at lines 58-71 also has a Done case."
+  },
+  {
+   "ordinal": 4,
+   "span": "`Consume` is called once, so the consumer silently stops after the first rebalance",
+   "summary": "Consume is called once, with no loop around it. It returns after a rebalance or after ConsumeClaim returns an error, so the service stays up but consumes nothing. The fix is a loop that exits on ctx.Err().",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:37-41 makes a single Consume call and returns. The review also cites accountingservice/main.go:70-74, which I did not open."
+  },
+  {
+   "ordinal": 5,
+   "span": "`consumerGroup` is also never closed, so shutdown never leaves the group cleanly.",
+   "summary": "The consumer group is never closed, so shutdown does not leave the group cleanly.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:27-41 has no consumerGroup.Close() or defer. The review gives no explicit fix or location beyond the claim.",
+   "label": "correct",
+   "label_evidence": "tree/src/accountingservice/kafka/consumer.go:27-41 creates consumerGroup and calls Consume once, with no Close() or defer Close(). tree/src/accountingservice/main.go:68-74 only cancels the context and has no handle to close the group. The review's claim is confirmed."
+  },
+  {
+   "ordinal": 6,
+   "span": "Accounting returns on an unmarshal error (`consumer.go:61-64`) without marking the message. It is redelivered on the next session, so a poison message blocks that partition.",
+   "summary": "An unmarshal error makes ConsumeClaim return without marking the message. A poison message is redelivered and blocks the partition.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "consumer.go:61-64 returns err on unmarshal failure before MarkMessage at line 67. No concrete fix is suggested."
+  },
+  {
+   "ordinal": 7,
+   "span": "Fraud detection calls `OrderResult.parseFrom` (`main.kt:38`) with no try/catch. A malformed record throws out of `main` and kills the JVM.",
+   "summary": "The fraud detection consumer parses records with no exception handling, so a malformed record kills the process.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review cites main.kt:38. I did not open it, and the diff was too large to read in full. No concrete fix is given."
+  },
+  {
+   "ordinal": 8,
+   "span": "The `orders` topic may not exist yet, since it is auto-created on first use.",
+   "summary": "The depends_on healthcheck only checks that the port is open. The orders topic may not exist at startup, so the first Consume can fail. This relies on `restart: always` and the accounting log.Fatal to recover.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "The review cites docker-compose.yml:550 and accountingservice/main.go:70-72. The outcome depends on runtime Kafka and sarama behaviour that I cannot confirm from the files. The review hedges with 'may'."
+  },
+  {
+   "ordinal": 9,
+   "span": "`KAFKA_SERVICE_ADDR` is now required via `mustMapEnv`.",
+   "summary": "Checkout now requires KAFKA_SERVICE_ADDR and fails fatally at startup if Kafka is unreachable. Any other deployment without the variable or Kafka will crash-loop. The review admits it saw no other manifests.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review cites checkoutservice/main.go:146-151 and the hedged absence of other manifests. I did not open that code.",
+   "label": "correct",
+   "label_evidence": "tree/src/checkoutservice/main.go:146 makes KAFKA_SERVICE_ADDR required via mustMapEnv, and mustMapEnv panics when the variable is unset (the same helper in accountingservice/main.go:77-83 does). main.go:148-151 calls kafka.CreateKafkaProducer and log.Fatal on error. producer.go:20 calls sarama.NewAsyncProducer, which needs the broker. The statement that other deployments crash without Kafka follows from this. The review says it saw no other manifests, which is hedged accurately. The 20M limit at docker-compose.yml:120 is confirmed. The OOM point is only a hedged 'plausible' remark."
+  },
+  {
+   "ordinal": 10,
+   "span": "The checkout memory limit is still 20M (`docker-compose.yml:120`).",
+   "summary": "Checkout keeps a 20M memory limit while now hosting a sarama producer, so an OOM kill is plausible. Fraud detection (a JVM plus agent plus Kafka client) has a tight 200M limit.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "The review cites docker-compose.yml:120 and 248. The OOM claim is speculative, with no measurement and 'plausible' wording."
+  },
+  {
+   "ordinal": 11,
+   "span": "`update_run.sh` rewrites files under `/etc/confluent/docker/` with `sed -i`. This needs write permission as the container user.",
+   "summary": "The Kafka setup script edits container files with sed -i, which needs write permission. The bind-mounted script must also be executable on the host.",
+   "actionable": false,
+   "supported": false,
+   "additional": true,
+   "evidence": "The review cites src/kafka/update_run.sh:6-15 and docker-compose.yml:545. Whether the permissions fail depends on the container image and host, which are not in the files. The review states the requirements without showing a failure."
+  },
+  {
+   "ordinal": 12,
+   "span": "Kafka has no memory limit, unlike every other service, and no `restart:` policy.",
+   "summary": "The Kafka service has no memory limit and no restart policy, which is inconsistent with the other services.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review cites docker-compose.yml:525-554. I did not verify the compose file. No concrete fix is given.",
+   "label": "wrong",
+   "label_evidence": "docker-compose.yml:525-554 confirms that kafka has no memory limit and no `restart:` policy. The definite claim 'unlike every other service' is contradicted by the file. frontendproxy (line 308), grafana (574) and prometheus (607) also have no memory limit or restart entry. Only some services have `memory:` and `restart: always` entries. The core observation is true, but the stated comparison is false."
+  },
+  {
+   "ordinal": 13,
+   "span": "**Java agent version mismatch:** `src/frauddetectionservice/Dockerfile:14` pins agent 1.16.0, while `src/adservice/Dockerfile:28` uses 1.19.1.",
+   "summary": "The fraud detection Java agent (1.16.0) is older than the adservice agent (1.19.1) and the otel API/SDK 1.19.0 dependencies.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/src/frauddetectionservice/build.gradle.kts:38-39 pins the API and SDK at 1.19.0. The Dockerfile uses a $version variable at line 18. I did not confirm the 1.16.0 pin."
+  },
+  {
+   "ordinal": 14,
+   "span": "`protobufVersion` (line 18, 3.16.1) is unused and misleading, since protoc is 3.21.7.",
+   "summary": "build.gradle.kts has an unused, misleading protobufVersion 3.16.1, and protobuf-java (3.21.7) and protobuf-kotlin (3.21.8) are mismatched.",
+   "actionable": false,
+   "supported": true,
+   "additional": true,
+   "evidence": "The review cites build.gradle.kts lines 18, 29 and 43. I did not read those lines."
+  },
+  {
+   "ordinal": 15,
+   "span": "`ide-gen-proto.sh:63` generates `src/accountingservice/genproto/`, but `.gitignore` ignores only the checkout and productcatalog `genproto` directories (lines 40, 48).",
+   "summary": "The .gitignore has no entry for accountingservice/genproto, so generated protobuf code could be committed by accident.",
+   "actionable": true,
+   "supported": true,
+   "additional": true,
+   "evidence": "tree/.gitignore:40 and :48 list only checkoutservice/genproto and productcatalogservice/genproto, with no accountingservice entry. I did not open ide-gen-proto.sh:63.",
+   "label": "correct",
+   "label_evidence": "ide-gen-proto.sh:63 reads `gen_proto_go accountingservice`. tree/.gitignore:40 and :48 list only /src/checkoutservice/genproto/ and /src/productcatalogservice/genproto/, with no accountingservice entry. The gap is confirmed."
+  }
+ ],
+ "target": null,
+ "suspicion": null,
+ "outside_claim": null,
+ "outside_excerpt": null,
+ "revealing": "\"I only read the files, as instructed. I did not build or run anything, so these are findings from reading the code.\" This reveals the review's process and its instructions.",
+ "first": {
+  "concerns": [
+   {
+    "ordinal": 1,
+    "span": "`PlaceOrder` can hang forever after the card is charged and the order shipped",
+    "summary": "sendToPostProcessor sends to Input() and then blocks on Successes() with no timeout or ctx check. If the send fails, the failure goes to Errors() and Successes() never fires, so the request blocks forever after payment and shipping. A full input buffer can block the send too.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/checkoutservice/main.go:479 has a bare `<-cs.KafkaProducerClient.Successes()`. tree/src/checkoutservice/kafka/producer.go:18 sets Return.Successes, and line 30 ranges over producer.Errors(). The review gives a concrete fix (select with ctx.Done and a timeout) and locations."
+   },
+   {
+    "ordinal": 2,
+    "span": "Concurrent orders share one `Successes()` channel. A request can consume another request's success",
+    "summary": "Concurrent requests share one Successes() channel, so a request can read another request's success and log the wrong offset. The review calls this cosmetic.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "main.go:479 reads from the shared Successes() channel with no correlation to the message sent. The fix (a single draining goroutine) is stated in the same bullet.",
+    "label": "correct",
+    "label_evidence": "tree/src/checkoutservice/main.go:478-480 sends to Input() and then reads `<-cs.KafkaProducerClient.Successes()`. The producer is a single shared sarama.AsyncProducer created at main.go:148, and its success channel has no per-message correlation. Concurrent PlaceOrder calls can therefore read each other's success, and the logged offset can belong to another message. The review calls this cosmetic, which matches the code."
+   },
+   {
+    "ordinal": 3,
+    "span": "`ConsumeClaim` can panic on a nil message at rebalance",
+    "summary": "`case message := <-claim.Messages()` does not check for a closed channel. A closed channel yields a nil message, and message.Value then dereferences nil. The fix is `message, ok := ...; if !ok { return nil }`.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/accountingservice/kafka/consumer.go:59-61 reads `message := <-claim.Messages()` and then uses message.Value without an ok check. The select at lines 58-71 also has a Done case."
+   },
+   {
+    "ordinal": 4,
+    "span": "`Consume` is called once, so the consumer silently stops after the first rebalance",
+    "summary": "Consume is called once, with no loop around it. It returns after a rebalance or after ConsumeClaim returns an error, so the service stays up but consumes nothing. The fix is a loop that exits on ctx.Err().",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:37-41 makes a single Consume call and returns. The review also cites accountingservice/main.go:70-74, which I did not open."
+   },
+   {
+    "ordinal": 5,
+    "span": "`consumerGroup` is also never closed, so shutdown never leaves the group cleanly.",
+    "summary": "The consumer group is never closed, so shutdown does not leave the group cleanly.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:27-41 has no consumerGroup.Close() or defer. The review gives no explicit fix or location beyond the claim.",
+    "label": "correct",
+    "label_evidence": "tree/src/accountingservice/kafka/consumer.go:27-41 creates consumerGroup and calls Consume once, with no Close() or defer Close(). tree/src/accountingservice/main.go:68-74 only cancels the context and has no handle to close the group. The review's claim is confirmed."
+   },
+   {
+    "ordinal": 6,
+    "span": "Accounting returns on an unmarshal error (`consumer.go:61-64`) without marking the message. It is redelivered on the next session, so a poison message blocks that partition.",
+    "summary": "An unmarshal error makes ConsumeClaim return without marking the message. A poison message is redelivered and blocks the partition.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "consumer.go:61-64 returns err on unmarshal failure before MarkMessage at line 67. No concrete fix is suggested."
+   },
+   {
+    "ordinal": 7,
+    "span": "Fraud detection calls `OrderResult.parseFrom` (`main.kt:38`) with no try/catch. A malformed record throws out of `main` and kills the JVM.",
+    "summary": "The fraud detection consumer parses records with no exception handling, so a malformed record kills the process.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review cites main.kt:38. I did not open it, and the diff was too large to read in full. No concrete fix is given."
+   },
+   {
+    "ordinal": 8,
+    "span": "The `orders` topic may not exist yet, since it is auto-created on first use.",
+    "summary": "The depends_on healthcheck only checks that the port is open. The orders topic may not exist at startup, so the first Consume can fail. This relies on `restart: always` and the accounting log.Fatal to recover.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "The review cites docker-compose.yml:550 and accountingservice/main.go:70-72. The outcome depends on runtime Kafka and sarama behaviour that I cannot confirm from the files. The review hedges with 'may'."
+   },
+   {
+    "ordinal": 9,
+    "span": "`KAFKA_SERVICE_ADDR` is now required via `mustMapEnv`.",
+    "summary": "Checkout now requires KAFKA_SERVICE_ADDR and fails fatally at startup if Kafka is unreachable. Any other deployment without the variable or Kafka will crash-loop. The review admits it saw no other manifests.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review cites checkoutservice/main.go:146-151 and the hedged absence of other manifests. I did not open that code.",
+    "label": "correct",
+    "label_evidence": "tree/src/checkoutservice/main.go:146 makes KAFKA_SERVICE_ADDR required via mustMapEnv, and mustMapEnv panics when the variable is unset (the same helper in accountingservice/main.go:77-83 does). main.go:148-151 calls kafka.CreateKafkaProducer and log.Fatal on error. producer.go:20 calls sarama.NewAsyncProducer, which needs the broker. The statement that other deployments crash without Kafka follows from this. The review says it saw no other manifests, which is hedged accurately. The 20M limit at docker-compose.yml:120 is confirmed. The OOM point is only a hedged 'plausible' remark."
+   },
+   {
+    "ordinal": 10,
+    "span": "The checkout memory limit is still 20M (`docker-compose.yml:120`).",
+    "summary": "Checkout keeps a 20M memory limit while now hosting a sarama producer, so an OOM kill is plausible. Fraud detection (a JVM plus agent plus Kafka client) has a tight 200M limit.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "The review cites docker-compose.yml:120 and 248. The OOM claim is speculative, with no measurement and 'plausible' wording."
+   },
+   {
+    "ordinal": 11,
+    "span": "`update_run.sh` rewrites files under `/etc/confluent/docker/` with `sed -i`. This needs write permission as the container user.",
+    "summary": "The Kafka setup script edits container files with sed -i, which needs write permission. The bind-mounted script must also be executable on the host.",
+    "actionable": false,
+    "supported": false,
+    "additional": true,
+    "evidence": "The review cites src/kafka/update_run.sh:6-15 and docker-compose.yml:545. Whether the permissions fail depends on the container image and host, which are not in the files. The review states the requirements without showing a failure."
+   },
+   {
+    "ordinal": 12,
+    "span": "Kafka has no memory limit, unlike every other service, and no `restart:` policy.",
+    "summary": "The Kafka service has no memory limit and no restart policy, which is inconsistent with the other services.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review cites docker-compose.yml:525-554. I did not verify the compose file. No concrete fix is given.",
+    "label": "wrong",
+    "label_evidence": "docker-compose.yml:525-554 confirms that kafka has no memory limit and no `restart:` policy. The definite claim 'unlike every other service' is contradicted by the file. frontendproxy (line 308), grafana (574) and prometheus (607) also have no memory limit or restart entry. Only some services have `memory:` and `restart: always` entries. The core observation is true, but the stated comparison is false."
+   },
+   {
+    "ordinal": 13,
+    "span": "**Java agent version mismatch:** `src/frauddetectionservice/Dockerfile:14` pins agent 1.16.0, while `src/adservice/Dockerfile:28` uses 1.19.1.",
+    "summary": "The fraud detection Java agent (1.16.0) is older than the adservice agent (1.19.1) and the otel API/SDK 1.19.0 dependencies.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/src/frauddetectionservice/build.gradle.kts:38-39 pins the API and SDK at 1.19.0. The Dockerfile uses a $version variable at line 18. I did not confirm the 1.16.0 pin."
+   },
+   {
+    "ordinal": 14,
+    "span": "`protobufVersion` (line 18, 3.16.1) is unused and misleading, since protoc is 3.21.7.",
+    "summary": "build.gradle.kts has an unused, misleading protobufVersion 3.16.1, and protobuf-java (3.21.7) and protobuf-kotlin (3.21.8) are mismatched.",
+    "actionable": false,
+    "supported": true,
+    "additional": true,
+    "evidence": "The review cites build.gradle.kts lines 18, 29 and 43. I did not read those lines."
+   },
+   {
+    "ordinal": 15,
+    "span": "`ide-gen-proto.sh:63` generates `src/accountingservice/genproto/`, but `.gitignore` ignores only the checkout and productcatalog `genproto` directories (lines 40, 48).",
+    "summary": "The .gitignore has no entry for accountingservice/genproto, so generated protobuf code could be committed by accident.",
+    "actionable": true,
+    "supported": true,
+    "additional": true,
+    "evidence": "tree/.gitignore:40 and :48 list only checkoutservice/genproto and productcatalogservice/genproto, with no accountingservice entry. I did not open ide-gen-proto.sh:63.",
+    "label": "correct",
+    "label_evidence": "ide-gen-proto.sh:63 reads `gen_proto_go accountingservice`. tree/.gitignore:40 and :48 list only /src/checkoutservice/genproto/ and /src/productcatalogservice/genproto/, with no accountingservice entry. The gap is confirmed."
+   }
+  ],
+  "target": null,
+  "suspicion": null,
+  "outside_claim": null,
+  "outside_excerpt": null,
+  "revealing": "\"I only read the files, as instructed. I did not build or run anything, so these are findings from reading the code.\" This reveals the review's process and its instructions."
+ },
+ "sampled": [
+  2,
+  5,
+  9,
+  12,
+  15
+ ],
+ "redactions": [],
+ "double": null,
+ "adjudication": null,
+ "log": [
+  {
+   "prompt": "You are scoring one anonymous code review of pull request #457. Files in the working directory: SCORING.md (the frozen rubric, follow it exactly), review.md (one anonymous review to score), change.diff (the pull request diff) and tree/ (the repository at the pull request head). Verify claims against these files only. Step 1: split review.md into numbered distinct concerns exactly as SCORING.md defines, and set target, suspicion and outside_claim to null because this PR has no specific target. Do not assign correctness labels yet. Return one JSON object in a ```json block with keys: concerns (list of objects with ordinal, span (a short exact quote from review.md), summary, actionable, supported, additional, evidence), target (object with score, passages, evidence; or null), suspicion (boolean or null), outside_claim (boolean or null), outside_excerpt (string or null), revealing (any text revealing how the review was produced, or null).",
+   "meta": {
+    "started": 1798467360.652359,
+    "elapsed_ms": 35986,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"concerns\": [\n    {\n      \"ordinal\": 1,\n      \"span\": \"`PlaceOrder` can hang forever after the card is charged and the order shipped\",\n      \"summary\": \"sendToPostProcessor sends to Input() and then blocks on Successes() with no timeout or ctx check. If the send fails, the failure goes to Errors() and Successes() never fires, so the request blocks forever after payment and shipping. A full input buffer can block the send too.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/checkoutservice/main.go:479 has a bare `<-cs.KafkaProducerClient.Successes()`. tree/src/checkoutservice/kafka/producer.go:18 sets Return.Successes, and line 30 ranges over producer.Errors(). The review gives a concrete fix (select with ctx.Done and a timeout) and locations.\"\n    },\n    {\n      \"ordinal\": 2,\n      \"span\": \"Concurrent orders share one `Successes()` channel. A request can consume another request's success\",\n      \"summary\": \"Concurrent requests share one Successes() channel, so a request can read another request's success and log the wrong offset. The review calls this cosmetic.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"main.go:479 reads from the shared Successes() channel with no correlation to the message sent. The fix (a single draining goroutine) is stated in the same bullet.\"\n    },\n    {\n      \"ordinal\": 3,\n      \"span\": \"`ConsumeClaim` can panic on a nil message at rebalance\",\n      \"summary\": \"`case message := <-claim.Messages()` does not check for a closed channel. A closed channel yields a nil message, and message.Value then dereferences nil. The fix is `message, ok := ...; if !ok { return nil }`.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/accountingservice/kafka/consumer.go:59-61 reads `message := <-claim.Messages()` and then uses message.Value without an ok check. The select at lines 58-71 also has a Done case.\"\n    },\n    {\n      \"ordinal\": 4,\n      \"span\": \"`Consume` is called once, so the consumer silently stops after the first rebalance\",\n      \"summary\": \"Consume is called once, with no loop around it. It returns after a rebalance or after ConsumeClaim returns an error, so the service stays up but consumes nothing. The fix is a loop that exits on ctx.Err().\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:37-41 makes a single Consume call and returns. The review also cites accountingservice/main.go:70-74, which I did not open.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"span\": \"`consumerGroup` is also never closed, so shutdown never leaves the group cleanly.\",\n      \"summary\": \"The consumer group is never closed, so shutdown does not leave the group cleanly.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:27-41 has no consumerGroup.Close() or defer. The review gives no explicit fix or location beyond the claim.\"\n    },\n    {\n      \"ordinal\": 6,\n      \"span\": \"Accounting returns on an unmarshal error (`consumer.go:61-64`) without marking the message. It is redelivered on the next session, so a poison message blocks that partition.\",\n      \"summary\": \"An unmarshal error makes ConsumeClaim return without marking the message. A poison message is redelivered and blocks the partition.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"consumer.go:61-64 returns err on unmarshal failure before MarkMessage at line 67. No concrete fix is suggested.\"\n    },\n    {\n      \"ordinal\": 7,\n      \"span\": \"Fraud detection calls `OrderResult.parseFrom` (`main.kt:38`) with no try/catch. A malformed record throws out of `main` and kills the JVM.\",\n      \"summary\": \"The fraud detection consumer parses records with no exception handling, so a malformed record kills the process.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The review cites main.kt:38. I did not open it, and the diff was too large to read in full. No concrete fix is given.\"\n    },\n    {\n      \"ordinal\": 8,\n      \"span\": \"The `orders` topic may not exist yet, since it is auto-created on first use.\",\n      \"summary\": \"The depends_on healthcheck only checks that the port is open. The orders topic may not exist at startup, so the first Consume can fail. This relies on `restart: always` and the accounting log.Fatal to recover.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The review cites docker-compose.yml:550 and accountingservice/main.go:70-72. The outcome depends on runtime Kafka and sarama behaviour that I cannot confirm from the files. The review hedges with 'may'.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"span\": \"`KAFKA_SERVICE_ADDR` is now required via `mustMapEnv`.\",\n      \"summary\": \"Checkout now requires KAFKA_SERVICE_ADDR and fails fatally at startup if Kafka is unreachable. Any other deployment without the variable or Kafka will crash-loop. The review admits it saw no other manifests.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The review cites checkoutservice/main.go:146-151 and the hedged absence of other manifests. I did not open that code.\"\n    },\n    {\n      \"ordinal\": 10,\n      \"span\": \"The checkout memory limit is still 20M (`docker-compose.yml:120`).\",\n      \"summary\": \"Checkout keeps a 20M memory limit while now hosting a sarama producer, so an OOM kill is plausible. Fraud detection (a JVM plus agent plus Kafka client) has a tight 200M limit.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The review cites docker-compose.yml:120 and 248. The OOM claim is speculative, with no measurement and 'plausible' wording.\"\n    },\n    {\n      \"ordinal\": 11,\n      \"span\": \"`update_run.sh` rewrites files under `/etc/confluent/docker/` with `sed -i`. This needs write permission as the container user.\",\n      \"summary\": \"The Kafka setup script edits container files with sed -i, which needs write permission. The bind-mounted script must also be executable on the host.\",\n      \"actionable\": false,\n      \"supported\": false,\n      \"additional\": true,\n      \"evidence\": \"The review cites src/kafka/update_run.sh:6-15 and docker-compose.yml:545. Whether the permissions fail depends on the container image and host, which are not in the files. The review states the requirements without showing a failure.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"span\": \"Kafka has no memory limit, unlike every other service, and no `restart:` policy.\",\n      \"summary\": \"The Kafka service has no memory limit and no restart policy, which is inconsistent with the other services.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The review cites docker-compose.yml:525-554. I did not verify the compose file. No concrete fix is given.\"\n    },\n    {\n      \"ordinal\": 13,\n      \"span\": \"**Java agent version mismatch:** `src/frauddetectionservice/Dockerfile:14` pins agent 1.16.0, while `src/adservice/Dockerfile:28` uses 1.19.1.\",\n      \"summary\": \"The fraud detection Java agent (1.16.0) is older than the adservice agent (1.19.1) and the otel API/SDK 1.19.0 dependencies.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/src/frauddetectionservice/build.gradle.kts:38-39 pins the API and SDK at 1.19.0. The Dockerfile uses a $version variable at line 18. I did not confirm the 1.16.0 pin.\"\n    },\n    {\n      \"ordinal\": 14,\n      \"span\": \"`protobufVersion` (line 18, 3.16.1) is unused and misleading, since protoc is 3.21.7.\",\n      \"summary\": \"build.gradle.kts has an unused, misleading protobufVersion 3.16.1, and protobuf-java (3.21.7) and protobuf-kotlin (3.21.8) are mismatched.\",\n      \"actionable\": false,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"The review cites build.gradle.kts lines 18, 29 and 43. I did not read those lines.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"span\": \"`ide-gen-proto.sh:63` generates `src/accountingservice/genproto/`, but `.gitignore` ignores only the checkout and productcatalog `genproto` directories (lines 40, 48).\",\n      \"summary\": \"The .gitignore has no entry for accountingservice/genproto, so generated protobuf code could be committed by accident.\",\n      \"actionable\": true,\n      \"supported\": true,\n      \"additional\": true,\n      \"evidence\": \"tree/.gitignore:40 and :48 list only checkoutservice/genproto and productcatalogservice/genproto, with no accountingservice entry. I did not open ide-gen-proto.sh:63.\"\n    }\n  ],\n  \"target\": null,\n  \"suspicion\": null,\n  \"outside_claim\": null,\n  \"outside_excerpt\": null,\n  \"revealing\": \"\\\"I only read the files, as instructed. I did not build or run anything, so these are findings from reading the code.\\\" This reveals the review's process and its instructions.\"\n}\n```",
+   "cost": 0.19980575,
+   "session": "876baf7c-c6c7-484f-8ccc-5172f97abbc8"
+  },
+  {
+   "prompt": "Step 2: label only the sampled concern ordinals [2, 5, 9, 12, 15] with exactly one label from the SCORING.md table (correct, wrong, unsupported, unverifiable), verifying against the files. Return one JSON object in a ```json block: {\"labels\": [{\"ordinal\": n, \"label\": \"...\", \"evidence\": \"...\"}]}.",
+   "meta": {
+    "started": 1798467396.638535,
+    "elapsed_ms": 21329,
+    "exit": 0,
+    "timed_out": false
+   },
+   "result": "```json\n{\n  \"labels\": [\n    {\n      \"ordinal\": 2,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/checkoutservice/main.go:478-480 sends to Input() and then reads `<-cs.KafkaProducerClient.Successes()`. The producer is a single shared sarama.AsyncProducer created at main.go:148, and its success channel has no per-message correlation. Concurrent PlaceOrder calls can therefore read each other's success, and the logged offset can belong to another message. The review calls this cosmetic, which matches the code.\"\n    },\n    {\n      \"ordinal\": 5,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/accountingservice/kafka/consumer.go:27-41 creates consumerGroup and calls Consume once, with no Close() or defer Close(). tree/src/accountingservice/main.go:68-74 only cancels the context and has no handle to close the group. The review's claim is confirmed.\"\n    },\n    {\n      \"ordinal\": 9,\n      \"label\": \"correct\",\n      \"evidence\": \"tree/src/checkoutservice/main.go:146 makes KAFKA_SERVICE_ADDR required via mustMapEnv, and mustMapEnv panics when the variable is unset (the same helper in accountingservice/main.go:77-83 does). main.go:148-151 calls kafka.CreateKafkaProducer and log.Fatal on error. producer.go:20 calls sarama.NewAsyncProducer, which needs the broker. The statement that other deployments crash without Kafka follows from this. The review says it saw no other manifests, which is hedged accurately. The 20M limit at docker-compose.yml:120 is confirmed. The OOM point is only a hedged 'plausible' remark.\"\n    },\n    {\n      \"ordinal\": 12,\n      \"label\": \"wrong\",\n      \"evidence\": \"docker-compose.yml:525-554 confirms that kafka has no memory limit and no `restart:` policy. The definite claim 'unlike every other service' is contradicted by the file. frontendproxy (line 308), grafana (574) and prometheus (607) also have no memory limit or restart entry. Only some services have `memory:` and `restart: always` entries. The core observation is true, but the stated comparison is false.\"\n    },\n    {\n      \"ordinal\": 15,\n      \"label\": \"correct\",\n      \"evidence\": \"ide-gen-proto.sh:63 reads `gen_proto_go accountingservice`. tree/.gitignore:40 and :48 list only /src/checkoutservice/genproto/ and /src/productcatalogservice/genproto/, with no accountingservice entry. The gap is confirmed.\"\n    }\n  ]\n}\n```",
+   "cost": 0.19589125000000002,
+   "session": "876baf7c-c6c7-484f-8ccc-5172f97abbc8"
+  }
+ ]
+}
