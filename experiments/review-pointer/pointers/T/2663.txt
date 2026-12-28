@@ -1,0 +1,17 @@
+New or newly used interfaces in this change:
+- caller src/frontend/gateways/rpc/ProductReview.gateway.ts:15, test/tracetesting/product-reviews/reviews.yaml:14; callee src/product-reviews/product_reviews_server.py:91, 365
+- caller src/frontend/gateways/rpc/ProductReview.gateway.ts:20, test/tracetesting/product-reviews/summary.yaml:14; callee src/product-reviews/product_reviews_server.py:97
+- caller src/frontend/gateways/rpc/ProductReview.gateway.ts:25; callee src/product-reviews/product_reviews_server.py:103
+- caller not located; callee src/product-reviews/product_reviews_server.py:109, 113, 366
+- caller gateways/Api.gateway.ts:76-78, providers/ProductReview.provider.tsx:45, load-generator/locustfile.py:148, cypress/e2e/ProductDetail.cy.ts:16; callee src/frontend/pages/api/product-reviews/[productId]/index.ts:17, ProductReview.service.ts:9
+- caller gateways/Api.gateway.ts:81-83, providers/ProductReview.provider.tsx:67; callee pages/api/product-reviews-avg-score/[productId]/index.ts:17, ProductReview.service.ts:14
+- caller gateways/Api.gateway.ts:86-88, providers/ProductAIAssistant.provider.tsx:42, load-generator/locustfile.py:159; callee pages/api/product-ask-ai-assistant/[productId]/index.ts:18, ProductReview.service.ts:19
+- caller src/product-reviews/product_reviews_server.py:188, 218, 292, 371, 368-370, 57, 180, 211, 278, 286, 189, .env:165, 160-161, docker-compose.yml:541, 547-548; callee src/llm/app.py:86, 192, 147, 76, 80, 106, 120, 130
+- caller src/product-reviews/database.py:37, 64, docker-compose.yml:540; callee src/postgres/init.sql:44-57
+- caller src/llm/app.py:63, src/product-reviews/product_reviews_server.py:269; callee src/flagd/demo.flagd.json:4
+- caller src/product-reviews/product_reviews_server.py:164; callee src/flagd/demo.flagd.json:13
+- caller src/product-reviews/product_reviews_server.py:314, 375-377, 312, docker-compose.yml:544; callee src/product-catalog/main.go:323, pb/demo.proto:73
+- caller src/recommendation/recommendation_server.py:84, 95; callee src/product-catalog/main.go:323, 314
+- caller test/tracetesting/shipping/quote.yaml:12, empty-quote.yaml:12, order.yaml:12, src/checkout/main.go:463, 583, src/frontend/gateways/http/Shipping.gateway.ts:31; callee src/shipping/src/shipping_service.rs:18, 47, shipping_types.rs
+- caller test/tracetesting/checkout/add-item-to-cart.yaml:14, test/tracetesting/cart/add-item-to-cart.yaml:14; callee src/cart/src/services/CartService.cs:28
+- caller src/accounting/Entities.cs:9, 35, 52; callee src/postgres/init.sql:7, 11, 15, 29

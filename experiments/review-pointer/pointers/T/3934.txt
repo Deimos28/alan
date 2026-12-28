@@ -1,0 +1,12 @@
+New or newly used interfaces in this change:
+- caller src/agent/src/agents/agents.py:87; callee src/flagd/demo.flagd.json:31
+- caller src/agent/src/agents/llm.py:40, 49; callee src/flagd/demo.flagd.json:40
+- caller src/agent/run.py:27, 16; callee src/agent/src/agents/feature_flags.py:13
+- caller src/agent/src/agents/agents.py:87, 17, src/agent/src/agents/llm.py:40, 49, 12; callee src/agent/src/agents/feature_flags.py:23
+- caller src/agent/src/agents/feature_flags.py:15-18, 14, 16-17, compose.agent.yaml:50-51, 59-60, .env:142-143, src/agent/requirements.in:23-24; callee compose.yaml:685, 705, 699-702
+- caller src/agent/src/agents/feature_flags.py:9, 20; callee not located
+- caller src/agent/run.py:14, 31-32; callee src/agent/requirements.in:16
+- caller src/load-generator/locustfile.py:239-242, 233, 133-134, compose.agent.yaml:144-147, 148-150, .env:196-197; callee src/agent/src/agents/agents.py:43, 60, compose.agent.yaml:16
+- caller src/agent/src/agents/agents.py:90, src/agent/src/agents/patch_vcr.py:126; callee src/shared/tools.py:135, 137, src/agent/src/agents/agents.py:75, src/mcp/src/mcp_server/astronomy_shop_mcp_server.py:32
+- caller src/load-generator/locustfile.py:237; callee telemetry-schema/services/load_generator.yaml:19, telemetry-schema/manifest.yaml:6, 23
+- caller src/load-generator/locustfile.py:125-131; callee src/agent/fixtures/vcr_cassettes/, src/agent/src/agents/llm.py

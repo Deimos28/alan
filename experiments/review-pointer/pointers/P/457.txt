@@ -1,0 +1,4 @@
+New or newly used interfaces in this change:
+- caller src/accountingservice/kafka/consumer.go:37; callee not located
+- caller src/checkoutservice/main.go:478; callee not located
+- caller src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:27; callee not located

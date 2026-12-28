@@ -1,0 +1,4 @@
+New or newly used interfaces in this change:
+- caller src/frontend/gateways/rpc/ProductReview.gateway.ts:15, 20, 25; callee pb/demo.proto:108, 109, 110
+- caller src/product-reviews/product_reviews_server.py:188, 218, 292; callee src/llm/app.py:89
+- caller src/product-reviews/product_reviews_server.py:314; callee pb/demo.proto:73

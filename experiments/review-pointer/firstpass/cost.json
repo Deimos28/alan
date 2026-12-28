@@ -1,0 +1,47 @@
+{
+ "3455": {
+  "subtype": "success",
+  "turns": 28,
+  "cost_usd": 0.77435625,
+  "input_tokens": 409224,
+  "output_tokens": 12032,
+  "elapsed_ms": 87902,
+  "attempts": 1
+ },
+ "370": {
+  "subtype": "success",
+  "turns": 15,
+  "cost_usd": 0.41530425,
+  "input_tokens": 184445,
+  "output_tokens": 4228,
+  "elapsed_ms": 34306,
+  "attempts": 1
+ },
+ "3934": {
+  "subtype": "success",
+  "turns": 17,
+  "cost_usd": 0.318946,
+  "input_tokens": 114773,
+  "output_tokens": 5165,
+  "elapsed_ms": 40620,
+  "attempts": 1
+ },
+ "2663": {
+  "subtype": "success",
+  "turns": 41,
+  "cost_usd": 1.2140815000000003,
+  "input_tokens": 852072,
+  "output_tokens": 11853,
+  "elapsed_ms": 103785,
+  "attempts": 1
+ },
+ "457": {
+  "subtype": "success",
+  "turns": 22,
+  "cost_usd": 0.46995249999999994,
+  "input_tokens": 155116,
+  "output_tokens": 7758,
+  "elapsed_ms": 71404,
+  "attempts": 1
+ }
+}

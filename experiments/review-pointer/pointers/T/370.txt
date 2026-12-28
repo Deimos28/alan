@@ -1,0 +1,8 @@
+New or newly used interfaces in this change:
+- caller src/shippingservice/src/shipping_service/quote.rs:40-76, 42-46, 48-49, 63, 53, 65, 72, src/shippingservice/src/shipping_service.rs:70-76; callee src/quoteservice/app/routes.php:37, 41-42, 21, 46-47, src/quoteservice/Dockerfile:26, docker-compose.yml:281-297
+- caller src/shippingservice/src/shipping_service/quote.rs:44; callee .env:41, change.diff:9-10, docker-compose.yml:339
+- caller src/shippingservice/src/main.rs:29, src/shippingservice/src/shipping_service/quote.rs:57-60, 7, 64; callee src/quoteservice/public/index.php:50
+- caller src/shippingservice/src/shipping_service/quote.rs:8, 10, 51, 53, 62-68; callee change.diff:891
+- caller src/shippingservice/src/shipping_service/quote.rs:7, 59; callee change.diff:899
+- caller src/shippingservice/src/shipping_service.rs:2-4, 66, 70-71; callee change.diff:898
+- caller src/shippingservice/src/shipping_service/quote.rs:24, src/shippingservice/src/shipping_service.rs:75; callee not located

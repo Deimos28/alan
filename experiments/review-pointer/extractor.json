@@ -1,0 +1,599 @@
+{
+ "3934": {
+  "fork": "484dfd600a923897a9d8ded00c853c22022f53f4",
+  "head": "064c1c6fcf129cc65389d12b10935a0df0bce60c",
+  "wall_seconds": 3.425,
+  "steps": {
+   "services.py": 0.17,
+   "calls.py": 2.576,
+   "evidence.py": 0.678
+  },
+  "new_pairs": [
+   {
+    "caller": "load-generator",
+    "callee": "agent",
+    "callee_path": "src/agent/",
+    "sites": [
+     [
+      "http",
+      "POST /prompt",
+      "src/load-generator/locustfile.py",
+      240
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "src/agent/README.md",
+      24
+     ],
+     [
+      "structural",
+      "src/agent/src/agents/agents.py",
+      35
+     ],
+     [
+      "declared",
+      "src/agent/src/agents/agents.py",
+      43
+     ],
+     [
+      "behavioural",
+      "src/agent/src/agents/agents.py",
+      108
+     ]
+    ]
+   }
+  ]
+ },
+ "3455": {
+  "fork": "75c2f79fb388ef4b435a0ac74d4c86391da643fe",
+  "head": "687acc173b37ebc8b01eb62d6732b4958bbfe56c",
+  "wall_seconds": 3.451,
+  "steps": {
+   "services.py": 0.145,
+   "calls.py": 2.587,
+   "evidence.py": 0.719
+  },
+  "new_pairs": [
+   {
+    "caller": "agent",
+    "callee": "frontend",
+    "callee_path": "src/frontend/",
+    "sites": [
+     [
+      "http",
+      "GET /api/data",
+      "src/shared/tools.py",
+      22
+     ],
+     [
+      "http",
+      "POST /api/cart",
+      "src/shared/tools.py",
+      41
+     ],
+     [
+      "http",
+      "GET /api/cart",
+      "src/shared/tools.py",
+      53
+     ],
+     [
+      "http",
+      "DELETE /api/cart",
+      "src/shared/tools.py",
+      66
+     ],
+     [
+      "http",
+      "GET /api/products",
+      "src/shared/tools.py",
+      80
+     ],
+     [
+      "http",
+      "GET /api/products/{product_id}",
+      "src/shared/tools.py",
+      92
+     ],
+     [
+      "http",
+      "POST /api/checkout",
+      "src/shared/tools.py",
+      108
+     ],
+     [
+      "http",
+      "GET /api/currency",
+      "src/shared/tools.py",
+      128
+     ],
+     [
+      "http",
+      "GET /api/recommendations",
+      "src/shared/tools.py",
+      141
+     ],
+     [
+      "http",
+      "GET /api/shipping",
+      "src/shared/tools.py",
+      176
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "src/frontend/pages/api/cart.ts",
+      11
+     ],
+     [
+      "behavioural",
+      "src/frontend/pages/api/cart.ts",
+      16
+     ],
+     [
+      "behavioural",
+      "src/shared/tools.py",
+      53
+     ],
+     [
+      "behavioural",
+      "src/shared/tools.py",
+      115
+     ]
+    ]
+   },
+   {
+    "caller": "agent",
+    "callee": "mcp",
+    "callee_path": "src/mcp/",
+    "sites": [
+     [
+      "http",
+      "MCP /mcp",
+      "src/agent/src/agents/agents.py",
+      54
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "src/mcp/README.md",
+      13
+     ],
+     [
+      "behavioural",
+      "src/mcp/README.md",
+      36
+     ],
+     [
+      "structural",
+      "src/mcp/src/mcp_server/astronomy_shop_mcp_server.py",
+      26
+     ]
+    ]
+   },
+   {
+    "caller": "chatbot",
+    "callee": "agent",
+    "callee_path": "src/agent/",
+    "sites": [
+     [
+      "http",
+      "POST /prompt",
+      "src/chatbot/src/chat_interface/chat_interface.py",
+      37
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "src/agent/README.md",
+      24
+     ],
+     [
+      "structural",
+      "src/agent/src/agents/agents.py",
+      34
+     ],
+     [
+      "behavioural",
+      "src/agent/src/agents/agents.py",
+      99
+     ]
+    ]
+   },
+   {
+    "caller": "mcp",
+    "callee": "frontend",
+    "callee_path": "src/frontend/",
+    "sites": [
+     [
+      "http",
+      "GET /api/data",
+      "src/shared/tools.py",
+      22
+     ],
+     [
+      "http",
+      "POST /api/cart",
+      "src/shared/tools.py",
+      41
+     ],
+     [
+      "http",
+      "GET /api/cart",
+      "src/shared/tools.py",
+      53
+     ],
+     [
+      "http",
+      "DELETE /api/cart",
+      "src/shared/tools.py",
+      66
+     ],
+     [
+      "http",
+      "GET /api/products",
+      "src/shared/tools.py",
+      80
+     ],
+     [
+      "http",
+      "GET /api/products/{product_id}",
+      "src/shared/tools.py",
+      92
+     ],
+     [
+      "http",
+      "POST /api/checkout",
+      "src/shared/tools.py",
+      108
+     ],
+     [
+      "http",
+      "GET /api/currency",
+      "src/shared/tools.py",
+      128
+     ],
+     [
+      "http",
+      "GET /api/recommendations",
+      "src/shared/tools.py",
+      141
+     ],
+     [
+      "http",
+      "GET /api/shipping",
+      "src/shared/tools.py",
+      176
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "src/frontend/pages/api/cart.ts",
+      11
+     ],
+     [
+      "behavioural",
+      "src/frontend/pages/api/cart.ts",
+      16
+     ],
+     [
+      "behavioural",
+      "src/shared/tools.py",
+      53
+     ],
+     [
+      "behavioural",
+      "src/shared/tools.py",
+      115
+     ]
+    ]
+   }
+  ]
+ },
+ "2663": {
+  "fork": "6eaabc98e84a1330a7e7fc8544bb6a32c4fb8a29",
+  "head": "32c6298f4e13e870bf74e87b9cf401270f91734e",
+  "wall_seconds": 3.029,
+  "steps": {
+   "services.py": 0.18,
+   "calls.py": 2.371,
+   "evidence.py": 0.479
+  },
+  "new_pairs": [
+   {
+    "caller": "frontend",
+    "callee": "product-reviews",
+    "callee_path": "src/product-reviews/",
+    "sites": [
+     [
+      "grpc",
+      "GetProductReviews",
+      "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+      15
+     ],
+     [
+      "grpc",
+      "GetAverageProductReviewScore",
+      "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+      20
+     ],
+     [
+      "grpc",
+      "AskProductAIAssistant",
+      "src/frontend/gateways/rpc/ProductReview.gateway.ts",
+      25
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "pb/demo.proto",
+      108
+     ],
+     [
+      "structural",
+      "pb/demo.proto",
+      109
+     ],
+     [
+      "structural",
+      "pb/demo.proto",
+      110
+     ],
+     [
+      "behavioural",
+      "test/tracetesting/product-reviews/reviews.yaml",
+      24
+     ],
+     [
+      "behavioural",
+      "test/tracetesting/product-reviews/summary.yaml",
+      24
+     ]
+    ]
+   },
+   {
+    "caller": "product-reviews",
+    "callee": "llm",
+    "callee_path": "src/llm/",
+    "sites": [
+     [
+      "http",
+      "POST /v1/chat/completions",
+      "src/product-reviews/product_reviews_server.py",
+      188
+     ],
+     [
+      "http",
+      "POST /v1/chat/completions",
+      "src/product-reviews/product_reviews_server.py",
+      218
+     ],
+     [
+      "http",
+      "POST /v1/chat/completions",
+      "src/product-reviews/product_reviews_server.py",
+      292
+     ]
+    ],
+    "contract": [
+     [
+      "behavioural",
+      "src/llm/README.md",
+      18
+     ],
+     [
+      "behavioural",
+      "src/llm/README.md",
+      29
+     ],
+     [
+      "structural",
+      "src/llm/app.py",
+      89
+     ],
+     [
+      "behavioural",
+      "src/llm/app.py",
+      130
+     ]
+    ]
+   },
+   {
+    "caller": "product-reviews",
+    "callee": "product-catalog",
+    "callee_path": "src/product-catalog/",
+    "sites": [
+     [
+      "grpc",
+      "GetProduct",
+      "src/product-reviews/product_reviews_server.py",
+      314
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "pb/demo.proto",
+      73
+     ],
+     [
+      "behavioural",
+      "src/product-catalog/main.go",
+      331
+     ],
+     [
+      "behavioural",
+      "src/product-catalog/main.go",
+      349
+     ]
+    ]
+   }
+  ]
+ },
+ "457": {
+  "fork": "48892f5d95b1b77c1c6f59d4eb3bcbebff026d48",
+  "head": "85f0e7545ac0ba4ccb4f639848245a34fc3f7a51",
+  "wall_seconds": 2.403,
+  "steps": {
+   "services.py": 0.14,
+   "calls.py": 1.892,
+   "evidence.py": 0.371
+  },
+  "new_pairs": [
+   {
+    "caller": "accounting",
+    "callee": "kafka",
+    "callee_path": "src/kafka/",
+    "sites": [
+     [
+      "consume",
+      "orders",
+      "src/accountingservice/kafka/consumer.go",
+      37
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "src/accountingservice/kafka/consumer.go",
+      16
+     ],
+     [
+      "structural",
+      "src/accountingservice/kafka/consumer.go",
+      61
+     ],
+     [
+      "behavioural",
+      "src/accountingservice/kafka/consumer.go",
+      67
+     ]
+    ]
+   },
+   {
+    "caller": "checkout",
+    "callee": "kafka",
+    "callee_path": "src/kafka/",
+    "sites": [
+     [
+      "publish",
+      "orders",
+      "src/checkoutservice/main.go",
+      478
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "src/checkoutservice/kafka/producer.go",
+      10
+     ],
+     [
+      "behavioural",
+      "src/checkoutservice/main.go",
+      264
+     ],
+     [
+      "structural",
+      "src/checkoutservice/main.go",
+      463
+     ]
+    ]
+   },
+   {
+    "caller": "fraud-detection",
+    "callee": "kafka",
+    "callee_path": "src/kafka/",
+    "sites": [
+     [
+      "consume",
+      "orders",
+      "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt",
+      27
+     ]
+    ],
+    "contract": [
+     [
+      "structural",
+      "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt",
+      12
+     ],
+     [
+      "structural",
+      "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt",
+      38
+     ],
+     [
+      "behavioural",
+      "src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt",
+      39
+     ]
+    ]
+   }
+  ]
+ },
+ "370": {
+  "fork": "36ffc292c139abf45a8f56c94454bf61f3b97cac",
+  "head": "f323d911be59d4310cda4ac726ce01a34623d5d8",
+  "wall_seconds": 2.319,
+  "steps": {
+   "services.py": 0.14,
+   "calls.py": 1.867,
+   "evidence.py": 0.311
+  },
+  "new_pairs": [
+   {
+    "caller": "shipping",
+    "callee": "quote",
+    "callee_path": "src/quoteservice/",
+    "sites": [
+     [
+      "http",
+      "POST /getquote",
+      "src/shippingservice/src/shipping_service/quote.rs",
+      53
+     ]
+    ],
+    "contract": [
+     [
+      "declared",
+      "README.md",
+      71
+     ],
+     [
+      "declared",
+      "docker-compose.yml",
+      339
+     ],
+     [
+      "structural",
+      "src/quoteservice/app/routes.php",
+      21
+     ],
+     [
+      "behavioural",
+      "src/quoteservice/app/routes.php",
+      22
+     ],
+     [
+      "behavioural",
+      "src/shippingservice/src/shipping_service.rs",
+      170
+     ],
+     [
+      "behavioural",
+      "test/test.js",
+      288
+     ]
+    ]
+   }
+  ]
+ }
+}

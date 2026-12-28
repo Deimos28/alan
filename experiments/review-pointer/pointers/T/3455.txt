@@ -1,0 +1,38 @@
+New or newly used interfaces in this change:
+- caller src/chatbot/src/chat_interface/chat_interface.py:37, 31, 42, 138; callee src/agent/src/agents/agents.py:42, 34, 97
+- caller src/agent/src/agents/mcp_client.py:19, 21–23, src/agent/src/agents/agents.py:54, 44, 65; callee src/mcp/src/mcp_server/astronomy_shop_mcp_server.py:40, src/mcp/run.py:32
+- caller src/agent/src/agents/agents.py:65; callee src/mcp/src/mcp_server/astronomy_shop_mcp_server.py:26–35
+- caller src/agent/src/agents/agents.py:19–30, 67–79; callee src/shared/tools.py, src/agent/Dockerfile:20, src/mcp/Dockerfile:20, src/mcp/src/mcp_server/astronomy_shop_mcp_server.py:10
+- caller src/frontend-proxy/envoy.tmpl.yaml:82, 84; callee src/frontend-proxy/envoy.tmpl.yaml:307, 319, src/chatbot/src/chat_interface/chat_interface.py:125–129, 128, compose.agent.yaml:93
+- caller src/shared/tools.py:18; callee src/frontend/pages/api/data.ts:11
+- caller src/shared/tools.py:31; callee src/frontend/pages/api/cart.ts:13, 34
+- caller src/shared/tools.py:50; callee src/frontend/pages/api/cart.ts:13, 15
+- caller src/shared/tools.py:62; callee src/frontend/pages/api/cart.ts:13, 43
+- caller src/shared/tools.py:77; callee src/frontend/pages/api/products/index.ts:11
+- caller src/shared/tools.py:89; callee src/frontend/pages/api/products/[productId]/index.ts:11
+- caller src/shared/tools.py:105; callee src/frontend/pages/api/checkout.ts:13
+- caller src/shared/tools.py:125; callee src/frontend/pages/api/currency.ts:11
+- caller src/shared/tools.py:137; callee src/frontend/pages/api/recommendations.ts:12
+- caller src/shared/tools.py:154; callee src/frontend/pages/api/shipping.ts:12
+- caller src/agent/src/agents/llm.py:13, 23, 26, 22; callee .env:212, src/agent/src/agents/llm.py:38, 44
+- caller src/agent/run.py:21, src/mcp/run.py:20, src/chatbot/run.py:13, 33, compose.agent.yaml:32, 74, 113; callee .env:31–32
+- caller src/agent/src/agents/agents.py:44, 50, 63, src/mcp/src/mcp_server/astronomy_shop_mcp_server.py:19; callee .env:204–206, compose.agent.yaml:34–36
+- caller src/agent/src/agents/agents.py:43; callee .env:203, compose.agent.yaml:33
+- caller src/chatbot/src/chat_interface/chat_interface.py:138, src/agent/src/agents/agents.py:102; callee .env:207–208, compose.agent.yaml:107–108
+- caller src/frontend-proxy/envoy.tmpl.yaml:319–320, src/chatbot/src/chat_interface/chat_interface.py:135; callee .env:209–210, compose.agent.yaml:127–128
+- caller src/chatbot/src/chat_interface/chat_interface.py:139; callee .env:211
+- caller src/agent/src/agents/llm.py:15–26, src/agent/src/agents/patch_vcr.py:32; callee .env:212–218, compose.agent.yaml:39–43
+- caller src/agent/src/agents/llm.py:17; callee .env:219
+- caller compose.agent.yaml:~20, ~63, ~97; callee .env:220–222
+- caller src/chatbot/src/chat_interface/chat_interface.py:134, 137; callee not located
+- caller src/agent/src/agents/patch_vcr.py:84; callee compose.agent.yaml:30
+- caller src/agent/src/agents/agents.py:85; callee not located
+- caller src/agent/src/agents/agents.py:65; callee not located
+- caller src/agent/src/agents/llm.py:13; callee not located
+- caller src/agent/src/agents/mcp_client.py:9–10, 19, 21; callee not located
+- caller src/mcp/src/mcp_server/astronomy_shop_mcp_server.py:9, 20; callee not located
+- caller src/agent/src/agents/agents.py:12–13, 103; callee not located
+- caller src/agent/run.py:21, src/agent/src/agents/agents.py:81; callee not located
+- caller src/agent/run.py:26, 33, src/chatbot/run.py:~38; callee not located
+- caller src/agent/src/agents/patch_vcr.py:10–11, 33; callee not located
+- caller src/chatbot/src/chat_interface/chat_interface.py:10; callee not located

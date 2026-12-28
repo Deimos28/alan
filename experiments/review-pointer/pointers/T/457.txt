@@ -1,0 +1,19 @@
+New or newly used interfaces in this change:
+- caller src/checkoutservice/kafka/producer.go:10, src/checkoutservice/main.go:472; callee src/accountingservice/kafka/consumer.go:16, 37, src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:12, 27
+- caller src/checkoutservice/main.go:464, 463, 264; callee src/accountingservice/kafka/consumer.go:61, 7, src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:38, 7
+- caller src/checkoutservice/main.go:476; callee src/accountingservice/main.go:47, src/accountingservice/kafka/consumer.go:35, src/frauddetectionservice/Dockerfile:18, 19
+- caller src/checkoutservice/kafka/producer.go:20, 26, 30, src/checkoutservice/main.go:111, 148, 478-479; callee not located
+- caller src/accountingservice/kafka/consumer.go:27, 37, 48, 52, 56, 59, 67; callee not located
+- caller src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:3-4, src/frauddetectionservice/build.gradle.kts:33; callee not located
+- caller src/accountingservice/main.go:39; callee docker-compose.yml:44-47, .env:7-12
+- caller src/checkoutservice/main.go:146, src/accountingservice/main.go:63, src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:20; callee .env:84-85, 86, docker-compose.yml:43, 132, 251
+- caller not located; callee docker-compose.yml:525, 530-531
+- caller docker-compose.yml:550; callee not located
+- caller docker-compose.yml:51, 152, 259; callee not located
+- caller docker-compose.yml:545-546; callee src/kafka/update_run.sh, src/kafka/clusterID
+- caller src/kafka/update_run.sh:6-15, 15; callee not located
+- caller docker-compose.yml:547; callee not located
+- caller docker-compose.yml:~32-36, ~236-241; callee not located
+- caller ide-gen-proto.sh:63; callee not located
+- caller src/frauddetectionservice/build.gradle.kts:85, 89, src/frauddetectionservice/Dockerfile:21; callee src/frauddetectionservice/src/main/kotlin/frauddetectionservice/main.kt:1
+- caller src/frauddetectionservice/Dockerfile:17, 21; callee src/frauddetectionservice/build.gradle.kts:11-12
