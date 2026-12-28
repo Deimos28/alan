@@ -1,0 +1,92 @@
+{
+ "P/3934": {
+  "lines": 1,
+  "reference_pairs": 1,
+  "reference_sites": 1,
+  "sites_listed": 1,
+  "sites_missed": 0,
+  "pairs_with_callee_in_service": 1,
+  "lines_outside_record": 0
+ },
+ "P/3455": {
+  "lines": 3,
+  "reference_pairs": 4,
+  "reference_sites": 12,
+  "sites_listed": 12,
+  "sites_missed": 0,
+  "pairs_with_callee_in_service": 4,
+  "lines_outside_record": 0
+ },
+ "P/2663": {
+  "lines": 3,
+  "reference_pairs": 3,
+  "reference_sites": 7,
+  "sites_listed": 7,
+  "sites_missed": 0,
+  "pairs_with_callee_in_service": 1,
+  "lines_outside_record": 0
+ },
+ "P/457": {
+  "lines": 3,
+  "reference_pairs": 3,
+  "reference_sites": 3,
+  "sites_listed": 3,
+  "sites_missed": 0,
+  "pairs_with_callee_in_service": 0,
+  "lines_outside_record": 0
+ },
+ "P/370": {
+  "lines": 1,
+  "reference_pairs": 1,
+  "reference_sites": 1,
+  "sites_listed": 1,
+  "sites_missed": 0,
+  "pairs_with_callee_in_service": 1,
+  "lines_outside_record": 0
+ },
+ "T/3934": {
+  "lines": 11,
+  "reference_pairs": 1,
+  "reference_sites": 1,
+  "sites_listed": 1,
+  "sites_missed": 0,
+  "pairs_with_callee_in_service": 1,
+  "lines_outside_record": 9
+ },
+ "T/3455": {
+  "lines": 37,
+  "reference_pairs": 4,
+  "reference_sites": 12,
+  "sites_listed": 10,
+  "sites_missed": 2,
+  "pairs_with_callee_in_service": 4,
+  "lines_outside_record": 26
+ },
+ "T/2663": {
+  "lines": 16,
+  "reference_pairs": 3,
+  "reference_sites": 7,
+  "sites_listed": 7,
+  "sites_missed": 0,
+  "pairs_with_callee_in_service": 3,
+  "lines_outside_record": 11
+ },
+ "T/457": {
+  "lines": 18,
+  "reference_pairs": 3,
+  "reference_sites": 3,
+  "sites_listed": 3,
+  "sites_missed": 0,
+  "pairs_with_callee_in_service": 0,
+  "lines_outside_record": 14
+ },
+ "T/370": {
+  "lines": 7,
+  "reference_pairs": 1,
+  "reference_sites": 1,
+  "sites_listed": 1,
+  "sites_missed": 0,
+  "pairs_with_callee_in_service": 1,
+  "lines_outside_record": 4
+ }
+}
